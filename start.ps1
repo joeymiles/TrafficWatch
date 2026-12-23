@@ -89,7 +89,7 @@ function Find-SystemPython {
       $exe = $c[0]
       $arg = @()
       if ($c.Count -gt 1) { $arg = $c[1..($c.Count-1)] }
-      $arg += @("-c", "import sys; raise SystemExit(0 if sys.version_info >= (3, 10) else 2)")
+      $arg += @("-c", "import sys; raise SystemExit(0 if sys.version_info >= (3, 11) else 2)")
       & $exe @arg 2>$null
       if ($LASTEXITCODE -eq 0) { return ,@($c) }
     } catch {}
@@ -149,7 +149,7 @@ try {
   if ($needVenv -or $needPip) {
     $sysPy = Find-SystemPython
     if (-not $sysPy) {
-      $msg = "TrafficWatch needs Python 3.10 or newer on PATH. Install it from https://www.python.org/downloads/ and check Add python.exe to PATH. TrafficWatch will not download Python for you."
+      $msg = "TrafficWatch needs Python 3.11 or newer on PATH. Install it from https://www.python.org/downloads/ and check Add python.exe to PATH. TrafficWatch will not download Python for you."
       Write-Host "ERROR: $msg" -ForegroundColor Red
       Write-LaunchError -Message $msg
       exit 1
@@ -175,7 +175,7 @@ try {
         if (Test-Path $py) { $created = $true }
       } catch { $created = $false }
       if (-not $created) {
-        throw "Could not create .venv. Is Python 3.10+ on PATH with the venv module?"
+        throw "Could not create .venv. Is Python 3.11+ on PATH with the venv module?"
       }
     }
     if (-not (Test-Path $py)) {

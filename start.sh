@@ -45,14 +45,14 @@ if command -v python3 >/dev/null 2>&1; then
 elif command -v python >/dev/null 2>&1; then
   PY3=python
 else
-  echo "ERROR: TrafficWatch needs Python 3.10+ on PATH." >&2
+  echo "ERROR: TrafficWatch needs Python 3.11+ on PATH." >&2
   echo "Install it with your package manager (e.g. sudo apt install python3 python3-venv python3-pip)." >&2
   echo "TrafficWatch will not download Python for you." >&2
   exit 1
 fi
 
-if ! "$PY3" -c "import sys; raise SystemExit(0 if sys.version_info >= (3, 10) else 1)"; then
-  echo "ERROR: Python 3.10+ required (found $("$PY3" -c "import sys; print(sys.version.split()[0])"))." >&2
+if ! "$PY3" -c "import sys; raise SystemExit(0 if sys.version_info >= (3, 11) else 1)"; then
+  echo "ERROR: Python 3.11+ required (found $("$PY3" -c "import sys; print(sys.version.split()[0])"))." >&2
   echo "TrafficWatch will not download Python for you." >&2
   exit 1
 fi

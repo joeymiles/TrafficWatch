@@ -25,7 +25,7 @@ Local-first, metadata first — paranoid on purpose, pragmatic about it. I wante
 
 ## Requirements
 
-**Both OS:** Python 3.10+ | network once for `pip install` and the free **DB-IP City Lite** MMDB into `data/` (personal / non-commercial; [DB-IP Free](https://db-ip.com/db/lite.php)). UI JS/textures are vendored under `app/static/vendor/` (no runtime CDN).
+**Both OS:** Python 3.11+ | network once for `pip install` and the free **DB-IP City Lite** MMDB into `data/` (personal / non-commercial; [DB-IP Free](https://db-ip.com/db/lite.php)). UI JS/textures are vendored under `app/static/vendor/` (no runtime CDN).
 
 ### Windows 10/11
 
@@ -35,7 +35,7 @@ Local-first, metadata first — paranoid on purpose, pragmatic about it. I wante
 
 ### Linux
 
-- `python3` 3.10+ and `python3-venv`
+- `python3` 3.11+ and `python3-venv`
 - Launcher: `./start.sh` (creates `.venv`, `pip install -r app/requirements.txt`)
 - **Desktop window** (optional) needs a WebView backend. pip `pywebview` alone is not enough:
   - Debian/Ubuntu: `sudo apt install python3-gi python3-gi-cairo gir1.2-gtk-3.0 gir1.2-webkit2-4.1`
