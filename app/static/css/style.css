@@ -1667,6 +1667,8 @@ tbody tr .proc-wrap { display: flex; align-items: flex-start; justify-content: s
 }
 .intel-list-meta .il-name { color: var(--text); font-weight: 500; min-width: 10rem; }
 .intel-list-meta .il-state { color: var(--warn); flex-basis: 100%; }
+.intel-list-meta .il-state.calm { color: var(--muted); }
+.intel-key .hidden { display: none; }
 .intel-key { margin: 0 0 0.9rem; font-size: 0.78rem; }
 .intel-key p { margin: 0 0 0.4rem; line-height: 1.4; }
 .intel-key-row { display: flex; flex-wrap: wrap; gap: 0.4rem; }

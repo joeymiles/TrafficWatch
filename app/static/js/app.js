@@ -2479,7 +2479,8 @@
       lists
         .map((L) => {
           const note = intelListNote(L);
-          const err = note ? '<span class="il-state">' + escapeHtml(note) + "</span>" : "";
+          const calm = L.state === "ok" && !L.error ? " calm" : "";
+          const err = note ? '<span class="il-state' + calm + '">' + escapeHtml(note) + "</span>" : "";
           return (
             "<li><span class=\"il-name\">" +
             escapeHtml(L.name || L.id || "list") +
