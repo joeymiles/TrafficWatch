@@ -21,6 +21,7 @@ LOG_PATH = os.path.join(LOG_DIR, "trafficwatch.log")
 _REDACT = [
     (re.compile(r"(?i)([?&](?:code|tw_token|token|ticket)=)[^&\s\"']+"), r"\1[REDACTED]"),
     (re.compile(r"(?i)(x-tw-token\s*[:=]\s*)\S+"), r"\1[REDACTED]"),
+    (re.compile(r"(?i)(auth-key['\"]?\s*[:=]\s*['\"]?)[^\s'\",}]+"), r"\1[REDACTED]"),
     (re.compile(r"(?i)(bearer\s+)\S+"), r"\1[REDACTED]"),
 ]
 
