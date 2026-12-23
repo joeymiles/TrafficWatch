@@ -1,22 +1,22 @@
 """TrafficWatch desktop shell - pywebview hosting local Flask/Socket.IO.
 
-Opens a native window immediately with a dark splash (so double-click is not
-a blank wait), starts Flask/GeoIP in the background, then navigates to the
-live UI when /api/health is ready. Closing the window or Quit stops the server.
+Starts Flask/GeoIP, waits until this process answers on its port, then opens
+the native window on a one-time login link made in this process. No web
+address hands that link out. Closing the window or Quit stops the server.
 
-Review 3 Step 4: optional system-tray minimize (pystray) - restore / quit still
-calls hard_exit so :8767 is freed.
+Optional system-tray minimize (pystray): restore / quit still calls hard_exit
+so the port is freed.
 """
 from __future__ import annotations
 
 import argparse
 import os
+import socket
 import sys
 import threading
 import time
 import urllib.error
 import urllib.request
-from pathlib import Path
 
 import preflight as _tw_preflight
 _tw_preflight.ensure_imports(mode="desktop")
@@ -41,113 +41,6 @@ from app import (
 import geoip_lookup
 
 URL = f"http://{HOST}:{PORT}/"
-
-# Shown instantly in the native window before Flask/GeoIP are ready.
-# Logo is inlined from static/trafficwatch-icon.svg (Flask /static not up yet).
-_SPLASH_TEMPLATE = """<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>TrafficWatch</title>
-  <style>
-    html, body {{ height: 100%; margin: 0; }}
-    body {{
-      font-family: "Segoe UI", system-ui, sans-serif;
-      background: radial-gradient(circle at 70% -10%, rgba(9,140,255,0.09), transparent 55%), #070b0f;
-      color: #edf5fa;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-    }}
-    .card {{
-      text-align: center;
-      padding: 2rem 2.5rem;
-      background: #111a22;
-      border: 1px solid rgba(164,204,224,0.3);
-      border-radius: 16px;
-      box-shadow: 0 20px 60px rgba(0,0,0,0.45);
-      max-width: 28rem;
-    }}
-    .logo {{
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      margin: 0 auto;
-    }}
-    .logo img, .logo svg {{
-      width: 56px;
-      height: 56px;
-      display: block;
-    }}
-    h1 {{ margin: 0.5rem 0 0.25rem; font-size: 0.95rem; letter-spacing: 0.14em; text-transform: uppercase; }}
-    p {{ margin: 0.35rem 0; color: #91a1ac; font-size: 0.9rem; }}
-    #status {{ color: #16c5ff; font-size: 0.85rem; margin-top: 0.75rem; }}
-    .spin {{
-      width: 36px; height: 36px; margin: 1.1rem auto 0;
-      border: 3px solid rgba(164,204,224,0.16); border-top-color: #16c5ff;
-      border-radius: 50%; animation: tw 0.85s linear infinite;
-    }}
-    @keyframes tw {{ to {{ transform: rotate(360deg); }} }}
-  </style>
-</head>
-<body>
-  <div class="card">
-    <div class="logo">{logo}</div>
-    <h1>TrafficWatch is starting.</h1>
-    <p>Loading connections &amp; GeoIP.</p>
-    <p class="tw-motto" style="font-size:0.72rem;color:#91a1ac;margin-top:0.65rem;line-height:1.35;">local-first, metadata first — paranoid on purpose, pragmatic about it.</p>
-    <div class="spin" aria-hidden="true"></div>
-    <p id="status">Opening local server.</p>
-  </div>
-  <script>
-    (function () {{
-      var el = document.getElementById("status");
-      setTimeout(function () {{
-        if (el) el.textContent = "Still loading.";
-      }}, 8000);
-      // html= splash cannot rely on Python load_url (WebView2 other thread).
-      // Script src works without CORS; retries until Flask answers.
-      var n = 0;
-      function inject() {{
-        n += 1;
-        var s = document.createElement("script");
-        s.src = "http://127.0.0.1:8767/api/boot-ready.js?n=" + n + "&t=" + Date.now();
-        s.onerror = function () {{ setTimeout(inject, 250); }};
-        document.head.appendChild(s);
-      }}
-      inject();
-    }})();
-  </script>
-</body>
-</html>
-"""
-
-
-def build_splash_html() -> str:
-    """Build splash HTML with inline SVG icon (no /static dependency)."""
-    svg_path = Path(__file__).resolve().parent / "static" / "trafficwatch-icon.svg"
-    logo = ""
-    try:
-        raw = svg_path.read_text(encoding="utf-8")
-        raw = raw.strip()
-        if raw.startswith("<?xml"):
-            raw = raw.split("?>", 1)[-1].strip()
-        # Drop width/height attrs so CSS .logo svg sizing wins; keep viewBox.
-        raw = raw.replace(' width="256"', "").replace(' height="256"', "")
-        logo = raw
-    except Exception:
-        logo = (
-            '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" aria-hidden="true">'
-            '<rect width="64" height="64" rx="14" fill="#121826" stroke="#16c5ff"/>'
-            '<text x="32" y="40" text-anchor="middle" fill="#16c5ff" '
-            'font-family="Segoe UI,sans-serif" font-size="18">TW</text></svg>'
-        )
-    return _SPLASH_TEMPLATE.format(logo=logo)
-
-
-# Cached at import for error-path string replace compatibility.
-SPLASH_HTML = build_splash_html()
 
 _tray_icon = None
 _tray_lock = threading.Lock()
@@ -456,8 +349,33 @@ def _health_peer() -> dict | None:
     return data
 
 
+def _port_busy() -> bool:
+    """True when some program accepts connections on our port."""
+    try:
+        with socket.create_connection((HOST, PORT), timeout=1.0):
+            return True
+    except OSError:
+        return False
+
+
+def _report_port_taken() -> None:
+    """Say plainly why the window will not open."""
+    text = (
+        f"TrafficWatch could not open because another program is using port {PORT} "
+        "on this computer.\n\nClose that program, then open TrafficWatch again."
+    )
+    print("ERROR: " + text, file=sys.stderr)
+    _boot_log(f"port {PORT} is used by another program")
+    if sys.platform.startswith("win"):
+        import ctypes
+
+        ctypes.windll.user32.MessageBoxW(None, text, "TrafficWatch", 0x30)
+
+
 def _request_peer_show() -> bool:
     """Ask running desktop instance to restore/show its window (POST + token)."""
+    if not (_boot_ping() or {}).get("instance_id"):
+        return False  # not TrafficWatch: do not hand it the show token
     url = f"http://{HOST}:{PORT}/api/desktop/show"
     token = ""
     try:
@@ -633,6 +551,10 @@ def main() -> None:
                 file=sys.stderr,
             )
             raise SystemExit(2)
+
+    elif _port_busy():
+        _report_port_taken()
+        hard_exit(3)
 
     api = DesktopApi()
     _runtime["desktop_show_fn"] = _show_main_window

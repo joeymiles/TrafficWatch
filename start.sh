@@ -70,11 +70,19 @@ else
   fi
 fi
 
+if [ "$need_venv" -eq 0 ] && [ "$need_pip" -eq 0 ]; then
+  if ! "$VPY" "$APP/preflight.py" --check-updates >/dev/null 2>&1; then
+    if ask_yes "Some of the packages TrafficWatch uses have newer versions with security fixes. OK to update them now? This uses the network once. No = open with the current versions and ask again next time."; then
+      "$VPY" -m pip install -r "$APP/requirements.txt" -q || echo "Update did not finish - opening with the current packages."
+    fi
+  fi
+fi
+
 if [ "$need_venv" -eq 1 ] || [ "$need_pip" -eq 1 ]; then
-  if ! ask_yes "TrafficWatch needs Python packages (Flask, psutil, pywebview, and others in requirements.txt). OK to create a local .venv and run pip install -r requirements.txt? This uses the network once. No = the app will not start until packages are installed."; then
+  if ! ask_yes "TrafficWatch needs Python packages (Flask, psutil, pywebview, and others in requirements.txt). OK to create a local .venv and run pip install -r app/requirements.txt? This uses the network once. No = the app will not start until packages are installed."; then
     echo "Skipped package install. Later:"
     echo "  python3 -m venv .venv"
-    echo "  .venv/bin/pip install -r requirements.txt"
+    echo "  .venv/bin/pip install -r app/requirements.txt"
     echo "  ./start.sh"
     exit 1
   fi
@@ -88,11 +96,6 @@ if [ "$need_venv" -eq 1 ] || [ "$need_pip" -eq 1 ]; then
   fi
   echo "Installing requirements (you agreed)..."
   "$VPY" -m pip install -r "$APP/requirements.txt" -q
-  if ! "$VPY" -c "import pystray" >/dev/null 2>&1; then
-    if ! "$VPY" -m pip install "pystray>=0.19.0" -q >/dev/null 2>&1; then
-      echo "Optional tray (pystray) skipped - window/browser will still open."
-    fi
-  fi
 fi
 
 have_ipinfo=0

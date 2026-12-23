@@ -44,6 +44,10 @@ Local-first, metadata first — paranoid on purpose, pragmatic about it. I wante
 - Without those packages, `./start.sh` starts the server and opens the system browser.
 - **Server only:** `./start.sh --server`
 
+## Threat lists
+
+TrafficWatch compares connections with public lists of known bad addresses, on your own computer. Two of them, ThreatFox and URLhaus from abuse.ch, need a free key: create one at [auth.abuse.ch](https://auth.abuse.ch/), then open **Intel** and paste it in. The key stays in `data/` and is only sent to abuse.ch. The other lists work without it, and **Intel** tells you when any list is out of date.
+
 ## Quick start
 
 ### Windows
@@ -55,7 +59,7 @@ cd path\to\TrafficWatch
 
 Browser fallback: `.\start.ps1 -Browser` | Server only: `.\start.ps1 -NoBrowser`
 
-Quit by closing the window or clicking **Quit** in the top bar (frees port 8767).
+Quit by closing the window or clicking **Quit** in the top bar (frees port 8767). To use another port: `.\start.ps1 -Port 8770`, or `TRAFFICWATCH_PORT=8770 ./start.sh` on Linux.
 
 On first start TrafficWatch offers a desktop shortcut (own icon, no console window). App log: `data/logs/trafficwatch.log` (capped, tokens and pair codes redacted); launch failures: `data/last-launch-error.txt`.
 

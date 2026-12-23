@@ -7,7 +7,10 @@ start.sh uses linux_webview_ok() to pick desktop vs browser.
 from __future__ import annotations
 
 import importlib
+import importlib.metadata
+import re
 import sys
+from pathlib import Path
 
 _SERVER_MODS = ("flask", "flask_socketio", "psutil")
 _DESKTOP_MODS = ("webview", "flask", "flask_socketio", "psutil")
@@ -17,7 +20,7 @@ TrafficWatch is missing a Python package ({name}).
 Create a venv and install dependencies, then retry:
 
   python3 -m venv .venv
-  .venv/bin/pip install -r requirements.txt
+  .venv/bin/pip install -r app/requirements.txt
   ./start.sh
 """
 
@@ -40,6 +43,37 @@ def _missing(names: tuple[str, ...]) -> list[str]:
         try:
             importlib.import_module(name)
         except ImportError:
+            out.append(name)
+    return out
+
+
+_REQ_RE = re.compile(r"^([A-Za-z0-9_.-]+)\s*(==|>=)\s*([0-9.]+)\s*(;\s*sys_platform == \"win32\")?$")
+
+
+def _version_tuple(text: str) -> tuple[int, ...]:
+    return tuple(int(n) for n in re.findall(r"\d+", text.split("+")[0]))
+
+
+def outdated_requirements(path: Path | None = None) -> list[str]:
+    """Names in requirements.txt whose installed copy is missing or too old."""
+    path = path or Path(__file__).resolve().parent / "requirements.txt"
+    out: list[str] = []
+    for line in path.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+        m = _REQ_RE.match(line)
+        if m is None:
+            raise ValueError(f"unsupported line in requirements.txt: {line}")
+        name, _, wanted, windows_only = m.groups()
+        if windows_only and sys.platform != "win32":
+            continue
+        try:
+            have = importlib.metadata.version(name)
+        except importlib.metadata.PackageNotFoundError:
+            out.append(name)
+            continue
+        if _version_tuple(have) < _version_tuple(wanted):
             out.append(name)
     return out
 
@@ -79,5 +113,9 @@ if __name__ == "__main__":
     mode = "desktop" if "--desktop" in sys.argv else "server"
     if "--probe-gui" in sys.argv:
         raise SystemExit(0 if linux_webview_ok() else 1)
+    if "--check-updates" in sys.argv:
+        old = outdated_requirements()
+        print("\n".join(old))
+        raise SystemExit(1 if old else 0)
     ensure_imports(mode)
     print("preflight ok")

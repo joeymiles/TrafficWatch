@@ -40,9 +40,21 @@ import net_context
 import config_drift
 import allow_memory
 import exe_hash
+from version import __version__
 
 HOST = "127.0.0.1"
-PORT = 8767
+DEFAULT_PORT = 8767
+
+
+def _port_from_env() -> int:
+    """TRAFFICWATCH_PORT, when it is a usable port number, else the default."""
+    raw = (os.environ.get("TRAFFICWATCH_PORT") or "").strip()
+    if raw.isascii() and raw.isdigit() and 1024 <= int(raw) <= 65535:
+        return int(raw)
+    return DEFAULT_PORT
+
+
+PORT = _port_from_env()
 POLL_SECONDS = 1.5
 
 # Desktop-show token (start.ps1 POST /api/desktop/show). NEVER injected into HTML/JSON.
@@ -586,6 +598,7 @@ def build_snapshot() -> dict[str, Any]:
         "home": home,
         "net_context": net_ctx,
         "intel_hits": intel_hits,
+        "intel_lists_old": intel.lists_needing_attention(),
         "vt_enabled": bool(getattr(intel, "vt_enabled", False)),
         "dns_log": dns_meta,
         "rates": {
@@ -643,7 +656,7 @@ def index():
         return jsonify({"ok": False, "error": "unauthorized"}), 401
     if not _session_ok():
         return jsonify({"ok": False, "error": "unauthorized"}), 401
-    return render_template("index.html", port=PORT)
+    return render_template("index.html", port=PORT, version=__version__)
 
 
 @app.route("/pair")
@@ -674,20 +687,6 @@ def api_pair():
 def api_session():
     """Authenticated session probe. Never returns a token."""
     return jsonify({"ok": True, "auth": "cookie"})
-
-
-@app.route("/api/boot-ready.js")
-@require_host_only
-def boot_ready_js():
-    """Splash (html= origin) polls this as a script src. No CORS. Navigates WebView2."""
-    if not _runtime.get("desktop"):
-        return Response("/* not desktop */", status=403, mimetype="application/javascript")
-    ticket = create_boot_ticket()
-    url = "http://127.0.0.1:%s/?boot=%s" % (PORT, ticket)
-    body = "window.location.replace(%r);\n" % url
-    resp = Response(body, mimetype="application/javascript")
-    resp.headers["Cache-Control"] = "no-store"
-    return resp
 
 
 @app.route("/api/boot-ping")
@@ -1217,6 +1216,8 @@ def intel_status_payload() -> dict[str, Any]:
                 "updated_at": s.get("fetched_at") or s.get("mtime"),
                 "severity": s.get("severity"),
                 "cached": bool(s.get("cached")),
+                "state": s.get("state"),
+                "published": s.get("published"),
                 "error": s.get("error"),
             }
         )
@@ -1227,6 +1228,8 @@ def intel_status_payload() -> dict[str, Any]:
         "ok": True,
         "lists": lists_out,
         "refreshing": bool(st.get("refreshing")),
+        "key_set": bool(st.get("key_set")),
+        "key_from_env": bool(st.get("key_from_env")),
         "last_refresh": st.get("last_refresh_ok"),
         "last_refresh_attempt": st.get("last_refresh_attempt"),
         "cache_dir": st.get("dir") or getattr(intel, "INTEL_DIR", None),
@@ -1260,18 +1263,43 @@ def api_intel_status():
 @app.route("/api/intel/refresh", methods=["POST"])
 @require_mutate_auth
 def api_intel_refresh():
-    """Manual refresh of threat-intel lists (Host + X-TW-Token)."""
-    # Run refresh in background so UI is not blocked; return current+queued status
+    """Manual refresh of threat-intel lists (session cookie)."""
+    return jsonify(_start_intel_refresh())
+
+
+def _start_intel_refresh() -> dict[str, Any]:
+    """Refresh in the background so the UI is not blocked; return the status now."""
+
     def _do():
         try:
             intel.refresh(force=True)
-        except Exception:
-            pass
+        except Exception as exc:
+            print(f"  Intel: refresh failed: {type(exc).__name__}", flush=True)
 
     threading.Thread(target=_do, name="tw-intel-manual", daemon=True).start()
     st = intel.status()
     st["refresh_started"] = True
-    return jsonify(st)
+    return st
+
+
+@app.route("/api/intel/key", methods=["POST"])
+@require_mutate_auth
+def api_intel_key():
+    """Save or remove the user's own abuse.ch key. The key is never sent back."""
+    data = request.get_json(silent=True)
+    data = data if isinstance(data, dict) else {}
+    try:
+        if data.get("remove") is True:
+            intel.remove_abusech_key()
+            return jsonify({"ok": True, "key_set": intel.abusech_key() is not None})
+        key = data.get("key")
+        if not isinstance(key, str) or not intel.save_abusech_key(key):
+            return jsonify({"ok": False, "error": "That does not look like an abuse.ch key."}), 400
+        _restrict_acl(intel.ABUSECH_KEY_PATH)
+    except OSError:
+        return jsonify({"ok": False, "error": "Could not change the saved key on this computer."}), 500
+    _start_intel_refresh()
+    return jsonify({"ok": True, "key_set": True})
 
 
 
@@ -1621,7 +1649,7 @@ def on_set_home(data):
 def _security_headers(resp: Response):
     resp.headers["Content-Security-Policy"] = (
         "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
-        "img-src 'self' data:; connect-src 'self' ws://127.0.0.1:8767 ws://localhost:8767; "
+        f"img-src 'self' data:; connect-src 'self' ws://127.0.0.1:{PORT} ws://localhost:{PORT}; "
         "frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
     )
     resp.headers["X-Frame-Options"] = "DENY"
@@ -1648,13 +1676,16 @@ def _open_app_window(url: str) -> None:
 
 
 def main() -> None:
-
+    global PORT
     parser = argparse.ArgumentParser(description="TrafficWatch local traffic map")
     parser.add_argument("--host", default=HOST)
     parser.add_argument("--port", type=int, default=PORT)
     parser.add_argument("--browser", action="store_true", help="Open browser to UI")
     parser.add_argument("--no-geo-download", action="store_true", help="Skip MMDB download attempt")
     args = parser.parse_args()
+    if args.port != PORT:
+        PORT = args.port
+        ALLOWED_ORIGINS[:] = [f"http://127.0.0.1:{PORT}", f"http://localhost:{PORT}"]
     import applog
     applog.install()
     # Authenticode stays off until after first (lite) snapshot — same as desktop.
@@ -1669,7 +1700,7 @@ def main() -> None:
         raise SystemExit(2)
     applog.write_pid_file()
 
-    print("TrafficWatch starting.")
+    print(f"TrafficWatch {__version__} starting.")
     print(f"  Binding {args.host}:{args.port} (localhost only)")
     geo_meta = geoip_lookup.init_geo(allow_download=not args.no_geo_download)
     if args.no_geo_download and not geo_meta.get("mmdb_ok"):
