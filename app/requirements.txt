@@ -7,11 +7,11 @@ maxminddb==3.2.0
 pywebview==6.2.1
 pystray==0.19.5; sys_platform == "win32"
 
-# Packages the ones above bring in. These are the lowest versions without a
-# known, fixed security problem when last checked (2026-12-23).
-Werkzeug>=3.1.9
-aiohttp>=3.14.4
-certifi>=2026.10.18
-multidict>=6.9.1
-urllib3>=2.8.0
-Pillow>=13.0.0; sys_platform == "win32"
+# Packages the ones above bring in, pinned to versions without a known, fixed
+# security problem when last checked (2026-12-23).
+Werkzeug==3.1.9
+aiohttp==3.14.5
+certifi==2026.11.20
+multidict==7.3.0
+urllib3==2.8.1
+Pillow==13.0.0; sys_platform == "win32"

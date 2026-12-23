@@ -17,5 +17,6 @@
 ### Other
 - A clear message when another program is using TrafficWatch's port. Set `TRAFFICWATCH_PORT` to use a different one.
 - The version is shown under **Settings**.
+- Python 3.11 or newer is now required. Python 3.10 no longer gets security updates, and fixed versions of some packages do not support it.
 - Automated tests on Windows, Linux and macOS for every pull request.
 - The tray package is now installed only on Windows, the only system that uses it.
