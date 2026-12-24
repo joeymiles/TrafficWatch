@@ -22,6 +22,8 @@ from typing import Any
 
 import psutil
 
+import proc_table
+
 # Windows ephemeral range (IANA dynamic) + common high ports
 _EPHEMERAL_MIN = 49152
 _WELL_KNOWN_MAX = 1023
@@ -40,10 +42,7 @@ def _safe_proc_name(pid: int | None, cache: dict[int, str] | None = None) -> str
         return "?"
     if cache is not None and pid in cache:
         return cache[pid]
-    try:
-        name = psutil.Process(pid).name()
-    except (psutil.Error, ValueError, OSError):
-        name = "?"
+    name = proc_table.name(pid) or "?"
     if cache is not None:
         cache[pid] = name
     return name
@@ -153,6 +152,7 @@ def collect_connections(include_udp: bool = True) -> tuple[list[dict[str, Any]],
     seen: set[tuple] = set()
     rows: list[dict[str, Any]] = []
     admin_limited = False
+    proc_table.refresh()
 
     try:
         conns = list(psutil.net_connections(kind="inet"))
@@ -170,41 +170,6 @@ def collect_connections(include_udp: bool = True) -> tuple[list[dict[str, Any]],
     listening = _collect_listening_ports(conns)
     # Per-snapshot PID name cache (avoid psutil.Process() per row when pid repeats)
     name_by_pid: dict[int, str] = {}
-
-    # Process network totals (preferred) + disk IO (unused for exfil; Review 4)
-    proc_io: dict[int, dict[str, int | None]] = {}
-    for proc in psutil.process_iter(["pid"]):
-        try:
-            entry: dict[str, int | None] = {
-                "read_bytes": None,
-                "write_bytes": None,
-                "net_bytes_recv": None,
-                "net_bytes_sent": None,
-                "network_ok": 0,
-            }
-            try:
-                io = proc.io_counters()
-                if io is not None and hasattr(io, "read_bytes"):
-                    entry["read_bytes"] = int(getattr(io, "read_bytes", 0) or 0)
-                    entry["write_bytes"] = int(getattr(io, "write_bytes", 0) or 0)
-            except (psutil.Error, AttributeError, OSError):
-                pass
-            # True network counters when psutil exposes them (often missing on Windows)
-            try:
-                nio = getattr(proc, "net_io_counters", None)
-                if callable(nio):
-                    net = nio()
-                else:
-                    net = None
-                if net is not None:
-                    entry["net_bytes_recv"] = int(getattr(net, "bytes_recv", 0) or 0)
-                    entry["net_bytes_sent"] = int(getattr(net, "bytes_sent", 0) or 0)
-                    entry["network_ok"] = 1
-            except (psutil.Error, AttributeError, OSError, TypeError):
-                pass
-            proc_io[proc.pid] = entry
-        except (psutil.Error, AttributeError, OSError):
-            continue
 
     for c in conns:
         try:
@@ -249,7 +214,6 @@ def collect_connections(include_udp: bool = True) -> tuple[list[dict[str, Any]],
                 listening=listening,
             )
 
-            io = proc_io.get(pid or -1, {})
             # Tier 0: UDP/443 labelled QUIC; count as HTTPS-class for rules
             proto_label = proto
             https_class = False
@@ -276,11 +240,6 @@ def collect_connections(include_udp: bool = True) -> tuple[list[dict[str, Any]],
                     "direction": direction,
                     "direction_basis": direction_basis,
                     "private_remote": _is_private_or_local(rip or ""),
-                    "proc_read_bytes": io.get("read_bytes"),
-                    "proc_write_bytes": io.get("write_bytes"),
-                    "proc_net_bytes_recv": io.get("net_bytes_recv"),
-                    "proc_net_bytes_sent": io.get("net_bytes_sent"),
-                    "network_out_ok": bool(io.get("network_ok")),
                 }
             )
         except Exception:
@@ -901,7 +860,11 @@ def process_detail(pid: int, connection_rows: list[dict[str, Any]] | None = None
 
 def kill_process(pid: int, *, force: bool = False, confirm_name: str | None = None) -> dict[str, Any]:
     """Terminate (graceful) or kill (force) a process with critical-process guards."""
-    name = _safe_proc_name(pid)
+    try:
+        # Always the live name here: the once-per-check list may already be out of date.
+        name = psutil.Process(pid).name()
+    except (psutil.Error, OSError, ValueError, OverflowError):
+        name = "?"
     blocked, reason = is_critical_process(pid, name)
     if blocked:
         return {"ok": False, "error": reason, "blocked": True, "pid": pid, "name": name}

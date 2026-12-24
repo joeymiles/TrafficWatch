@@ -2,10 +2,11 @@
 
 Starts Flask/GeoIP, waits until this process answers on its port, then opens
 the native window on a one-time login link made in this process. No web
-address hands that link out. Closing the window or Quit stops the server.
+address hands that link out.
 
-Optional system-tray minimize (pystray): restore / quit still calls hard_exit
-so the port is freed.
+Closing the window hides it to the tray (when there is one, and unless the
+user turned that off), so watching goes on. Quit really stops the app and
+frees the port.
 """
 from __future__ import annotations
 
@@ -39,12 +40,18 @@ from app import (
     write_desktop_show_token,
 )
 import geoip_lookup
+import notify
+import prefs
+from app import start_checks
 
 URL = f"http://{HOST}:{PORT}/"
 
 _tray_icon = None
 _tray_lock = threading.Lock()
 _main_window = None
+_quitting = False
+_was_max = True
+_minimized = False
 
 
 _BOOT_TRACE = os.path.join(os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data")), "last-boot-trace.txt")
@@ -106,6 +113,7 @@ def _bootstrap(no_geo_download: bool = False, snapshot: bool = True) -> None:
         print("  Helper: pipe TrafficWatch-helper (connect in background; Status: Enable live DNS)")
     except Exception as exc:
         print(f"  Helper: start skipped (continuing): {exc}")
+    start_checks()
     _boot_log("light-init done")
     if snapshot:
         _boot_log("lite snapshot begin")
@@ -247,21 +255,7 @@ def _start_tray(icon_path: str) -> bool:
             return False
 
         def on_show(icon, item):  # noqa: ARG001
-            w = _main_window
-            if w is None:
-                return
-            try:
-                w.restore()
-            except Exception:
-                pass
-            try:
-                w.show()
-            except Exception:
-                pass
-            try:
-                w.restore()
-            except Exception:
-                pass
+            _show_main_window()
 
         def on_quit(icon, item):  # noqa: ARG001
             # Same path as DesktopApi.quit / bridge (includes 2s watchdog).
@@ -271,17 +265,28 @@ def _start_tray(icon_path: str) -> bool:
             Item("Show TrafficWatch", on_show, default=True),
             Item("Quit", on_quit),
         )
-        icon = pystray.Icon("TrafficWatch", image, "TrafficWatch", menu)
+        class TrayIcon(pystray.Icon):
+            def _on_notify(self, wparam, lparam):
+                if lparam == 0x0405:  # NIN_BALLOONUSERCLICK: the notification was clicked
+                    _show_main_window()
+                    return
+                super()._on_notify(wparam, lparam)
+
+        icon = TrayIcon("TrafficWatch", image, "TrafficWatch", menu)
 
         def _run():
             global _tray_icon
             with _tray_lock:
                 _tray_icon = icon
+            _runtime["tray"] = True
+            notify.use_tray(lambda title, text: icon.notify(text, title))
             try:
                 icon.run()
             except Exception as exc:
                 print(f"  Tray: run ended ({exc})")
             finally:
+                _runtime["tray"] = False
+                notify.use_tray(None)
                 with _tray_lock:
                     if _tray_icon is icon:
                         _tray_icon = None
@@ -396,16 +401,50 @@ def _request_peer_show() -> bool:
 
 
 def _show_main_window() -> bool:
-    """Restore/show the pywebview window (tray Show + single-instance)."""
+    """Bring the window back (tray, notification click, second start), at its old size."""
+    global _minimized
     w = _main_window
     if w is None:
         return False
-    for attr in ("restore", "show", "restore"):
+    steps = ["show"]
+    if _minimized:
+        steps.append("maximize" if _was_max else "restore")
+    _minimized = False
+    for step in steps:
         try:
-            getattr(w, attr)()
-        except Exception:
-            pass
+            getattr(w, step)()
+        except Exception as exc:
+            print(f"  Window: {step} failed: {type(exc).__name__}", flush=True)
+    _tell_page(True)
     return True
+
+
+def _hide_main_window() -> None:
+    w = _main_window
+    if w is None:
+        return
+    _tell_page(False)
+    w.hide()
+    if not prefs.load()["tray_told"]:
+        prefs.save(tray_told=True)
+        notify.send("Traffic Watch is still watching", "Open or quit it from its icon near the clock.")
+
+
+def _tell_page(visible: bool) -> None:
+    """The globe stops drawing while nobody can see it."""
+    try:
+        _main_window.evaluate_js(f"window.twWindowVisible && window.twWindowVisible({str(visible).lower()})")
+    except Exception as exc:
+        print(f"  Window: page not told: {type(exc).__name__}", flush=True)
+
+
+def _windows_is_closing() -> bool:
+    """Signing out or shutting down must never be held up by hiding to the tray."""
+    if os.name != "nt":
+        return False
+    import ctypes
+
+    return bool(ctypes.windll.user32.GetSystemMetrics(0x2000))  # SM_SHUTTINGDOWN
 
 
 def _do_quit() -> None:
@@ -432,6 +471,8 @@ def _do_quit() -> None:
 
 def _schedule_quit() -> bool:
     """Return immediately; run _do_quit shortly after (avoids WebView2 bridge deadlock)."""
+    global _quitting
+    _quitting = True
     try:
         threading.Timer(0.05, _do_quit).start()
     except Exception:
@@ -479,18 +520,10 @@ class DesktopApi:
 
     def minimize_to_tray(self) -> bool:
         """Hide main window; process keeps running with tray icon."""
-        w = _main_window
-        if w is None:
+        if not _runtime.get("tray"):
             return False
-        try:
-            w.hide()
-            return True
-        except Exception:
-            try:
-                w.minimize()
-                return True
-            except Exception:
-                return False
+        threading.Timer(0.05, _hide_main_window).start()
+        return True
 
 
 def main() -> None:
@@ -644,31 +677,34 @@ def main() -> None:
             print(f"  Tray: skipped ({exc})")
 
     def _on_closing() -> bool:
-        # Allow close; hard_exit follows webview.start return. Tray Quit also destroys.
-        return True
+        if _quitting or not _runtime.get("tray") or not prefs.load()["close_to_tray"] or _windows_is_closing():
+            return True  # really close; hard_exit follows webview.start
+        # This runs on the window's own thread, so hide it from another one.
+        threading.Timer(0.05, _hide_main_window).start()
+        return False
 
-    try:
-        window.events.closing += _on_closing
-    except Exception:
-        pass
+    def _on_minimized() -> None:
+        global _minimized
+        _minimized = True
+        if _runtime.get("tray"):
+            _hide_main_window()
+        else:
+            _tell_page(False)
 
-    # Minimize-to-tray: when user minimizes, hide to tray if available
-    def _on_minimized():
-        if args.no_tray:
-            return
-        with _tray_lock:
-            has_tray = _tray_icon is not None
-        if has_tray:
-            try:
-                window.hide()
-            except Exception:
-                pass
+    def _on_sized(maximized: bool) -> None:
+        global _minimized, _was_max
+        _minimized, _was_max = False, maximized
+        _tell_page(True)
 
-    try:
-        if hasattr(window.events, "minimized"):
-            window.events.minimized += _on_minimized
-    except Exception:
-        pass
+    for name, handler in (
+        ("closing", _on_closing),
+        ("minimized", _on_minimized),
+        ("maximized", lambda: _on_sized(True)),
+        ("restored", lambda: _on_sized(False)),
+    ):
+        event = getattr(window.events, name, None)
+        if event is not None:
+            event += handler
 
     # Persist WebView2 localStorage (guide, filters, tabs) across launches.
     storage_path = os.path.join(os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data")), "webview"

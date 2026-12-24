@@ -27,6 +27,9 @@
       <div class="boot-spin" aria-hidden="true"></div>
     </div>
   </div>
+  <section id="simple" class="simple" aria-label="Traffic Watch">
+    <main id="simple-main" class="simple-main" aria-live="polite"></main>
+  </section>
   <div id="app">
     <header class="topbar">
       <div class="brand">
@@ -52,6 +55,7 @@
           <button type="button" class="dir-f" data-dir="inbound" title="Inbound only">In</button>
           <button type="button" class="dir-f" data-dir="listen" title="Listening only">Listen</button>
         </div>
+        <button type="button" class="btn" id="btn-simple" title="Back to the simple screen">Simple view</button>
         <button type="button" class="btn" id="btn-weekly" title="Weekly summary (last 7 days)">Weekly</button>
         <button type="button" class="btn" id="btn-intel" title="View local threat-intel matches">Intel</button>
         <button type="button" class="btn" id="btn-export" title="Export current snapshot CSV">CSV</button>
@@ -69,6 +73,11 @@
                 <button type="button" data-mode="daynight" class="active" title="Day and night by sun position">Day-night</button>
                 <button type="button" data-mode="day" title="Day texture">Day</button>
               </div>
+            </div>
+            <div class="settings-section">
+              <div class="settings-label">Alerts</div>
+              <label class="check"><input type="checkbox" id="pref-notify" /> Notify me when something needs a look</label>
+              <label class="check" id="pref-tray-row"><input type="checkbox" id="pref-tray" /> Keep watching when I close the window</label>
             </div>
             <div class="settings-section">
               <div class="settings-label">Home</div>
@@ -255,7 +264,7 @@
             named <code>TrafficWatch-block-out-&lt;ip&gt;</code> / <code>TrafficWatch-block-in-&lt;ip&gt;</code>.
             It does <strong>not</strong> enable a default-deny policy — only this explicit IP.
           </p>
-          <p>Undo: use Unblock here, or <code>Remove-NetFirewallRule -DisplayName 'TrafficWatch-block-*'</code> in an elevated PowerShell.</p>
+          <p>Windows will ask for your permission. To undo it, use Unblock here.</p>
           <p class="kill-target">IP: <strong id="fw-ip" class="copy-value"></strong> <button type="button" class="btn btn-xs" id="fw-ip-copy" title="Copy IP">Copy</button></p>
           <p id="fw-proc-wrap" class="kill-target hidden">Process: <strong id="fw-proc"></strong></p>
           <p id="fw-confirm-hint">IP is prefilled — click Create block rule, or edit then confirm:</p>
@@ -278,7 +287,7 @@
         </header>
         <div id="alert-modal-body" class="modal-body"></div>
         <footer class="modal-foot alert-modal-foot">
-          <button type="button" class="btn" id="alert-act-ack">Acknowledge</button>
+          <button type="button" class="btn" id="alert-act-ack">I know this</button>
           <button type="button" class="btn" id="alert-act-mute">Mute</button>
           <button type="button" class="btn" id="alert-act-inspect">Inspect</button>
           <button type="button" class="btn" id="alert-act-globe">Show on globe</button>
@@ -352,12 +361,13 @@
         </footer>
       </div>
     </div>
-    <div id="tw-toasts" class="tw-toasts" aria-live="polite" aria-relevant="additions"></div>
   </div>
+  <div id="tw-toasts" class="tw-toasts" aria-live="polite" aria-relevant="additions"></div>
   <script src="/static/js/boot.js?v=ux48"></script>
   <script src="/static/vendor/globe.gl.min.js"></script>
-  <script src="/static/js/map.js?v=tw357"></script>
+  <script src="/static/js/map.js?v={{ version }}"></script>
   <script src="/static/vendor/socket.io.min.js"></script>
+  <script src="/static/js/simple.js?v={{ version }}"></script>
   <script src="/static/js/app.js?v={{ version }}"></script>
 </body>
 </html>

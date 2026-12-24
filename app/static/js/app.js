@@ -253,57 +253,12 @@
     btnEnableDns.addEventListener("click", () => { enableLiveDns(); });
   }
 
-  function considerToasts(snap) {
-    const rows = (snap && snap.connections) || [];
-    for (const c of rows) {
-      if (c.private_remote) continue;
-      if (c.direction === "listen") {
-        const hotListen = (c.signals || []).some((s) => s.id === "new_listener" && s.severity === "high");
-        if (!hotListen) continue; // skip listen noise
-      }
-      const intel = c.intel || {};
-      if (intel.hit && intel.severity === "high" && c.remote_ip) {
-        showToast(
-          "Intel hit (high)",
-          (c.process || "?") + " → " + c.remote_ip + (c.remote_port != null ? ":" + c.remote_port : "") +
-            " · " + ((intel.lists || []).slice(0, 2).join(",") || "list"),
-          { key: alertIdentity(c, "intel"), sev: "high" }
-        );
-      }
-      for (const s of c.signals || []) {
-        if (s.id === "public_inbound" && (s.severity === "high" || s.severity === "medium")) {
-          showToast(
-            "Public inbound",
-            (c.process || "?") + " <- " + (c.remote_ip || "?") + " : " + (c.local_port ?? "?") + " - " + (s.detail || ""),
-            { key: alertIdentity(c, "public_inbound"), sev: s.severity === "high" ? "high" : "info" }
-          );
-          continue;
-        }
-        if (s.severity !== "high") continue;
-        if (s.id === "new_listener") {
-          showToast(
-            "New unexpected listener",
-            (c.process || "?") + " LISTEN :" + (c.local_port ?? "?") + " - " + (s.detail || ""),
-            { key: alertIdentity(c, "new_listener"), sev: "high" }
-          );
-        } else {
-          showToast(
-            s.label || s.id || "High signal",
-            (c.process || "?") + " · " + (s.detail || ""),
-            { key: alertIdentity(c, s.id), sev: "high" }
-          );
-        }
-      }
-    }
-  }
-
   const LS_HOME = "tw_home_v2";
   const LS_FILTERS = "tw_filters_v2";
   const LS_SIDEBAR = "tw_sidebar_open_v2";
   const LS_PROC_OPEN = "tw_proc_open_v3";
-  const LS_TRUST = "tw_trust_pids"; // legacy PID-only
-  const LS_TRUST_KEYS = "tw_trust_keys"; // Review 4: [{exe, signer}]
-  const LS_MUTE = "tw_mute_keys";
+  const LS_TRUST_KEYS = "tw_trust_keys"; // before 1.2.0; now kept by the service
+  const LS_MUTE = "tw_mute_keys"; // same
   const LS_LAYOUT = "tw_layout";
   const LS_GUIDE = "tw_seen_guide";
   const LS_LIST_TAB = "tw_list_tab";
@@ -951,8 +906,6 @@
 
 
   // --- Review 3 Step 2: risk 0–100 + trust/mute + alerts + banner ----------
-  const ACTIONABLE_SIG_IDS = new Set(["beacon", "new_listener", "suspicious_path", "baseline_depart", "exfil_ish", "dns_rare", "dns_burst", "public_inbound", "new_binary_network", "hash_changed_same_publisher", "doh_unusual", "net_context_change", "config_drift", "asn_rotating", "combined_threat"]);
-
   function normExe(exe) {
     return String(exe || "").trim().toLowerCase();
   }
@@ -970,150 +923,46 @@
     // Tier 0: path + signer + hash when hash known; else path|signer (compat)
     return h ? (e + "|" + s + "|" + h) : (e + "|" + s);
   }
-  function loadTrustKeys() {
-    try {
-      const raw = localStorage.getItem(LS_TRUST_KEYS);
-      const arr = raw ? JSON.parse(raw) : [];
-      const out = [];
-      for (const it of arr || []) {
-        if (!it || typeof it !== "object") continue;
-        const exe = normExe(it.exe);
-        if (!exe) continue;
-        out.push({ exe, signer: normSigner(it.signer), hash: normHash(it.hash) });
-      }
-      return out;
-    } catch (_) {
-      return [];
-    }
-  }
-  function saveTrustKeys(list) {
-    try {
-      localStorage.setItem(LS_TRUST_KEYS, JSON.stringify(list || []));
-    } catch (_) {}
-  }
-  // One-time migrate: if old PID trust matches a live row, rewrite as exe+signer
-  function migrateTrustPidsOnce(conns) {
-    try {
-      if (localStorage.getItem("tw_trust_migrated_v4") === "1") return;
-      const raw = localStorage.getItem(LS_TRUST);
-      const arr = raw ? JSON.parse(raw) : [];
-      const pids = new Set((arr || []).map((x) => Number(x)).filter((n) => Number.isFinite(n)));
-      if (!pids.size) {
-        localStorage.setItem("tw_trust_migrated_v4", "1");
-        return;
-      }
-      const keys = loadTrustKeys();
-      const have = new Set(keys.map((k) => trustKeyOf(k.exe, k.signer, k.hash)));
-      for (const c of conns || []) {
-        if (!pids.has(Number(c.pid))) continue;
-        const exe = c.exe || "";
-        const signer = (c.authenticode && c.authenticode.publisher) || c.publisher_hint || "";
-        const hash = c.exe_sha256 || "";
-        const tk = trustKeyOf(exe, signer, hash);
-        if (tk && !have.has(tk)) {
-          keys.push({ exe: normExe(exe), signer: normSigner(signer), hash: normHash(hash) });
-          have.add(tk);
-        }
-      }
-      saveTrustKeys(keys);
-      localStorage.removeItem(LS_TRUST);
-      localStorage.setItem("tw_trust_migrated_v4", "1");
-    } catch (_) {}
-  }
-  function loadTrustPids() {
-    // legacy no-op set retained for demotion path during migration window
-    try {
-      const raw = localStorage.getItem(LS_TRUST);
-      const arr = raw ? JSON.parse(raw) : [];
-      return new Set((arr || []).map((x) => Number(x)).filter((n) => Number.isFinite(n)));
-    } catch (_) {
-      return new Set();
-    }
-  }
-  function saveTrustPids(set) {
-    try {
-      localStorage.setItem(LS_TRUST, JSON.stringify([...set]));
-    } catch (_) {}
-  }
-  function loadMuteKeys() {
-    try {
-      const raw = localStorage.getItem(LS_MUTE);
-      const arr = raw ? JSON.parse(raw) : [];
-      return new Set(arr || []);
-    } catch (_) {
-      return new Set();
-    }
-  }
-  function saveMuteKeys(set) {
-    try {
-      localStorage.setItem(LS_MUTE, JSON.stringify([...set]));
-    } catch (_) {}
-  }
-  let trustPids = loadTrustPids();
-  let trustKeys = loadTrustKeys();
-  let muteKeys = loadMuteKeys();
+  // Alerts, trusted programs and mutes live in the background service.
+  let trustKeys = [];
+  let muteKeys = new Set();
+  let openAlerts = [];
+  let overviewState = "wait";
+  let showHandled = false;
 
-  // --- Alert store (stable identity; not snapshot-row identity) ------------
-  const ALERT_LINGER_SEC = 10 * 60; // stay listed 10 min after last_seen
-  const alertStore = new Map(); // id -> alert
-  let alertsSeeded = false;
-  let _alertPersistTimer = null;
-  const _alertDirty = new Set();
-
-  function alertIdentity(c, sigId) {
-    const sid = String(sigId || "intel");
-    // Machine-wide signals: stable system identity (not under unrelated app rows)
-    if (sid === "net_context_change" || sid === "config_drift") {
-      return "(system)|0|-|" + sid;
-    }
-    // Exe identity path/name — NOT per PID (restarts must coalesce)
-    const proc = String((c && (c.exe || c.process)) || "?").trim().toLowerCase();
-    const isListen =
-      (c && c.direction === "listen") ||
-      (c && String(c.status || "").toUpperCase() === "LISTEN") ||
-      (c && c.direction === "system");
-    let classKey;
-    if (isListen && c && c.direction === "system") {
-      classKey = "-";
-    } else if (isListen) {
-      const lp = c && c.local_port != null ? Number(c.local_port) : null;
-      const lip = String((c && c.local_ip) || "").toLowerCase();
-      const loop = lip === "127.0.0.1" || lip === "::1" || lip === "localhost";
-      const anyIf =
-        !lip || lip === "0.0.0.0" || lip === "::" || lip === "*" || lip === "[::]";
-      const validSigned =
-        !!(c && c.authenticode && c.authenticode.signed === true);
-      // ux42: ephemeral loopback listens coalesce (matches signals skip for Valid-signed)
-      if (lp != null && lp >= 49152 && loop) {
-        classKey = "listen:ephemeral";
-      } else if (lp != null && lp >= 49152 && anyIf && validSigned) {
-        // ux44: Valid-signed short-lived all-interface high ports -> one alert per app
-        classKey = "listen:ephemeral-any";
+  async function postRules(path, body) {
+    const r = await twFetch("/api/alert-rules" + path, body && {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    const j = await r.json();
+    if (!j.ok) throw new Error(j.error || "not saved");
+    trustKeys = j.trust || [];
+    muteKeys = new Set(j.mute || []);
+    return j;
+  }
+  async function loadRules() {
+    const read = (key) => {
+      try { return JSON.parse(localStorage.getItem(key) || "[]"); } catch (_) { return []; }
+    };
+    const trust = read(LS_TRUST_KEYS);
+    const mute = read(LS_MUTE);
+    try {
+      if (trust.length || mute.length) {
+        await postRules("/import", { trust, mute });
+        localStorage.removeItem(LS_TRUST_KEYS);
+        localStorage.removeItem(LS_MUTE);
       } else {
-        classKey = "listen:" + (c.local_port != null ? String(c.local_port) : "");
+        await postRules("");
       }
-    } else {
-      const asn =
-        (c && (c.asn || (c.geo && c.geo.asn))) != null
-          ? String(c.asn || (c.geo && c.geo.asn))
-          : "";
-      if (asn) {
-        classKey = "asn:" + asn;
-      } else {
-        const rp = c && c.remote_port != null ? Number(c.remote_port) : null;
-        if (rp != null && (rp === 80 || rp === 443 || rp === 8080 || rp === 8443 || rp <= 1024)) {
-          classKey = "port:" + rp;
-        } else if (rp != null && rp >= 49152) {
-          classKey = "portclass:ephemeral";
-        } else if (rp != null) {
-          classKey = "portclass:high";
-        } else {
-          classKey = "remote:-";
-        }
-      }
+      render();
+    } catch (err) {
+      console.warn("TrafficWatch: alert rules not loaded", err);
     }
-    // pid slot kept empty on purpose — same signal for same app/ASN coalesces
-    return proc + "||" + classKey + "|" + sid;
+  }
+  function ruleFailed() {
+    showToast("Not saved", "Traffic Watch did not save that choice. Try again.", { key: "rule|" + Date.now() });
   }
 
   function portClassKey(c) {
@@ -1148,232 +997,28 @@
     return "remote:-";
   }
 
-  function alertMuteKeyFromPayload(p) {
-    if (!p) return "";
-    // ux44: exe identity + port class (NOT PID) so mute survives restart
-    const proc = String((p.exe || p.process) || "?").trim().toLowerCase();
-    return "mute|" + proc + "|" + portClassKey(p);
-  }
-
-  function queueAlertPersist(id) {
-    if (id) _alertDirty.add(id);
-    if (_alertPersistTimer) return;
-    _alertPersistTimer = setTimeout(() => {
-      _alertPersistTimer = null;
-      const ids = [..._alertDirty];
-      _alertDirty.clear();
-      const alerts = ids
-        .map((i) => alertStore.get(i))
-        .filter(Boolean)
-        .map((a) => ({
-          id: a.id,
-          first_seen: a.first_seen,
-          last_seen: a.last_seen,
-          count: a.count,
-          state: a.state,
-          payload: a.payload,
-        }));
-      if (!alerts.length) return;
-      twFetch("/api/alerts/upsert", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ alerts }),
-      }).catch(() => {});
-    }, 1200);
-  }
-
-  function upsertStoreAlert(id, fields) {
-    const now = Date.now() / 1000;
-    let a = alertStore.get(id);
-    if (!a) {
-      a = {
-        id,
-        first_seen: now,
-        last_seen: now,
-        count: 1,
-        state: "active",
-        payload: fields.payload || {},
-        summary: fields.summary || "Alert",
-        risk: fields.risk || 0,
-        intelHit: !!fields.intelHit,
-        connKey: fields.connKey || "",
-      };
-      alertStore.set(id, a);
-    } else {
-      if (a.state === "ack" || a.state === "muted") {
-        // Still refresh last_seen/count but keep terminal state until user undoes
-        a.last_seen = now;
-        a.count = (a.count || 0) + 1;
-        a.payload = fields.payload || a.payload;
-        a.summary = fields.summary || a.summary;
-        a.risk = fields.risk != null ? fields.risk : a.risk;
-        a.intelHit = !!fields.intelHit || !!a.intelHit;
-        a.connKey = fields.connKey || a.connKey;
-        queueAlertPersist(id);
-        return a;
-      }
-      a.last_seen = now;
-      a.count = (a.count || 0) + 1;
-      a.state = "active";
-      a.payload = fields.payload || a.payload;
-      a.summary = fields.summary || a.summary;
-      a.risk = fields.risk != null ? fields.risk : a.risk;
-      a.intelHit = !!fields.intelHit || !!a.intelHit;
-      a.connKey = fields.connKey || a.connKey;
-    }
-    queueAlertPersist(id);
-    return a;
-  }
-
-  function ingestAlertsFromRows(rows) {
-    const now = Date.now() / 1000;
-    const seen = new Set();
-    for (const c of rows || []) {
-      if (!c) continue;
-      // Prefer mute prefs: muted connections do not create/refresh alerts
-      if (isMutedConn(c)) continue;
-      const payloadBase = {
-        process: c.process,
-        exe: c.exe,
-        pid: c.pid,
-        remote_ip: c.remote_ip,
-        remote_port: c.remote_port,
-        local_port: c.local_port,
-        local_ip: c.local_ip,
-        private_remote: !!c.private_remote,
-        direction: c.direction,
-        status: c.status,
-        proto: c.proto,
-        risk: riskScore(c),
-        intel: c.intel || null,
-        signals: c.signals || [],
-        lat: c.lat,
-        lon: c.lon,
-        country: c.country,
-        city: c.city,
-        hostname: c.hostname,
-        authenticode: c.authenticode || null,
-        publisher_hint: c.publisher_hint || null,
-        _row_key: rowKey(c),
-      };
-      if (c.intel && c.intel.hit) {
-        const id = alertIdentity(c, "intel");
-        seen.add(id);
-        upsertStoreAlert(id, {
-          payload: Object.assign({}, payloadBase, { signal_id: "intel" }),
-          summary: alertSummary(c),
-          risk: riskScore(c),
-          intelHit: true,
-          connKey: rowKey(c),
-        });
-      }
-      for (const s of c.signals || []) {
-        if (!s) continue;
-        if (!(s.severity === "high" || ACTIONABLE_SIG_IDS.has(s.id))) continue;
-        const id = alertIdentity(c, s.id);
-        seen.add(id);
-        upsertStoreAlert(id, {
-          payload: Object.assign({}, payloadBase, {
-            signal_id: s.id,
-            signal_label: s.label,
-            signal_detail: s.detail,
-            signal_severity: s.severity,
-          }),
-          summary: (s.label || s.id) + (c.intel && c.intel.hit ? " · intel" : ""),
-          risk: riskScore(c),
-          intelHit: !!(c.intel && c.intel.hit),
-          connKey: rowKey(c),
-        });
-      }
-    }
-    // Lifecycle: active -> stale when not in this snapshot; drop after linger / terminal
-    for (const [id, a] of [...alertStore.entries()]) {
-      if (a.state === "ack" || a.state === "muted") {
-        // Keep terminal briefly for persist, then drop from memory after linger
-        if (now - (a.last_seen || 0) > ALERT_LINGER_SEC) {
-          alertStore.delete(id);
-        }
-        continue;
-      }
-      if (!seen.has(id)) {
-        if (a.state === "active") a.state = "stale";
-      }
-      if (now - (a.last_seen || 0) > ALERT_LINGER_SEC) {
-        alertStore.delete(id);
-        queueAlertPersist(id); // last write may no-op; ok
-      }
-    }
-  }
-
   function visibleAlerts() {
-    const out = [];
-    for (const a of alertStore.values()) {
-      if (a.state === "active" || a.state === "stale") out.push(a);
-    }
-    out.sort((x, y) => (y.risk || 0) - (x.risk || 0) || (y.last_seen || 0) - (x.last_seen || 0));
-    return out;
+    return openAlerts.map((a) => Object.assign({}, a, {
+      risk: (a.payload && a.payload.risk) || 0,
+      intelHit: !!(a.payload && a.payload.intel && a.payload.intel.hit),
+      connKey: rowKey(a.payload || {}),
+    }));
   }
-
-  function ackAlert(id) {
-    const a = alertStore.get(id);
-    if (!a) return;
-    a.state = "ack";
-    queueAlertPersist(id);
-    twFetch("/api/alerts/ack", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id }),
-    }).catch(() => {});
-    renderAlerts();
-    updateStatusBannerFromStore();
-  }
-
-  function muteAlert(id) {
-    const a = alertStore.get(id);
-    if (!a) return;
-    a.state = "muted";
-    const mKey = alertMuteKeyFromPayload(a.payload);
-    if (mKey) {
-      muteKeys.add(mKey);
-      saveMuteKeys(muteKeys);
+  async function answerAlert(action, id) {
+    let j = null;
+    try { j = await window.TWSimple.act(action, id); } catch (_) {}
+    if (!j || !j.ok) {
+      showToast("Not done", (j && j.error) || "Traffic Watch did not answer. Try again.", { key: "alert|" + Date.now() });
+      return;
     }
-    queueAlertPersist(id);
-    twFetch("/api/alerts/mute", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id }),
-    }).catch(() => {});
-    renderAlerts();
-    updateStatusBannerFromStore();
+    await postRules("").catch(() => {});
     render();
   }
-
-  async function seedAlertsFromServer() {
-    if (alertsSeeded) return;
-    alertsSeeded = true;
-    try {
-      const r = await fetch("/api/alerts");
-      const j = await r.json();
-      for (const row of (j && j.alerts) || []) {
-        if (!row || !row.id) continue;
-        if (alertStore.has(row.id)) continue;
-        alertStore.set(row.id, {
-          id: row.id,
-          first_seen: row.first_seen,
-          last_seen: row.last_seen,
-          count: row.count || 1,
-          state: row.state || "stale",
-          payload: row.payload || {},
-          summary: (row.payload && (row.payload.signal_label || row.payload.signal_id)) || "Alert",
-          risk: (row.payload && row.payload.risk) || 0,
-          intelHit: !!(row.payload && row.payload.intel && row.payload.intel.hit),
-          connKey: (row.payload && row.payload._row_key) || "",
-        });
-      }
-      renderAlerts();
-      updateStatusBannerFromStore();
-    } catch (_) {}
-  }
+  document.addEventListener("tw-overview", (e) => {
+    openAlerts = e.detail.alerts || [];
+    overviewState = e.detail.state;
+    render();
+  });
 
   function muteKeyFor(c) {
     if (!c) return "";
@@ -1392,13 +1037,11 @@
     const tk2 = trustKeyOf(exe, signer, "");
     if (tk2 && trustKeys.some((k) => trustKeyOf(k.exe, k.signer, "") === tk2 && !k.hash)) return true;
     const e = normExe(exe);
-    if (e && trustKeys.some((k) => k.exe === e && !k.signer && !normSigner(signer) && !k.hash)) return true;
-    return c.pid != null && trustPids.has(Number(c.pid));
+    return !!e && trustKeys.some((k) => k.exe === e && !k.signer && !normSigner(signer) && !k.hash);
   }
   function isTrustedPid(pid) {
     // Prefer conn-based trust; PID-only kept for group headers that only have pid lists
     if (pid == null) return false;
-    if (trustPids.has(Number(pid))) return true;
     const rows = (latest && latest.connections) || [];
     return rows.some((c) => Number(c.pid) === Number(pid) && isTrustedConn(c));
   }
@@ -1409,17 +1052,7 @@
       (d && d.publisher_hint) ||
       "";
     const hash = (d && d.exe_sha256) || "";
-    const tk = trustKeyOf(exe, signer, hash);
-    if (!tk) return;
-    const idx = trustKeys.findIndex((k) => trustKeyOf(k.exe, k.signer, k.hash) === tk);
-    if (idx >= 0) trustKeys.splice(idx, 1);
-    else trustKeys.push({ exe: normExe(exe), signer: normSigner(signer), hash: normHash(hash) });
-    saveTrustKeys(trustKeys);
-    // drop legacy pid entry if present
-    if (d && d.pid != null && trustPids.has(Number(d.pid))) {
-      trustPids.delete(Number(d.pid));
-      saveTrustPids(trustPids);
-    }
+    return postRules("/trust", { exe, signer, hash, on: !isTrustedConn(d) }).catch(ruleFailed);
   }
   function isMutedConn(c) {
     return muteKeys.has(muteKeyFor(c));
@@ -1466,122 +1099,14 @@
     return `<span class="risk-badge ${cls}" title="Risk score 0-100">${s}</span>`;
   }
 
-  function isActionableAlert(c) {
-    if (!c) return false;
-    if (isMutedConn(c)) return false;
-    if (c.intel && c.intel.hit) return true;
-    for (const s of c.signals || []) {
-      if (s.severity === "high") return true;
-      if (ACTIONABLE_SIG_IDS.has(s.id)) return true;
-    }
-    return false;
-  }
-
-  function alertSummary(c) {
-    const parts = [];
-    if (c.intel && c.intel.hit) {
-      const lists = (c.intel.lists || []).slice(0, 2).join(",") || "list";
-      parts.push("Intel: " + lists);
-    }
-    for (const s of c.signals || []) {
-      if (s.severity === "high" || ACTIONABLE_SIG_IDS.has(s.id)) {
-        parts.push(s.label || s.id);
-      }
-    }
-    return parts.slice(0, 4).join(" · ") || "Alert";
-  }
-
-  function computeVerdict(rows) {
-    let intelHits = 0;
-    let highSignals = 0;
-    let watchSignals = 0;
-    for (const c of rows || []) {
-      if (c.intel && c.intel.hit) intelHits += 1;
-      for (const s of c.signals || []) {
-        if (s.severity === "high") highSignals += 1;
-        if (ACTIONABLE_SIG_IDS.has(s.id)) watchSignals += 1;
-      }
-    }
-    if (intelHits > 0) {
-      return {
-        verdict: "Hits",
-        cls: "verdict-hits",
-        detail: intelHits + " intel hit" + (intelHits === 1 ? "" : "s")
-          + (highSignals ? " · " + highSignals + " high signal" + (highSignals === 1 ? "" : "s") : ""),
-      };
-    }
-    if (highSignals > 0 || watchSignals > 0) {
-      const n = highSignals + watchSignals;
-      return {
-        verdict: "Watch",
-        cls: "verdict-watch",
-        detail: n + " actionable signal" + (n === 1 ? "" : "s")
-          + (highSignals ? " (" + highSignals + " high)" : ""),
-      };
-    }
-    return {
-      verdict: "Clear",
-      cls: "verdict-clear",
-      detail: "No intel hits or high signals",
-    };
-  }
-
-  function updateStatusBanner(rows) {
-    // Prefer alert store so banner does not flash 0-1-0 with one-poll edges.
-    if (alertStore && alertStore.size) {
-      updateStatusBannerFromStore();
-      return;
-    }
-    const v = computeVerdict(rows);
-    let detail = v.detail;
-    let maxR = 0;
-    for (const c of rows || []) {
-      const r = riskScore(c);
-      if (r > maxR) maxR = r;
-    }
-    if (maxR > 0) detail += " · max risk " + maxR;
-    if (statusBanner) {
-      statusBanner.classList.remove("verdict-clear", "verdict-watch", "verdict-hits");
-      statusBanner.classList.add(v.cls);
-    }
-    if (statusVerdict) statusVerdict.textContent = v.verdict;
-    if (statusVerdictDetail) statusVerdictDetail.textContent = detail;
-  }
-
-  function updateStatusBannerFromStore() {
-    const vis = visibleAlerts();
-    let intelHits = 0;
-    let highSignals = 0;
-    let watchSignals = 0;
-    let maxR = 0;
-    for (const a of vis) {
-      if (a.intelHit) intelHits += 1;
-      const sid = a.payload && a.payload.signal_id;
-      const sev = a.payload && a.payload.signal_severity;
-      if (sev === "high") highSignals += 1;
-      if (sid && ACTIONABLE_SIG_IDS.has(sid)) watchSignals += 1;
-      if ((a.risk || 0) > maxR) maxR = a.risk || 0;
-    }
-    let verdict, cls, detail;
-    if (intelHits > 0) {
-      verdict = "Hits";
-      cls = "verdict-hits";
-      detail =
-        intelHits +
-        " intel hit" +
-        (intelHits === 1 ? "" : "s") +
-        (highSignals ? " · " + highSignals + " high signal" + (highSignals === 1 ? "" : "s") : "");
-    } else if (highSignals > 0 || watchSignals > 0 || vis.length > 0) {
-      const n = Math.max(vis.length, highSignals + watchSignals);
-      verdict = "Watch";
-      cls = "verdict-watch";
-      detail = n + " open alert" + (n === 1 ? "" : "s");
-    } else {
-      verdict = "Clear";
-      cls = "verdict-clear";
-      detail = "No intel hits or high signals";
-    }
-    if (maxR > 0) detail += " · max risk " + maxR;
+  function updateStatusBanner() {
+    const act = openAlerts.filter((a) => a.level === "interrupt").length;
+    const [cls, verdict, detail] =
+      overviewState === "error" ? ["verdict-hits", "Check failed", "The last check did not finish. This is not an all clear."]
+      : overviewState === "wait" ? ["verdict-watch", "Checking", "First full check is running"]
+      : act ? ["verdict-hits", act + (act === 1 ? " thing needs" : " things need") + " a look", "Answer it in Simple view, or under Alerts in the side panel"]
+      : openAlerts.length ? ["verdict-watch", "Nothing urgent", openAlerts.length + " smaller to look at when you have time"]
+      : ["verdict-clear", "All clear", "Nothing needs you"];
     if (statusBanner) {
       statusBanner.classList.remove("verdict-clear", "verdict-watch", "verdict-hits");
       statusBanner.classList.add(cls);
@@ -1660,6 +1185,7 @@
     if (alertCountEl) alertCountEl.textContent = String(alerts.length);
     if (!alerts.length) {
       alertsList.innerHTML = `<p class="alerts-empty">No alerts</p>`;
+      alertsList.appendChild(handledPart());
       return;
     }
     const now = Date.now() / 1000;
@@ -1716,14 +1242,14 @@
           <span class="alert-remote">${escapeHtml(remote)}</span>
           ${staleBit}
         </div>
-        <div class="alert-why">${escapeHtml(a.summary || alertSummary(fakeConn))}</div>
+        <div class="alert-why">${escapeHtml(a.summary)}${a.why && a.why.length ? " (" + escapeHtml(a.why.join("; ")) + ")" : ""}</div>
         <div class="alert-badges">${intelBadge(fakeConn)}${signalChips(fakeConn)}</div>
         <div class="alert-actions">
           <button type="button" class="btn btn-xs" data-alert-open="${escapeHtml(a.id)}">Open</button>
           <button type="button" class="btn btn-xs" data-alert-inspect="${p.pid ?? ""}" ${p.pid == null ? "disabled" : ""}>Inspect</button>
           <button type="button" class="btn btn-xs warn" data-alert-block="${escapeHtml(a.id)}" ${canBlock ? "" : "disabled"}>Block</button>
           <button type="button" class="btn btn-xs" data-alert-copy="${escapeHtml(a.id)}">Copy</button>
-          <button type="button" class="btn btn-xs" data-alert-ack="${escapeHtml(a.id)}">Acknowledge</button>
+          <button type="button" class="btn btn-xs" data-alert-ack="${escapeHtml(a.id)}">I know this</button>
           <button type="button" class="btn btn-xs" data-alert-mute="${escapeHtml(a.id)}">Mute</button>
         </div>
       `;
@@ -1752,16 +1278,65 @@
       });
       el.querySelector("[data-alert-ack]")?.addEventListener("click", (e) => {
         e.stopPropagation();
-        ackAlert(a.id);
+        answerAlert("known", a.id);
       });
       el.querySelector("[data-alert-mute]")?.addEventListener("click", (e) => {
         e.stopPropagation();
-        muteAlert(a.id);
+        answerAlert("mute", a.id);
       });
       frag.appendChild(el);
     }
     alertsList.innerHTML = "";
     alertsList.appendChild(frag);
+    alertsList.appendChild(handledPart());
+  }
+
+  // Everything answered or only recorded, with a way back.
+  let handledRows = [];
+  function handledPart() {
+    const box = document.createElement("div");
+    box.className = "alerts-handled";
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "btn btn-xs";
+    b.textContent = showHandled ? "Hide handled and recorded" : "Show handled and recorded";
+    b.addEventListener("click", () => { showHandled = !showHandled; loadHandled(); });
+    box.appendChild(b);
+    if (!showHandled) return box;
+    for (const a of handledRows) {
+      const row = document.createElement("div");
+      row.className = "alert-row";
+      const answered = a.state === "ack" || a.state === "muted";
+      const how = a.state === "muted" ? "muted by you"
+        : a.state === "ack" ? (a.verdict === "suspicious" ? "blocked by you" : "known to you")
+        : a.level === "record" ? "recorded only" : "not seen lately";
+      row.innerHTML = `<div class="alert-why">${escapeHtml(a.summary)}</div>` +
+        `<div class="alert-actions"><span class="muted">${escapeHtml(how)}, last seen ${escapeHtml(new Date(a.last_seen * 1000).toLocaleString())}</span></div>`;
+      if (answered) {
+        const undo = document.createElement("button");
+        undo.type = "button";
+        undo.className = "btn btn-xs";
+        undo.textContent = "Undo";
+        undo.addEventListener("click", async () => {
+          undo.disabled = true;
+          await answerAlert(a.verdict === "suspicious" ? "unblock" : "reopen", a.id);
+          loadHandled();
+        });
+        row.querySelector(".alert-actions").appendChild(undo);
+      }
+      box.appendChild(row);
+    }
+    return box;
+  }
+  async function loadHandled() {
+    if (showHandled) {
+      try {
+        const j = await (await twFetch("/api/alerts?all=1")).json();
+        const open = new Set(openAlerts.map((a) => a.id));
+        handledRows = (j.alerts || []).filter((a) => !open.has(a.id)).slice(0, 200);
+      } catch (_) { handledRows = []; }
+    }
+    renderAlerts();
   }
 
   function intelBadge(c) {
@@ -1955,11 +1530,6 @@
 
   function render(opts) {
     const fromSnapshot = !!(opts && opts.fromSnapshot);
-    try {
-      migrateTrustPidsOnce(Array.isArray(latest) ? latest : (latest && latest.connections) || []);
-      trustKeys = loadTrustKeys();
-    } catch (_) {}
-
     const filtered = latest.filter(passes);
     const mapped = filtered.filter((c) => c.lat != null && c.lon != null);
     const nIn = latest.filter((c) => c.direction === "inbound").length;
@@ -2039,13 +1609,12 @@
         connList.innerHTML = "";
         connList.appendChild(empty);
       }
-      ingestAlertsFromRows(latest);
-      if (!(fromSnapshot && alertsDomRebuildPaused())) {
+        if (!(fromSnapshot && alertsDomRebuildPaused())) {
         renderAlerts();
       } else if (alertCountEl) {
         alertCountEl.textContent = String(visibleAlerts().length);
       }
-      updateStatusBannerFromStore();
+      updateStatusBanner();
       return;
     }
     // Default: first visit expands nothing stored → expand groups that have selected, else first 6
@@ -2216,13 +1785,12 @@
       connList.innerHTML = "";
       connList.appendChild(frag);
     }
-    ingestAlertsFromRows(latest);
     if (!(fromSnapshot && alertsDomRebuildPaused())) {
       renderAlerts();
     } else if (alertCountEl) {
       alertCountEl.textContent = String(visibleAlerts().length);
     }
-    updateStatusBannerFromStore();
+    updateStatusBanner();
   }
 
   function escapeHtml(s) {
@@ -2382,8 +1950,9 @@
   }
 
   // One plain sentence for a list that needs attention, or "" when it is fine.
-  function intelListNote(L) {
+  function intelListNote(L, refreshing) {
     const why = L.error ? " Last try: " + String(L.error).slice(0, 80) + "." : "";
+    if (refreshing && L.state !== "ok" && L.state !== "needs_key") return "Updating now...";
     if (L.state === "needs_key") return "Off until you add a free abuse.ch key below.";
     if (L.state === "expired") return "Over 30 days old, so it is not used for alerts." + why;
     if (L.state === "stale") return "Out of date. Still used, but it may miss new threats." + why;
@@ -2422,8 +1991,8 @@
       const j = await r.json();
       if (!r.ok) throw new Error(j.error || "Could not save the key.");
       intelKeyInput.value = "";
-      if (body.remove) await loadIntelStatus();
-      else await refreshIntelLists();
+      await loadIntelStatus();
+      if (!body.remove) await watchIntelRefresh(); // saving a key starts the download
     } catch (e) {
       intelKeyError.textContent = e.message;
       intelKeyError.classList.remove("hidden");
@@ -2478,7 +2047,7 @@
       '<ul class="intel-list-meta">' +
       lists
         .map((L) => {
-          const note = intelListNote(L);
+          const note = intelListNote(L, refreshing);
           const calm = L.state === "ok" && !L.error ? " calm" : "";
           const err = note ? '<span class="il-state' + calm + '">' + escapeHtml(note) + "</span>" : "";
           return (
@@ -2566,6 +2135,34 @@
     await loadIntelStatus();
   }
 
+  // Keep the page current until the download has really finished, then say how it went.
+  async function watchIntelRefresh() {
+    setStatLine("intel refreshing...", "warn");
+    let last = null;
+    for (let i = 0; i < 300; i++) {
+      await new Promise((res) => setTimeout(res, 1000));
+      try {
+        const s = await twFetch("/api/intel/status").then((x) => x.json());
+        if (!s || !s.ok) continue;
+        last = s;
+        renderIntelStatus(s);
+        if (!s.refreshing) break;
+      } catch (_) {}
+    }
+    const done = !!last && !last.refreshing;
+    const failed = ((last && last.lists) || []).filter((L) => L.error && L.state !== "needs_key");
+    const c = (last && last.counts) || {};
+    const n = (Number(c.ips) || 0) + (Number(c.cidrs) || 0) + (Number(c.domains) || 0);
+    setStatLine("intel lists ~" + n + " entries", "warn");
+    const title = !done ? "Intel still updating" : failed.length ? "Some lists did not update" : "Intel lists updated";
+    const body = !done
+      ? "Open Intel again in a few minutes."
+      : failed.length
+        ? failed.map((L) => L.name || L.id).join(", ")
+        : "~" + n + " entries in local cache";
+    showToast(title, body, { sev: failed.length ? "high" : "info", key: "intel-ok|" + Date.now(), ttl: 7000 });
+  }
+
   async function refreshIntelLists() {
     if (intelRefreshingUi) return;
     intelRefreshingUi = true;
@@ -2588,27 +2185,7 @@
           key: "intel-fail|" + Date.now(),
         });
       } else {
-        setStatLine("intel refreshing...", "warn");
-        await loadIntelStatus();
-        let n = 0;
-        for (let i = 0; i < 8; i++) {
-          await new Promise((res) => setTimeout(res, 700));
-          try {
-            const s = await twFetch("/api/intel/status").then((x) => x.json());
-            renderIntelStatus(s);
-            n =
-              (s.counts && s.counts.ips + s.counts.cidrs + s.counts.domains) ||
-              0;
-            if (!s.refreshing) break;
-          } catch (_) {}
-        }
-        setStatLine("intel lists ~" + n + " entries", "warn");
-        showToast("Intel lists updated", "~" + n + " entries in local cache", {
-          sev: "info",
-          key: "intel-ok|" + Date.now(),
-          ttl: 7000,
-        });
-        await loadIntelStatus();
+        await watchIntelRefresh();
       }
     } catch (_) {
       setStatLine("intel refresh failed", "bad");
@@ -3252,17 +2829,15 @@
     const trustBtn = document.getElementById("inspect-trust-btn");
     const muteBtn = document.getElementById("inspect-mute-btn");
     if (trustBtn) {
-      trustBtn.addEventListener("click", () => {
-        toggleTrustFor(d);
+      trustBtn.addEventListener("click", async () => {
+        await toggleTrustFor(d);
         renderInspect(d);
         render();
       });
     }
     if (muteBtn && mKey) {
-      muteBtn.addEventListener("click", () => {
-        if (muteKeys.has(mKey)) muteKeys.delete(mKey);
-        else muteKeys.add(mKey);
-        saveMuteKeys(muteKeys);
+      muteBtn.addEventListener("click", async () => {
+        await postRules("/mute", { key: mKey, on: !muteKeys.has(mKey) }).catch(ruleFailed);
         renderInspect(d);
         render();
       });
@@ -3392,12 +2967,12 @@
   });
   document.getElementById("alert-act-ack")?.addEventListener("click", () => {
     if (!currentAlert) return;
-    ackAlert(currentAlert.id);
+    answerAlert("known", currentAlert.id);
     closeAlertDetail();
   });
   document.getElementById("alert-act-mute")?.addEventListener("click", () => {
     if (!currentAlert) return;
-    muteAlert(currentAlert.id);
+    answerAlert("mute", currentAlert.id);
     closeAlertDetail();
   });
   document.getElementById("alert-act-inspect")?.addEventListener("click", () => {
@@ -3457,6 +3032,28 @@
   });
 
   loadFilters();
+  loadRules();
+
+  // Settings kept by the service.
+  const prefBoxes = { notify: document.getElementById("pref-notify"), close_to_tray: document.getElementById("pref-tray") };
+  async function prefs(change) {
+    try {
+      const r = await twFetch("/api/prefs", change && {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(change),
+      });
+      const j = await r.json();
+      for (const [name, box] of Object.entries(prefBoxes)) if (box) box.checked = !!j.prefs[name];
+      if (!change) document.getElementById("pref-tray-row")?.classList.toggle("hidden", !j.tray);
+    } catch (_) {
+      if (change) ruleFailed();
+    }
+  }
+  for (const [name, box] of Object.entries(prefBoxes)) {
+    box?.addEventListener("change", () => prefs({ [name]: box.checked }));
+  }
+  document.addEventListener("tw-view", () => prefs());
 
   const socket = io({ transports: ["websocket", "polling"], withCredentials: true });
 
@@ -3496,8 +3093,9 @@
       statStatus.textContent = "live · limited (no admin)";
       statStatus.classList.add("warn");
     }
-    try { considerToasts(snap); } catch (_) {}
-    try { seedAlertsFromServer(); } catch (_) {}
+    if (window.TWSimple) window.TWSimple.update(snap);
+    if (snap && snap.overview) openAlerts = snap.overview.alerts || [];
+    overviewState = (snap && snap.overview && snap.overview.state) || overviewState;
     if (!sawSnapshot) {
       sawSnapshot = true;
       if (statusEmpty) statusEmpty.classList.add("hidden");
@@ -3630,8 +3228,8 @@
         fwWarn.textContent = "This removes TrafficWatch-created Windows Firewall rules for this IP only.";
       } else if (fwMode === "timed") {
         fwWarn.textContent =
-          "Creates a temporary Windows Firewall block. Expiry is stored in the rule description; " +
-          "TrafficWatch removes it after ~10 minutes even if the app restarted. Permanent Block remains available.";
+          "Creates a temporary Windows Firewall block. Windows ends it after 10 minutes, " +
+          "even if TrafficWatch is closed.";
       } else {
         fwWarn.innerHTML =
           "This creates a <strong>local Windows Firewall</strong> outbound (and inbound) block rule " +
@@ -3936,7 +3534,11 @@
     const seenRaw = (localStorage.getItem(LS_GUIDE) || "").trim().toLowerCase();
     const seenGuide = seenRaw === "1" || seenRaw === "true" || seenRaw === "yes";
     if (!seenGuide) {
-      setTimeout(openGuide, 900);
+      document.addEventListener("tw-view", function first(e) {
+        if (e.detail !== "advanced") return;
+        document.removeEventListener("tw-view", first);
+        openGuide();
+      });
     }
   } catch (_) {}
 

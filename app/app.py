@@ -29,7 +29,10 @@ import dns_lookup
 import dns_log
 import helper_ipc
 import dns_detect
+import alerts
 import firewall
+import notify
+import prefs
 import geoip_lookup
 import baseline
 import history
@@ -578,6 +581,12 @@ def build_snapshot() -> dict[str, Any]:
         baseline.flush()
     except Exception:
         pass
+    try:
+        overview = alerts.process(rows)
+    except Exception as exc:
+        # Never show "all clear" when the check itself broke.
+        print(f"  Alerts: check failed: {type(exc).__name__}: {str(exc)[:160]}", flush=True)
+        overview = {"state": "error", "programs": 0, "interrupts": 0, "reviews": 0, "alerts": []}
     sys_rates = connections.system_rates()
     talkers = connections.top_talkers(rows, n=5)
     try:
@@ -595,6 +604,7 @@ def build_snapshot() -> dict[str, Any]:
         "admin_limited": admin_limited,
         "count": len(rows),
         "connections": rows,
+        "overview": overview,
         "home": home,
         "net_context": net_ctx,
         "intel_hits": intel_hits,
@@ -1317,7 +1327,9 @@ def api_history_summary():
 @require_mutate_auth
 def api_history_clear():
     try:
-        return jsonify(history.clear_all())
+        done = history.clear_all()
+        alerts.forget_all()
+        return jsonify(done)
     except Exception as e:
         return jsonify({"ok": False, "error": str(e)[:200]}), 500
 
@@ -1341,71 +1353,122 @@ def api_history_retention():
 @app.route("/api/alerts")
 @require_localhost
 def api_alerts_list():
-    """Seed client alert store from history.sqlite."""
+    """Open alerts, or with ?all=1 everything recorded, newest first."""
     try:
-        include = str(request.args.get("all") or "") in ("1", "true", "yes")
-        rows = history.list_alerts(include_terminal=include)
-        return jsonify({"ok": True, "alerts": rows})
+        every = str(request.args.get("all") or "") in ("1", "true", "yes")
+        return jsonify({"ok": True, "alerts": alerts.list_alerts() if every else alerts.open_alerts()})
     except Exception as e:
-        return jsonify({"ok": False, "error": str(e), "alerts": []}), 500
+        return jsonify({"ok": False, "error": str(e)[:200], "alerts": []}), 500
 
 
-@app.route("/api/alerts/upsert", methods=["POST"])
+_ALERT_ACTIONS = {
+    "known": alerts.mark_known,
+    "ack": alerts.mark_known,
+    "mute": alerts.mute,
+    "reopen": alerts.reopen,
+}
+
+
+@app.route("/api/alerts/<action>", methods=["POST"])
 @require_mutate_auth
-def api_alerts_upsert():
-    """Persist one or more alerts from the client store."""
+def api_alerts_action(action: str):
+    """The user's answer to one alert: known, mute, reopen (undo) or block."""
     data = request.get_json(silent=True) or {}
-    items = data.get("alerts") if isinstance(data.get("alerts"), list) else None
-    if items is None and data.get("id"):
-        items = [data]
-    if not items:
-        return jsonify({"ok": False, "error": "alerts required"}), 400
-    n = 0
-    for it in items[:200]:
-        if not isinstance(it, dict):
-            continue
-        aid = str(it.get("id") or "").strip()
-        if not aid:
-            continue
-        try:
-            history.upsert_alert(
-                aid,
-                first_seen=it.get("first_seen"),
-                last_seen=it.get("last_seen"),
-                count=int(it.get("count") or 1),
-                state=str(it.get("state") or "active"),
-                payload=it.get("payload") if isinstance(it.get("payload"), dict) else {},
-            )
-            n += 1
-        except Exception:
-            continue
-    try:
-        history.flush()
-    except Exception:
-        pass
-    return jsonify({"ok": True, "n": n})
+    aid = str(data.get("id") or "")
+    if action == "block":
+        return _block_for_alert(aid, data.get("ip"), data.get("minutes"))
+    if action == "unblock":
+        return _unblock_for_alert(aid)
+    act = _ALERT_ACTIONS.get(action)
+    if act is None:
+        return jsonify({"ok": False, "error": "unknown action"}), 404
+    alert = act(aid) if aid else None
+    if alert is None:
+        return jsonify({"ok": False, "error": "That alert is no longer here."}), 404
+    return jsonify({"ok": True, "alert": alert, "overview": _fresh_overview()})
 
 
-@app.route("/api/alerts/ack", methods=["POST"])
+def _block_for_alert(aid: str, shown_ip: Any, minutes: Any):
+    alert = alerts.get(aid)
+    if alert is None or not alert["can_block"]:
+        return jsonify({"ok": False, "error": "There is no address to block for this alert."}), 404
+    minutes = minutes if isinstance(minutes, int) and 1 <= minutes <= 1440 else 60
+    ip = str(alert["payload"].get("remote_ip"))
+    if ip != shown_ip:
+        return jsonify({"ok": False, "error": "This program has moved to another address. Check the details, then try again."}), 409
+    result = firewall.block_ip(ip, minutes=minutes)
+    if not result.get("ok"):
+        return jsonify(result), 409 if result.get("cancelled") else 400
+    history.record_event("firewall_block", {"ip": ip, "rules": result.get("rules")})
+    alert = alerts.mark_blocked(aid, ip, minutes)
+    return jsonify({"ok": True, "ip": ip, "minutes": minutes, "alert": alert, "overview": _fresh_overview()})
+
+
+def _unblock_for_alert(aid: str):
+    alert = alerts.get(aid)
+    if alert is None:
+        return jsonify({"ok": False, "error": "That alert is no longer here."}), 404
+    ip = str(alert["payload"].get("blocked_ip") or "")
+    if not ip:
+        return jsonify({"ok": False, "error": "There is no block to undo for this alert."}), 409
+    result = firewall.unblock_ip(ip)
+    if not result.get("ok") and not result.get("missing"):  # missing: the block already ended
+        return jsonify(result), 409 if result.get("cancelled") else 400
+    history.record_event("firewall_unblock", {"ip": ip, "removed": result.get("removed")})
+    return jsonify({"ok": True, "alert": alerts.reopen(aid), "overview": _fresh_overview()})
+
+
+def _fresh_overview() -> dict[str, Any]:
+    last = _runtime.get("last_snapshot") or {}
+    now = alerts.overview(last.get("connections") or [])
+    if last:
+        last["overview"] = now
+    return now
+
+
+@app.route("/api/alert-rules")
+@require_localhost
+def api_alert_rules():
+    """Trusted programs and muted alert kinds."""
+    return jsonify({"ok": True, **alerts.rules()})
+
+
+@app.route("/api/alert-rules/trust", methods=["POST"])
 @require_mutate_auth
-def api_alerts_ack():
-    data = request.get_json(silent=True) or {}
-    aid = str(data.get("id") or "").strip()
-    if not aid:
-        return jsonify({"ok": False, "error": "id required"}), 400
-    ok = history.set_alert_state(aid, "ack")
-    return jsonify({"ok": bool(ok)})
+def api_alert_rules_trust():
+    d = request.get_json(silent=True) or {}
+    ok = alerts.set_trust(d.get("exe"), d.get("signer"), d.get("hash"), d.get("on") is not False)
+    return jsonify({"ok": ok, **alerts.rules()}), 200 if ok else 400
 
 
-@app.route("/api/alerts/mute", methods=["POST"])
+@app.route("/api/alert-rules/mute", methods=["POST"])
 @require_mutate_auth
-def api_alerts_mute():
-    data = request.get_json(silent=True) or {}
-    aid = str(data.get("id") or "").strip()
-    if not aid:
-        return jsonify({"ok": False, "error": "id required"}), 400
-    ok = history.set_alert_state(aid, "muted")
-    return jsonify({"ok": bool(ok)})
+def api_alert_rules_mute():
+    d = request.get_json(silent=True) or {}
+    ok = alerts.set_mute(str(d.get("key") or ""), d.get("on") is not False)
+    return jsonify({"ok": ok, **alerts.rules()}), 200 if ok else 400
+
+
+@app.route("/api/alert-rules/import", methods=["POST"])
+@require_mutate_auth
+def api_alert_rules_import():
+    """Once, after an update: choices that older versions kept in the window."""
+    d = request.get_json(silent=True) or {}
+    return jsonify({"ok": True, "added": alerts.import_rules(d.get("trust"), d.get("mute")), **alerts.rules()})
+
+
+@app.route("/api/prefs", methods=["GET"])
+@require_localhost
+def api_prefs():
+    return jsonify({"ok": True, "prefs": prefs.load(), "tray": bool(_runtime.get("tray"))})
+
+
+@app.route("/api/prefs", methods=["POST"])
+@require_mutate_auth
+def api_prefs_save():
+    d = request.get_json(silent=True) or {}
+    change = {k: v for k, v in d.items() if k in ("notify", "close_to_tray")}
+    return jsonify({"ok": True, "prefs": prefs.save(**change)})
 
 
 @app.route("/api/summary/weekly")
@@ -1675,6 +1738,22 @@ def _open_app_window(url: str) -> None:
     webbrowser.open(url)
 
 
+def start_checks() -> None:
+    """Parts that both the window and the browser version need before the first check."""
+    for name, start in (
+        ("program files", exe_hash.init),
+        ("allowed list", allow_memory.init),
+        ("network", net_context.init),
+        ("alerts", alerts.init),
+        ("timed blocks", firewall.start_expiry_timer),
+    ):
+        try:
+            start()
+        except Exception as exc:
+            print(f"  {name}: start failed (continuing): {type(exc).__name__}: {str(exc)[:160]}", flush=True)
+    alerts.on_interrupt(notify.interrupt)
+
+
 def main() -> None:
     global PORT
     parser = argparse.ArgumentParser(description="TrafficWatch local traffic map")
@@ -1730,18 +1809,7 @@ def main() -> None:
         print("  Baseline: per-program ~7d (ASN via IPinfo when available)")
     except Exception as exc:
         print(f"  Baseline: init failed (continuing): {exc}")
-    try:
-        exe_hash.init()
-        allow_memory.init()
-        net_context.init()
-        print("  Tier0: exe_hash + allow_memory + net_context ready")
-    except Exception as exc:
-        print(f"  Tier0 init failed (continuing): {exc}")
-    try:
-        firewall.start_expiry_timer(60.0)
-        print("  Firewall: timed-rule expiry timer started")
-    except Exception as exc:
-        print(f"  Firewall expiry timer failed (continuing): {exc}")
+    start_checks()
     try:
         ipb = (geo_meta or {}).get("ipinfo_blocked") or (geo_meta or {}).get("ipinfo_msg")
         if (geo_meta or {}).get("ipinfo_blocked") == "BLOCKED_IPINFO_TOKEN":
