@@ -5,7 +5,7 @@
 ### Alerts that explain themselves
 - A threat-list alert names the malware when the list does, says how sure the list is, and shows under **Details** which known groups are linked to that malware. A linked group is background, not blame, and never changes how serious an alert is.
 - Details name the attacker technique a sign can point to, with its MITRE ATT&CK number.
-- ThreatFox lists one port of an address. A connection to another port of it is now a quiet entry instead of an interruption, because many sites can share one address.
+- ThreatFox lists an address with the port malware used. Another port of it still interrupts when anything else looks wrong: no known maker, an unusual port or folder, regular calls, a second list, several reported ports, or a Windows tool that attackers borrow. Otherwise it is a quiet entry, because an innocent site can share the address.
 
 ### New checks
 - Remote-control programs such as AnyDesk and TeamViewer get a quiet entry the first time they talk to the internet: did you install this? They never interrupt on their own.

@@ -120,6 +120,22 @@ TECHNIQUES = {
     "urlhaus_hosts": ("T1105", "Ingress Tool Transfer"),
     "tor_exits": ("T1090.003", "Multi-hop Proxy"),
 }
+# Why a listed address on a port the list does not name interrupts after all.
+BACKING = {
+    "ports": "malware used several ports there",
+    "port_kind": "not an ordinary web or mail port",
+    "tool": "a Windows tool that attackers borrow",
+    "lists": "on more than one list",
+    "beacon": "calls out at regular intervals",
+    "suspicious_path": "runs from an unusual folder",
+    "signs": "the program shows other warning signs",
+}
+# Ports where one address can serve many unrelated sites or mailboxes.
+SHARED_PORTS = {25, 53, 80, 110, 143, 443, 465, 587, 993, 995, 8080, 8443}
+BORROWED_TOOLS = {
+    "powershell.exe", "pwsh.exe", "cmd.exe", "wscript.exe", "cscript.exe", "mshta.exe", "rundll32.exe",
+    "regsvr32.exe", "msbuild.exe", "installutil.exe", "certutil.exe", "bitsadmin.exe",
+}
 ADVICE = {
     "remote_tool": (
         "Did you, or someone you trust, install this? Then choose I know this. If you do not recognize it, or a "
@@ -304,6 +320,36 @@ def interrupts(groups: set[str], sig: str) -> bool:
     return sig != "signed" or bool(groups & {"parent", "list", "program"})
 
 
+def other_port(intel: dict[str, Any]) -> bool:
+    """The address is listed, but only for another port than this connection uses."""
+    return intel.get("port_match") is False and intel.get("severity") != "high"
+
+
+def backing(row: dict[str, Any], signs: dict[str, dict[str, Any]]) -> list[str]:
+    """What else is wrong with a connection to another port of a listed address.
+
+    Malware moves to other ports, but an innocent site can share the address. That is
+    only likely for a program from a known maker, on an ordinary port, with no other sign.
+    """
+    intel, sig = row.get("intel") or {}, signature(row.get("authenticode"))
+    found = []
+    if sig == "unsigned":
+        found.append("unsigned")  # the reasons already say so
+    if len(intel.get("listed_ports") or []) > 1:
+        found.append("ports")
+    if row.get("remote_port") not in SHARED_PORTS:
+        found.append("port_kind")
+    if _low(row.get("process")) in BORROWED_TOOLS:
+        found.append("tool")
+    if len(intel.get("lists") or []) > 1:
+        found.append("lists")
+    found += [s for s in ("beacon", "suspicious_path") if s in signs]
+    if any(strong_group(s, e["severity"], sig) for s, e in signs.items()
+           if s not in ("intel_medium", "beacon", "suspicious_path")):
+        found.append("signs")
+    return found
+
+
 # --- Wording --------------------------------------------------------------
 
 def _program_name(p: dict[str, Any]) -> str:
@@ -339,6 +385,7 @@ def describe(p: dict[str, Any]) -> tuple[str, list[str]]:
         why.append("on " + " and ".join(named[:2]) + sure if named else "on a threat list")
         if intel.get("port_match") is False:
             why.append(f"reported for port {intel.get('listed_port')}, but this is port {p.get('remote_port')}")
+            why += [BACKING[b] for b in p.get("backing") or [] if b in BACKING][:1]
     elif sign == "config_drift":
         field = str(p.get("signal_detail") or "").split(":", 1)[0]
         title = TITLES[sign]
@@ -616,6 +663,7 @@ def process(rows: list[dict[str, Any]], now: float | None = None) -> dict[str, A
         urgent = False
         best: dict[str, tuple[str, dict[str, Any]]] = {}
         programs: dict[str, dict[str, Any]] = {}
+        moved: list[tuple[str, dict[str, Any], bool]] = []  # listed addresses, reached on another port
         for row in rows:
             key = program_key(row)
             sig = signature(row.get("authenticode"))
@@ -632,6 +680,8 @@ def process(rows: list[dict[str, Any]], now: float | None = None) -> dict[str, A
                     if muted or trusted:
                         level = "record"
                 _offer(best, alert_id(row, "intel"), level, _payload(row, "intel"))
+                if other_port(intel):
+                    moved.append((key, row, muted or trusted))
             for s in row.get("signals") or []:
                 sign, severity = str(s.get("id") or ""), str(s.get("severity") or "")
                 if sign not in ACTIONABLE:
@@ -654,6 +704,15 @@ def process(rows: list[dict[str, Any]], now: float | None = None) -> dict[str, A
                 if keep is None or (not _can_block(keep) and _can_block(row)):
                     programs[key] = row
 
+        for key, row, quiet in moved:
+            seen = _evidence.get(key, {})
+            more = backing(row, {s: e for s, e in seen.items() if now - e["ts"] < EVIDENCE_SEC})
+            if more:
+                if not quiet:
+                    seen.pop("intel_medium", None)  # this alert tells the whole story
+                level = "review" if quiet else "interrupt"
+                _offer(best, alert_id(row, "intel"), level, _payload(row, "intel", {"backing": more}))
+
         for key, row in programs.items():
             signs = {s: e for s, e in _evidence.get(key, {}).items() if now - e["ts"] < EVIDENCE_SEC}
             if not signs:
@@ -671,11 +730,9 @@ def process(rows: list[dict[str, Any]], now: float | None = None) -> dict[str, A
         for aid, (level, payload) in best.items():
             alert, changed = _touch(aid, level, payload, now)
             urgent = urgent or changed
-            if alert["level"] == "interrupt" and alert["state"] == "active" and not alert["notified_at"]:
-                alert["notified_at"] = now
-                fresh.append(public_view(alert))
-                urgent = True
-        _relevel_pending(programs)
+            urgent = _tell(alert, fresh, now) or urgent
+        for alert in _relevel_pending(programs):
+            urgent = _tell(alert, fresh, now) or urgent
         if len(_alerts) > MAX_IN_MEMORY + 500:
             save(force=True)
             for old in sorted(_alerts.values(), key=lambda a: a["last_seen"])[:500]:
@@ -690,6 +747,14 @@ def process(rows: list[dict[str, Any]], now: float | None = None) -> dict[str, A
             except Exception as exc:
                 print(f"  Notification failed: {type(exc).__name__}", flush=True)
     return result
+
+
+def _tell(alert: dict[str, Any], fresh: list[dict[str, Any]], now: float) -> bool:
+    if alert["level"] != "interrupt" or alert["state"] != "active" or alert["notified_at"]:
+        return False
+    alert["notified_at"] = now
+    fresh.append(public_view(alert))
+    return True
 
 
 def _offer(best: dict, aid: str, level: str, payload: dict[str, Any]) -> None:
@@ -725,7 +790,7 @@ def _touch(aid: str, level: str, payload: dict[str, Any], now: float) -> tuple[d
     old = a["payload"]
     if payload["signal_id"] == "intel" and LEVELS.index(level) < LEVELS.index(a["level"]):
         # Another port of the same address: keep what the level is based on.
-        payload = {**payload, "intel": old.get("intel"), "remote_port": old.get("remote_port")}
+        payload = {**payload, **{k: old.get(k) for k in ("intel", "remote_port", "backing")}}
     if payload["signal_id"] == "router_changed":
         known = old.get("known_digests") or {}  # router -> the level the user accepted it at
         accepted = known.get(payload.get("signal_digest"))
@@ -779,8 +844,9 @@ def _carry_old_answer(a: dict[str, Any]) -> None:
         a.update(state=old["state"], verdict="expected", verdict_by="user")
 
 
-def _relevel_pending(programs: dict[str, dict[str, Any]]) -> None:
+def _relevel_pending(programs: dict[str, dict[str, Any]]) -> list[dict[str, Any]]:
     """Signs that fire once can arrive before the signature check. Judge them again after it."""
+    raised = []
     for a in _alerts.values():
         p = a["payload"]
         if a["state"] != "active" or signature(p.get("authenticode")) != "pending":
@@ -790,6 +856,13 @@ def _relevel_pending(programs: dict[str, dict[str, Any]]) -> None:
             continue
         p["authenticode"] = row.get("authenticode")
         if p.get("signal_id") in ("intel", "multi"):
+            quiet = is_trusted(row) or mute_key(p) in _mutes
+            if other_port(p.get("intel") or {}) and signature(p["authenticode"]) == "unsigned" and not quiet:
+                p["backing"], a["level"] = ["unsigned"], "interrupt"
+                if a["verdict_by"] == "auto":
+                    a["verdict"] = VERDICT_FOR["interrupt"]
+                _dirty.add(a["id"])
+                raised.append(a)
             continue
         level = sign_level(
             str(p.get("signal_id")), str(p.get("signal_severity") or ""), p, str(p.get("signal_detail") or "")
@@ -800,6 +873,7 @@ def _relevel_pending(programs: dict[str, dict[str, Any]]) -> None:
         if a["verdict_by"] == "auto":
             a["verdict"] = VERDICT_FOR[level]
         _dirty.add(a["id"])
+    return raised
 
 
 # --- Reading --------------------------------------------------------------

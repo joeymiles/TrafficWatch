@@ -39,7 +39,7 @@ def test_a_match_says_what_it_matched_and_how_sure_the_list_is(al, intel):  # no
     assert more["Can be a sign of"] == "Application Layer Protocol (ATT&CK T1071)"
 
 
-def test_another_port_of_a_listed_address_is_only_a_quiet_review(al, intel):  # noqa: F811
+def test_another_port_is_a_quiet_review_when_nothing_else_is_wrong(al, intel):  # noqa: F811
     _put_fox(intel, _fox(port="8080"))
     hit = intel.match("8.8.4.4", port=443)
     assert hit["severity"] == "medium" and hit["port_match"] is False
@@ -50,13 +50,66 @@ def test_another_port_of_a_listed_address_is_only_a_quiet_review(al, intel):  # 
 
 def test_the_listed_port_still_interrupts_and_keeps_its_reason(al, intel):  # noqa: F811
     _put_fox(intel, _fox(port="8080"))
-    other = row(intel=intel.match("8.8.4.4", port=443))
-    listed = row(remote_port=8080, intel=intel.match("8.8.4.4", port=8080))
+    other = row(auth=SIGNED, intel=intel.match("8.8.4.4", port=443))
+    listed = row(auth=SIGNED, remote_port=8080, intel=intel.match("8.8.4.4", port=8080))
     al.process([other], T0)
     al.process([listed], T0 + 2)
     alert = al.process([other], T0 + 4)["alerts"][0]
     assert alert["level"] == "interrupt" and len(al.told) == 1
     assert alert["payload"]["intel"]["port_match"] is True and alert["payload"]["remote_port"] == 8080
+
+
+@pytest.mark.parametrize(
+    "more, reason",
+    [
+        ({"auth": UNSIGNED}, "not signed by a known maker"),
+        ({"remote_port": 4444}, "not an ordinary web or mail port"),
+        ({"name": "powershell.exe"}, "a Windows tool that attackers borrow"),
+        ({"signals": [("beacon", "medium")]}, "calls out at regular intervals"),
+        ({"signals": [("suspicious_path", "low")]}, "runs from an unusual folder"),
+        ({"signals": [("odd_lineage", "medium")]}, "the program shows other warning signs"),
+    ],
+)
+def test_another_port_interrupts_once_when_anything_else_is_wrong(al, intel, more, reason):  # noqa: F811
+    _put_fox(intel, _fox(port="8081"))
+    r = row(**{"auth": SIGNED, **more})
+    r["intel"] = intel.match("8.8.4.4", port=r["remote_port"])
+    for i in range(3):
+        out = al.process([r], T0 + i)
+    assert out["interrupts"] == 1 and len(al.told) == 1
+    alert = next(a for a in out["alerts"] if a["level"] == "interrupt")
+    assert alert["payload"]["signal_id"] == "intel" and reason in alert["why"]
+
+
+def test_an_address_reported_on_several_ports_or_lists_interrupts(al, intel):  # noqa: F811
+    _put_fox(intel, _fox(port="8081"), _fox(port="9000"))
+    alert = al.process([row(auth=SIGNED, intel=intel.match("8.8.4.4", port=443))], T0)["alerts"][0]
+    assert alert["level"] == "interrupt" and "malware used several ports there" in alert["why"]
+    _put_fox(intel, _fox(port="8081"))
+    _put_list(intel, "tor_exits", "8.8.4.4\n")
+    alert = al.process([row("b.exe", auth=SIGNED, intel=intel.match("8.8.4.4", port=443))], T0)["alerts"][0]
+    assert alert["level"] == "interrupt" and "on more than one list" in alert["why"]
+
+
+def test_a_later_sign_or_signature_check_raises_another_port(al, intel):  # noqa: F811
+    _put_fox(intel, _fox(port="8081"))
+    hit = intel.match("8.8.4.4", port=443)
+    pending = {"signed": None, "status": "pending"}
+    assert al.process([row("late.exe", auth=pending, intel=hit)], T0)["interrupts"] == 0
+    # That connection is over, and only another one of the program is left.
+    out = al.process([row("late.exe", auth=UNSIGNED, remote_ip="1.1.1.1")], T0 + 5)
+    assert out["interrupts"] == 1 and len(al.told) == 1
+    assert al.process([row("calm.exe", auth=SIGNED, intel=hit)], T0 + 10)["interrupts"] == 1
+    out = al.process([row("calm.exe", auth=SIGNED, intel=hit, signals=[("beacon", "medium")])], T0 + 700)
+    assert out["interrupts"] == 2 and len(al.told) == 2
+
+
+def test_a_trusted_program_on_another_port_never_interrupts(al, intel):  # noqa: F811
+    _put_fox(intel, _fox(port="8081"))
+    r = row(intel=intel.match("8.8.4.4", port=443))
+    al.set_trust(r["exe"], "", "", True)
+    alert = al.process([r], T0)["alerts"][0]
+    assert alert["level"] == "review" and not al.told
 
 
 def test_another_list_keeps_the_level_high_on_any_port(intel):  # noqa: F811
