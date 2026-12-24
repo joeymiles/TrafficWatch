@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.6.2
+
+- Quitting TrafficWatch takes its icon near the clock away. Before, Windows often kept it until the mouse passed over it, so several could pile up. If TrafficWatch is ended abruptly, the next start removes the old icon.
+
 ## 1.6.1
 
 - An AI app's request to read now also shows in the Advanced view. Before, it only showed on the simple screen, or under **Settings > AI access**.
