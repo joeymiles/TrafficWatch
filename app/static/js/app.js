@@ -816,7 +816,6 @@
           established: fEstablished.checked,
           mapped: fMapped.checked,
           hidePrivate: fHidePrivate.checked,
-          direction: dirFilter || "all",
         })
       );
     } catch (_) {}
@@ -833,10 +832,7 @@
       if (typeof o.established === "boolean") fEstablished.checked = o.established;
       if (typeof o.mapped === "boolean") fMapped.checked = o.mapped;
       if (typeof o.hidePrivate === "boolean") fHidePrivate.checked = o.hidePrivate;
-      if (o.direction && ["all","outbound","inbound","listen"].includes(o.direction)) {
-        dirFilter = o.direction;
-        applyDirFilterButtons();
-      }
+      // Direction is not remembered: Listen has nothing to draw, so the globe would open empty.
     } catch (_) {}
   }
 
