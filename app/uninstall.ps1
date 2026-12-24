@@ -42,7 +42,7 @@ function Test-Admin {
 
 function Assert-SafeRoot {
   # Refuse to touch anything unless this really is a TrafficWatch folder.
-  $ok = (Test-Path (Join-Path $Root 'start.ps1')) -and (Test-Path (Join-Path $AppDir 'desktop.py')) -and (Test-Path (Join-Path $AppDir 'helper\tw_helper.ps1'))
+  $ok = (Test-Path (Join-Path $Root 'start.ps1')) -and (Test-Path (Join-Path $AppDir 'desktop.py')) -and (Test-Path (Join-Path $AppDir 'helper_ipc.py'))
   $full = [System.IO.Path]::GetFullPath($Root).TrimEnd('\')
   $bad = @([System.IO.Path]::GetPathRoot($full).TrimEnd('\'), $env:USERPROFILE.TrimEnd('\'), $env:SystemRoot.TrimEnd('\'), [Environment]::GetFolderPath('Desktop').TrimEnd('\'))
   if (-not $ok -or ($bad -contains $full)) { throw "Refusing to uninstall: $Root does not look like a TrafficWatch folder." }
@@ -159,6 +159,12 @@ function Stop-TrafficWatch {
     }
   }
   if (-not $DryRun) { Start-Sleep -Milliseconds 1500 }
+}
+
+function Stop-LiveSession {
+  # The live DNS helper stops with TrafficWatch. This only matters if it was killed.
+  if ($DryRun) { Note 'Stop the live network event session, if one is left'; return }
+  try { & logman.exe stop TrafficWatch-live -ets 2>&1 | Out-Null } catch {}
 }
 
 function Remove-UnblockTasks {
@@ -296,7 +302,7 @@ try {
 
   Note "TrafficWatch uninstall: $Root"
   # Each step is independent: a failure is reported and the rest still run.
-  foreach ($step in @('Stop-TrafficWatch', 'Remove-FirewallRules', 'Remove-UnblockTasks', 'Restore-SystemSettings', 'Remove-Shortcut')) {
+  foreach ($step in @('Stop-TrafficWatch', 'Stop-LiveSession', 'Remove-FirewallRules', 'Remove-UnblockTasks', 'Restore-SystemSettings', 'Remove-Shortcut')) {
     try { & $step } catch { Note ("{0} failed: {1}" -f $step, $_.Exception.Message) }
   }
   Remove-Dir $VenvDir 'Python environment (.venv)'

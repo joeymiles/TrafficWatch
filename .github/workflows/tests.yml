@@ -36,6 +36,6 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
       - run: python -m pip install -r app/requirements.txt pytest
-      - run: python -m pytest -q --durations=5
+      - run: python -m pytest -q -rP --durations=5
       - if: runner.os == 'Linux'
         run: node --check app/static/js/app.js && node --check app/static/js/boot.js
