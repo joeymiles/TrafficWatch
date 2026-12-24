@@ -27,7 +27,6 @@ namespace TrafficWatch
     public static class Helper
     {
         const string SessionName = "TrafficWatch-live";
-        const string PipeName = "TrafficWatch-helper";
         const int IdleExitSec = 90;
         const int MaxFlows = 4000;
         const int MaxQueue = 1000;
@@ -84,12 +83,13 @@ namespace TrafficWatch
         static TimeSpan lastCpu;
         static readonly Native.EventCallback OnEventRef = OnEvent; // kept alive for Windows
 
-        public static int Run(int parentPid, string clientSid)
+        public static int Run(int parentPid, string clientSid, string pipeName)
         {
-            bool mine;
-            using (Mutex one = new Mutex(true, "Global\\TrafficWatch-helper", out mine))
+            using (Mutex one = new Mutex(false, "Global\\TrafficWatch-helper"))
             {
-                if (!mine) return 0;
+                // An earlier helper needs a moment to notice that its TrafficWatch closed.
+                try { if (!one.WaitOne(8000)) return 7; }
+                catch (AbandonedMutexException) { }
                 Process parent;
                 try { parent = Process.GetProcessById(parentPid); IntPtr hold = parent.Handle; }
                 catch (Exception) { return 0; }
@@ -97,7 +97,7 @@ namespace TrafficWatch
                 {
                     int err = StartSession();
                     if (err != 0) return err == 5 ? 5 : 6;
-                    Serve(parent, parentPid, clientSid);
+                    Serve(parent, parentPid, clientSid, pipeName);
                     return 0;
                 }
                 finally
@@ -430,7 +430,7 @@ namespace TrafficWatch
 
         // --- pipe ----------------------------------------------------------
 
-        static NamedPipeServerStream NewPipe(string clientSid)
+        static NamedPipeServerStream NewPipe(string clientSid, string pipeName)
         {
             PipeSecurity sec = new PipeSecurity();
             SecurityIdentifier admins = new SecurityIdentifier(WellKnownSidType.BuiltinAdministratorsSid, null);
@@ -442,14 +442,17 @@ namespace TrafficWatch
             // CreateNewInstance is part of an ordinary "open for writing"; one instance is the limit anyway.
             sec.AddAccessRule(new PipeAccessRule(client,
                 PipeAccessRights.ReadWrite | PipeAccessRights.CreateNewInstance, AccessControlType.Allow));
-            return new NamedPipeServerStream(PipeName, PipeDirection.InOut, 1, PipeTransmissionMode.Byte,
+            // TrafficWatch checks this owner; an ordinary program cannot set it.
+            sec.SetOwner(admins);
+            // One instance also means: fail if another program made this pipe first.
+            return new NamedPipeServerStream(pipeName, PipeDirection.InOut, 1, PipeTransmissionMode.Byte,
                 PipeOptions.Asynchronous, 65536, 65536, sec);
         }
 
-        static void Serve(Process parent, int parentPid, string clientSid)
+        static void Serve(Process parent, int parentPid, string clientSid, string pipeName)
         {
             DateTime alone = DateTime.UtcNow;
-            using (NamedPipeServerStream pipe = NewPipe(clientSid))
+            using (NamedPipeServerStream pipe = NewPipe(clientSid, pipeName))
             {
                 while (!stopping && !parent.HasExited)
                 {

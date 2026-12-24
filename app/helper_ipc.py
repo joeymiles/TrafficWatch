@@ -11,9 +11,11 @@ Timed opens only (_open_pipe_timed / WaitNamedPipe) -- never block Flask/UAC.
 """
 from __future__ import annotations
 
+import base64
 import json
 import os
 import re
+import secrets
 import subprocess
 try:
     from ps51_env import clean_ps51_env
@@ -33,9 +35,8 @@ import elevate
 ROOT = os.path.dirname(os.path.abspath(__file__))
 HELPER_SRC = os.path.join(ROOT, "helper", "tw_helper.cs")
 # SHA-256 of tw_helper.cs with LF line ends. Windows only compiles that exact text.
-HELPER_SHA256 = "AE850BD5D513EF3D54CD215B2E29A772A8C70B1D913BB97F4C1C5A1E1CF4BA82"
+HELPER_SHA256 = "E756A8B251700B61FE081151E680017383885EBBC3A44734521E91544B59ECFF"
 PIPE_NAME = "TrafficWatch-helper"
-PIPE_PATH = r"\\.\pipe\TrafficWatch-helper"
 
 CONSENT_TITLE = "TrafficWatch - Enable live DNS + TCP?"
 CONSENT_TEXT = (
@@ -75,6 +76,7 @@ _state: dict[str, Any] = {
     "tcp_source": "none",
     "storm_trips": 0,
 }
+_pipe_path = ""  # a new random name for each helper start
 _stop = threading.Event()
 _reader_started = False
 _fp = None  # binary pipe file
@@ -222,11 +224,7 @@ def _current_user_sid() -> str:
     return ""
 
 
-def _ps_single(s: str) -> str:
-    return "'" + (s or "").replace("'", "''") + "'"
-
-
-def _launch_script(parent_pid: int, sid: str) -> str:
+def _launch_script(parent_pid: int, sid: str, pipe: str) -> str:
     """What runs as administrator: check the helper's text, compile it, run it.
 
     The file is read once, and the text that was checked is the text that is
@@ -234,11 +232,16 @@ def _launch_script(parent_pid: int, sid: str) -> str:
     """
     if sid and not re.fullmatch(r"S-1-[0-9-]+", sid):
         raise ValueError("not a user id")
+    if not re.fullmatch(r"[A-Za-z0-9-]+", pipe):
+        raise ValueError("not a pipe name")
+    # As base64, because PowerShell takes several characters for a closing quote.
+    where = base64.b64encode(HELPER_SRC.encode("utf-8")).decode("ascii")
     return elevate.PREAMBLE + (
-        f"$src = {_ps_single(HELPER_SRC)}\n"
+        f"$src = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('{where}'))\n"
         f"$want = '{HELPER_SHA256}'\n"
         f"$parent = {int(parent_pid)}\n"
         f"$sid = '{sid}'\n"
+        f"$pipe = '{pipe}'\n"
     ) + r"""
 $text = [IO.File]::ReadAllText($src).Replace("`r", '')
 $sha = [Security.Cryptography.SHA256]::Create()
@@ -254,7 +257,7 @@ $env:LIB = ''
 try { Add-Type -TypeDefinition $text -Language CSharp -ReferencedAssemblies System.Core }
 catch { exit 4 }
 finally { Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue }
-exit [TrafficWatch.Helper]::Run($parent, $sid)
+exit [TrafficWatch.Helper]::Run($parent, $sid, $pipe)
 """
 
 
@@ -263,6 +266,7 @@ _LAUNCH_ERRORS = {
     4: "Windows could not prepare the helper.",
     5: "Windows did not give the helper administrator rights.",
     6: "Windows would not start live network events.",
+    7: "Another TrafficWatch helper is still running. Close the other TrafficWatch, then try again.",
 }
 
 
@@ -305,13 +309,39 @@ def _wait_named_pipe(timeout_sec: float = 0.15) -> bool:
         WaitNamedPipeW.argtypes = [ctypes.c_wchar_p, ctypes.c_uint]
         WaitNamedPipeW.restype = ctypes.c_int
         ms = max(1, min(int(timeout_sec * 1000), 1500))
-        return bool(WaitNamedPipeW(PIPE_PATH, ms))
+        return bool(WaitNamedPipeW(_pipe_path, ms))
     except Exception:
         return False
 
 
 def _open_pipe():
-    return open(PIPE_PATH, "r+b", buffering=0)
+    fp = open(_pipe_path, "r+b", buffering=0)
+    if not _made_by_administrator(fp.fileno()):
+        fp.close()
+        raise OSError("another program answered instead of the helper")
+    return fp
+
+
+def _made_by_administrator(fd: int) -> bool:
+    """True if Administrators own the pipe, which an ordinary program cannot fake."""
+    import ctypes
+    import msvcrt
+    from ctypes import wintypes
+
+    owner, descriptor = ctypes.c_void_p(), ctypes.c_void_p()
+    get = ctypes.windll.advapi32.GetSecurityInfo
+    get.argtypes = [wintypes.HANDLE, ctypes.c_int, wintypes.DWORD] + [ctypes.c_void_p] * 5
+    # 6 = SE_KERNEL_OBJECT, 1 = OWNER_SECURITY_INFORMATION
+    if get(msvcrt.get_osfhandle(fd), 6, 1, ctypes.byref(owner), None, None, None, ctypes.byref(descriptor)):
+        return False
+    try:
+        known = ctypes.windll.advapi32.IsWellKnownSid
+        known.argtypes = [ctypes.c_void_p, ctypes.c_int]
+        return bool(known(owner, 26))  # WinBuiltinAdministratorsSid
+    finally:
+        free = ctypes.windll.kernel32.LocalFree
+        free.argtypes = [ctypes.c_void_p]
+        free(descriptor)
 
 
 def _open_pipe_timed(timeout_sec: float = 0.5):
@@ -475,7 +505,7 @@ def _ensure_reader() -> None:
 def try_connect(timeout: float = 1.5) -> bool:
     """Connect if the helper pipe exists. Never prompts UAC. Never raises."""
     global _fp
-    if os.name != "nt":
+    if os.name != "nt" or not _pipe_path:
         return False
     with _lock:
         if _state["connected"] and _fp is not None:
@@ -529,8 +559,11 @@ def start_with_consent() -> dict[str, Any]:
             "error": "User declined live DNS+TCP helper; using 20s poll",
         }
 
+    global _pipe_path
     try:
-        encoded = elevate.encode(_launch_script(os.getpid(), _current_user_sid()))
+        pipe = f"{PIPE_NAME}-{secrets.token_hex(16)}"
+        encoded = elevate.encode(_launch_script(os.getpid(), _current_user_sid(), pipe))
+        _pipe_path = "\\\\.\\pipe\\" + pipe
         asking = subprocess.Popen(
             elevate.command(encoded, wait_ms=30000),
             stdin=subprocess.DEVNULL,
