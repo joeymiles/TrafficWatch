@@ -10,15 +10,13 @@ an attacker can choose them to mislead an AI.
 from __future__ import annotations
 
 import hashlib
-import ipaddress
 import re
 import time
 from typing import Any
 
-import psutil
-
 import alerts
 import intel
+import own_network
 from version import __version__
 
 NOTE = (
@@ -45,37 +43,8 @@ def _drop_empty(d: dict[str, Any]) -> dict[str, Any]:
     return {k: v for k, v in d.items() if v not in (None, "", [], {})}
 
 
-_nets: tuple[float, list[Any]] = (0.0, [])
-
-
-def _own_networks() -> list[Any]:
-    """The networks this PC is on. IPv6 devices at home have public addresses."""
-    global _nets
-    now = time.monotonic()
-    if not _nets[1] or now - _nets[0] > 60:
-        found = []
-        for addrs in psutil.net_if_addrs().values():
-            for a in addrs:
-                try:
-                    ip = ipaddress.ip_address(str(a.address).split("%")[0])
-                    size = 64 if ip.version == 6 else (a.netmask or 32)
-                    found.append(ipaddress.ip_network(f"{ip}/{size}", strict=False))
-                except ValueError:
-                    continue
-        _nets = (now, found)
-    return _nets[1]
-
-
 def _at_home(r: dict[str, Any]) -> bool:
-    """Worked out from the address itself. What is unclear counts as at home."""
-    if r.get("private_remote"):
-        return True
-    try:
-        ip = ipaddress.ip_address(str(r.get("remote_ip") or "").split("%")[0])
-    except ValueError:
-        return True
-    ip = getattr(ip, "ipv4_mapped", None) or ip
-    return not ip.is_global or any(ip.version == n.version and ip in n for n in _own_networks())
+    return bool(r.get("private_remote") or r.get("at_home") or own_network.has(r.get("remote_ip")))
 
 
 def _where(r: dict[str, Any]) -> dict[str, Any]:
@@ -113,6 +82,9 @@ def _alert_id(a: dict[str, Any]) -> str:
 
 def alert(a: dict[str, Any], *, full: bool = False) -> dict[str, Any]:
     p = a["payload"]
+    if "at_home" not in p and ":" in str(p.get("remote_ip") or ""):
+        # Recorded by an older version. This PC may have been on another network then.
+        p = {**p, "at_home": True}
     # Our own sentence, without names or addresses in it.
     plain = {**p, "process": "A program", "hostname": None, "remote_ip": None}
     plain["authenticode"] = {**(p.get("authenticode") or {}), "publisher": None}

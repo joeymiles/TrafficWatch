@@ -22,6 +22,7 @@ from typing import Any, Callable
 
 import firewall
 import history
+import own_network
 
 LEVELS = ("record", "review", "interrupt")
 VERDICT_FOR = {"record": "expected", "review": "unsure", "interrupt": "suspicious"}
@@ -489,6 +490,9 @@ _KEEP = (
 def _payload(row: dict[str, Any], sign: str, extra: dict[str, Any] | None = None) -> dict[str, Any]:
     p = {k: row.get(k) for k in _KEEP}
     p["private_remote"] = bool(row.get("private_remote"))
+    if row.get("remote_ip"):
+        # Decided now, because this PC can be on another network when it is read.
+        p["at_home"] = own_network.has(row["remote_ip"])
     p["signal_id"] = sign
     p.update(extra or {})
     return p
