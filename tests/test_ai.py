@@ -208,18 +208,35 @@ def test_devices_at_home_are_never_named_even_in_alerts(ai, monkeypatch, ip):
 
     import ai_view
     import alerts
+    import own_network
 
-    monkeypatch.setattr(ai_view, "_own_networks", lambda: [ipaddress.ip_network("2600:1:2:3::/64")])
+    monkeypatch.setattr(own_network, "current", lambda: [ipaddress.ip_network("2600:1:2:3::/64")])
     alerts.forget_all()
     # The alert record does not keep private_remote, so it must not be relied on.
     r = row(remote_ip=ip, private_remote=False, hostname="zaphods-iphone.local", intel=LISTED,
             signals=[{"id": "suspicious_path"}])
     alerts.process([r], time.time())
+    seen_now = json.dumps(ai_view.connections({"connections": [r]}, {}))
+    # Later, on another network, the alert still hides it.
+    monkeypatch.setattr(own_network, "current", lambda: [])
     found = alerts.list_alerts()
     assert found
-    text = json.dumps([ai_view.alert(a, full=True) for a in found] + [ai_view.connections({"connections": [r]}, {})])
+    text = seen_now + json.dumps([ai_view.alert(a, full=True) for a in found])
     alerts.forget_all()
     assert ip not in text and "iphone" not in text and "a device on your own network" in text
+
+
+def test_older_ipv6_alerts_hide_the_address(ai):
+    import ai_view
+    import alerts
+
+    alerts.forget_all()
+    alerts.process([row(remote_ip="2607:f8b0::1", intel=LISTED)], time.time())
+    a = alerts.list_alerts()[0]
+    alerts.forget_all()
+    assert ai_view.alert(a)["remote"] == "2607:f8b0::1"
+    a["payload"].pop("at_home")
+    assert "2607" not in json.dumps(ai_view.alert(a, full=True))
 
 
 def test_public_addresses_are_shown(ai):
