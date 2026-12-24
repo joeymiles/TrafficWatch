@@ -11,7 +11,9 @@ import json
 import os
 from typing import Any
 
-PATH = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data", "tray_icon.json"))
+import paths
+
+PATH = os.path.join(paths.DATA_DIR, "tray_icon.json")
 
 
 def _delete(hwnd: int) -> None:

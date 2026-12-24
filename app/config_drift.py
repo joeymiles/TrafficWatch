@@ -22,11 +22,12 @@ import threading
 import time
 from typing import Any
 
+import paths
 import unix_settings
 import unix_sockets
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
-DATA_DIR = os.path.normpath(os.path.join(ROOT, "..", "data"))
+DATA_DIR = paths.DATA_DIR
 STATE_PATH = os.path.join(DATA_DIR, "config_drift_state.json")
 HOSTS_PATH = r"C:\Windows\System32\drivers\etc\hosts" if unix_sockets.WINDOWS else unix_settings.HOSTS_PATH
 

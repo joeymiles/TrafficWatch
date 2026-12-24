@@ -14,7 +14,9 @@ import sys
 import threading
 from logging.handlers import RotatingFileHandler
 
-_DATA_DIR = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data"))
+import paths
+
+_DATA_DIR = paths.DATA_DIR
 LOG_DIR = os.path.join(_DATA_DIR, "logs")
 LOG_PATH = os.path.join(LOG_DIR, "trafficwatch.log")
 

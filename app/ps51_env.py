@@ -16,6 +16,8 @@ from __future__ import annotations
 import os
 from typing import Mapping, MutableMapping
 
+import paths
+
 
 def _ps51_module_path() -> str:
     """Windows PowerShell 5.1 default module search path (user + system)."""

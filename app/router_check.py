@@ -26,9 +26,10 @@ import time
 from typing import Any, NamedTuple
 
 import net_context
+import paths
 import unix_sockets
 
-DATA_DIR = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data"))
+DATA_DIR = paths.DATA_DIR
 PATH = os.path.join(DATA_DIR, "router.json")
 CHECK_SEC = 10.0
 GAP_SEC = 90.0  # longer without a look: the computer may have slept and moved

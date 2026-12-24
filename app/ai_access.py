@@ -22,8 +22,9 @@ from typing import Any
 
 import alerts
 import notify
+import paths
 
-DATA_DIR = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data"))
+DATA_DIR = paths.DATA_DIR
 PATH = os.path.join(DATA_DIR, "ai_access.json")
 LOG_PATH = os.path.join(DATA_DIR, "ai_access_log.jsonl")
 LOG_KEEP = 2000

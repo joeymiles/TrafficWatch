@@ -1,0 +1,68 @@
+"""Where an installed copy keeps its files, and how it is removed."""
+from __future__ import annotations
+
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+
+def test_a_copy_in_its_own_folder_keeps_data_next_to_the_app(tw):
+    import paths
+
+    assert not paths.INSTALLED
+    assert Path(paths.DATA_DIR) == Path(paths.APP_DIR).parent / "data"
+
+
+@pytest.mark.parametrize("platform, name, env, end", [
+    ("win32", "nt", {"LOCALAPPDATA": "/home/x/local"}, "local/TrafficWatch"),
+    ("darwin", "posix", {}, "Library/Application Support/TrafficWatch"),
+    ("linux", "posix", {}, ".local/share/trafficwatch"),
+    ("linux", "posix", {"XDG_DATA_HOME": "relative"}, ".local/share/trafficwatch"),
+])
+def test_an_installed_copy_keeps_data_in_the_user_folder(tw, monkeypatch, platform, name, env, end):
+    import paths
+
+    monkeypatch.delenv("XDG_DATA_HOME", raising=False)
+    for key, value in env.items():
+        monkeypatch.setenv(key, value)
+    monkeypatch.setattr(paths.sys, "platform", platform)
+    monkeypatch.setattr(paths, "os", _Os(name))
+    assert paths._data_dir(True).replace("\\", "/").endswith("/" + end)
+
+
+class _Os:
+    """The os module, saying it is another system."""
+
+    def __init__(self, name):
+        self.name = name
+
+    def __getattr__(self, key):
+        return getattr(os, key)
+
+
+def test_an_installed_copy_opens_its_own_uninstaller(tw, monkeypatch, tmp_path):
+    import paths
+    import tw_ai
+
+    started = []
+    monkeypatch.setattr(paths, "INSTALLED", True)
+    monkeypatch.setattr(paths, "UNINSTALLER", str(tmp_path / "unins000.exe"))
+    monkeypatch.setattr(tw_ai.os, "name", "nt")
+    monkeypatch.setattr(tw_ai.subprocess, "Popen", lambda cmd, **kw: started.append(cmd))
+    assert tw_ai.uninstall() == 0
+    assert started == [[str(tmp_path / "unins000.exe")]]
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="uses Windows PowerShell")
+def test_the_installed_cleanup_refuses_a_folder_that_is_not_installed(tw):
+    import paths
+
+    done = subprocess.run(
+        ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File",
+         os.path.join(paths.APP_DIR, "uninstall.ps1"), "-Installed", "-DeleteData"],
+        capture_output=True, text=True, timeout=120)
+    assert done.returncode == 1
+    assert "Refusing to uninstall" in done.stdout
