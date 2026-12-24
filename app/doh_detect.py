@@ -60,11 +60,8 @@ def is_known_resolver(ip: str | None) -> bool:
     return _norm_ip(ip) in KNOWN_RESOLVER_IPS
 
 
-def _excluded_process(name: str | None) -> bool:
-    n = (name or "").strip().lower()
-    if n in program_names.BROWSERS or n in program_names.DNS_CLIENTS:
-        return True
-    return False
+def _excluded_process(row: dict[str, Any]) -> bool:
+    return program_names.trusted_name(row) in program_names.BROWSERS | program_names.DNS_CLIENTS
 
 
 def read_doh_policy() -> dict[str, Any]:
@@ -154,7 +151,7 @@ def attach_doh_signals(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
         if not is_known_resolver(rip):
             continue
         pname = r.get("process")
-        if _excluded_process(pname):
+        if _excluded_process(r):
             continue
         # Skip private/local
         if r.get("private_remote"):
