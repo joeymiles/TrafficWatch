@@ -304,7 +304,7 @@ def test_no_all_clear_when_checks_stopped_or_never_ran(tw, web, ai, seen, monkey
 def mcp(web, ai, tmp_path, monkeypatch):
     import tw_ai
 
-    def call(path, *, key=None, body=None):
+    def call(path, *, key=None, body=None, timeout=15):
         headers = {**HOST, **({"Authorization": "Bearer " + key} if key else {})}
         r = web.get(path, headers=headers) if body is None else web.post(path, json=body, headers=headers)
         return r.status_code, r.get_json()

@@ -336,20 +336,19 @@ def watch(access: Access, once: bool = False, openclaw: int | None = None) -> in
         raise Problem("Set OPENCLAW_HOOK_TOKEN to the hooks token from your OpenClaw settings first.")
     after, told, closed = "", [], False
     memory = access.path[: -len(".json")] + ".watch"
-    if once:  # started again and again, so go on where the last one stopped
-        try:
-            if time.time() - os.path.getmtime(memory) < 600:
-                with open(memory, encoding="utf-8") as f:
-                    saved = json.load(f)
-                after, told = str(saved["after"]), [str(x) for x in saved["told"]]
-        except (OSError, ValueError, KeyError, TypeError):
-            pass
+    try:  # AI apps end a watch after a while and start it again: go on where it stopped
+        if time.time() - os.path.getmtime(memory) < 600:
+            with open(memory, encoding="utf-8") as f:
+                saved = json.load(f)
+            after, told = str(saved["after"]), [str(x) for x in saved["told"]]
+    except (OSError, ValueError, KeyError, TypeError):
+        pass
     print("Waiting for Traffic Watch alerts.", file=sys.stderr, flush=True)
     while True:
         try:
             got = access.send("/api/ai/wait?" + urllib.parse.urlencode({"after": after}), timeout=60)
         except Closed:
-            if not after:
+            if once or not after:
                 raise
             if not closed:
                 closed = True
@@ -368,9 +367,9 @@ def watch(access: Access, once: bool = False, openclaw: int | None = None) -> in
             say(f"Traffic Watch: something needs a look now. {a.get('what_happened')}. Alert {aid}. "
                 "Look into it with get_alert, then tell the user what you found.")
             found = True
+        with open(memory, "w", encoding="utf-8") as f:
+            json.dump({"after": after, "told": told}, f)
         if once and found:
-            with open(memory, "w", encoding="utf-8") as f:
-                json.dump({"after": after, "told": told}, f)
             return 0
 
 

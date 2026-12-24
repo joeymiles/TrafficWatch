@@ -75,7 +75,7 @@ def test_a_suggestion_changes_nothing_by_itself(web, ai, one, monkeypatch):
     assert alerts.get(one["id"]) == before and alerts.rules() == rules
     shown = ai_suggest.shown()[one["id"]]
     assert [s["action"] for s in shown] == ["note"]  # one per app: the newest
-    assert ai.log()[0]["what"] == "suggest"
+    assert ai.log()[0]["what"] == "suggest_note"
 
 
 def test_an_ai_key_opens_none_of_the_buttons(web, ai, one):
@@ -289,7 +289,11 @@ def test_watch_once_goes_on_where_it_stopped(watcher, capsys):
     tw_ai, run = watcher
     assert run([news("r:1", "aa", old=True)], once=True) == 0
     assert run([news("r:1", "aa", old=True), news("r:2", "bb")], once=True) == 0
-    assert [x.split("Alert ")[1][:2] for x in capsys.readouterr().out.splitlines()] == ["aa", "bb"]
+    with pytest.raises(Stop):  # the same without --once
+        run([news("r:2", "bb", old=True), news("r:3", "cc")])
+    assert [x.split("Alert ")[1][:2] for x in capsys.readouterr().out.splitlines()] == ["aa", "bb", "cc"]
+    with pytest.raises(tw_ai.Closed):  # nothing to wait for: end, and say why
+        run([tw_ai.Closed("x")], once=True)
 
 
 def test_watch_needs_traffic_watch_and_an_openclaw_key(watcher, monkeypatch):

@@ -325,7 +325,9 @@
       out.push(row);
     });
     out.push(el("h2", "", "What was read or suggested"));
-    const names = { status: "Is anything wrong", alerts: "The alert list", alert: "One alert", connections: "What is connected", lists: "Threat list ages", told: "Told about an alert", suggest: "Made a suggestion" };
+    const names = { status: "Is anything wrong", alerts: "The alert list", alert: "One alert", connections: "What is connected", lists: "Threat list ages", told: "Told about an alert", suggest: "Tried to suggest something",
+      suggest_block: "Suggested a block", suggest_end_program: "Suggested ending a program",
+      suggest_expected: "Suggested it is expected", suggest_note: "Left a note" };
     if (!ai.log.length) out.push(el("p", "muted", "Nothing yet."));
     const list = el("ul", "simple-programs");
     ai.log.forEach((x) => {
