@@ -709,9 +709,11 @@ def _touch(aid: str, level: str, payload: dict[str, Any], now: float) -> tuple[d
         # Another port of the same address: keep what the level is based on.
         payload = {**payload, "intel": old.get("intel"), "remote_port": old.get("remote_port")}
     if payload["signal_id"] == "router_changed":
-        if payload.get("signal_digest") in (old.get("known_digests") or []):
+        known = old.get("known_digests") or {}  # router -> the level the user accepted it at
+        accepted = known.get(payload.get("signal_digest"))
+        if accepted in LEVELS and LEVELS.index(level) <= LEVELS.index(accepted):
             return a, False  # the user knows this router; never let it replace what is open
-        payload["known_digests"] = old.get("known_digests") or []
+        payload["known_digests"] = known
     changed = False
     gap = now - a["last_seen"]
     if gap > APPEAR_GAP_SEC:
@@ -854,12 +856,22 @@ def _decide(aid: str, **change: Any) -> dict[str, Any] | None:
         return public_view(a)
 
 
-def mark_known(aid: str) -> dict[str, Any] | None:
+class Changed(Exception):
+    """The alert is now about something else than what the user was shown."""
+
+
+def mark_known(aid: str, shown: Any = None) -> dict[str, Any] | None:
     """'I know this': expected from now on, for exactly this alert."""
     with _lock:
-        p = (_alerts.get(aid) or {}).get("payload") or {}
-        if p.get("signal_id") == "router_changed" and p.get("signal_digest"):
-            p["known_digests"] = [*(p.get("known_digests") or []), p["signal_digest"]][-10:]
+        a = _alerts.get(aid)
+        if a and a["payload"].get("signal_id") == "router_changed":
+            p = a["payload"]
+            digest = p.get("signal_digest")
+            if digest != shown:
+                raise Changed  # only the router the user was shown
+            if digest:
+                level = sign_level("router_changed", str(p.get("signal_severity") or ""), p)
+                p["known_digests"] = dict([*(p.get("known_digests") or {}).items(), (digest, level)][-10:])
     return _decide(aid, state="ack", verdict="expected", verdict_by="user", quiet_until=None)
 
 
