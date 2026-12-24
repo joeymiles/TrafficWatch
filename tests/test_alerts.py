@@ -41,6 +41,7 @@ def _fresh(alerts, history):
     for store in (alerts._alerts, alerts._mutes, alerts._trust, alerts._evidence, alerts._dirty):
         store.clear()
     alerts._ready = False
+    alerts._moved_at = 0.0
 
 
 def row(name="tool.exe", auth=UNSIGNED, signals=(), intel=None, **more):
@@ -128,12 +129,26 @@ def test_one_sign_is_a_quiet_review(al):
     assert not al.told
 
 
-def test_program_updates_do_not_count_as_settings_changes(al):
-    def drift(detail):
-        r = row(direction="system", process="(system)", exe=None, remote_ip=None)
-        r["signals"] = [{"id": "config_drift", "severity": "medium", "label": "x", "detail": detail}]
-        return r
+def drift(detail, sign="config_drift"):
+    r = row(direction="system", process="(system)", exe=None, remote_ip=None)
+    r["signals"] = [{"id": sign, "severity": "medium", "label": "x", "detail": detail}]
+    return r
 
+
+def test_new_dns_is_normal_on_a_new_network_only(al):
+    moved = [drift("moved", "net_context_change"), drift("dns: a -> b")]
+    assert al.process(moved, T0)["state"] == "clear"
+    assert al.process([drift("dns: b -> c")], T0 + 3600)["state"] == "look"
+
+
+def test_knowing_one_settings_change_does_not_cover_the_next(al):
+    aid = al.process([drift("winhttp_proxy: none -> 10.0.0.1")], T0)["alerts"][0]["id"]
+    al.mark_known(aid)
+    assert al.overview([], T0 + 1)["state"] == "clear"
+    assert al.process([drift("winhttp_proxy: 10.0.0.1 -> 6.6.6.6")], T0 + 400)["state"] == "look"
+
+
+def test_program_updates_do_not_count_as_settings_changes(al):
     assert al.process([drift("fw_rules: 900 -> 903")], T0)["state"] == "clear"
     assert al.process([drift("winhttp_proxy: none -> 10.0.0.1")], T0 + 2)["state"] == "look"
 

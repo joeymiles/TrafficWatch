@@ -113,6 +113,7 @@ _trust: dict[str, dict[str, str]] = {}
 _evidence: dict[str, dict[str, dict[str, Any]]] = {}  # program -> sign -> {ts, severity}
 _dirty: set[str] = set()
 _last_save = 0.0
+_moved_at = 0.0  # when this computer last joined another network
 _on_interrupt: Callable[[dict[str, Any]], None] | None = None
 
 
@@ -161,7 +162,9 @@ def port_class(row: dict[str, Any]) -> str:
     return "portclass:ephemeral" if port >= 49152 else "portclass:high"
 
 
-def alert_id(row: dict[str, Any], sign: str) -> str:
+def alert_id(row: dict[str, Any], sign: str, detail: str = "") -> str:
+    if sign == "config_drift":
+        return f"(system)|{detail.split(':', 1)[0][:30]}|-|{sign}"
     if sign in MACHINE_SIGNS:
         return f"(system)|0|-|{sign}"
     if sign == "multi":
@@ -493,8 +496,11 @@ def _payload(row: dict[str, Any], sign: str, extra: dict[str, Any] | None = None
 
 def process(rows: list[dict[str, Any]], now: float | None = None) -> dict[str, Any]:
     """Update alerts from one check. Returns what the first screen needs."""
+    global _moved_at
     init()
     now = time.time() if now is None else now
+    if any(s.get("id") == "net_context_change" for r in rows for s in r.get("signals") or []):
+        _moved_at = now
     fresh: list[dict[str, Any]] = []
     with _lock:
         urgent = False
@@ -524,10 +530,12 @@ def process(rows: list[dict[str, Any]], now: float | None = None) -> dict[str, A
                 if sign not in MACHINE_SIGNS and not muted:
                     seen[sign] = {"ts": now, "severity": severity}
                 level = sign_level(sign, severity, row, detail)
+                if sign == "config_drift" and detail.startswith("dns:") and now - _moved_at < 600:
+                    level = "record"  # another network brings its own DNS servers
                 if muted or trusted:
                     level = "record"
                 extra = {"signal_label": s.get("label"), "signal_detail": detail[:300], "signal_severity": severity}
-                _offer(best, alert_id(row, sign), level, _payload(row, sign, extra))
+                _offer(best, alert_id(row, sign, detail), level, _payload(row, sign, extra))
             if key != "?" and row.get("direction") != "system":
                 keep = programs.get(key)
                 if keep is None or (not _can_block(keep) and _can_block(row)):
@@ -611,7 +619,11 @@ def _touch(aid: str, level: str, payload: dict[str, Any], now: float) -> tuple[d
         worse = LEVELS.index(level) > LEVELS.index(a["level"])
         more = set(payload.get("groups") or []) - set(a["payload"].get("groups") or [])
         block_over = a["quiet_until"] is not None and now > a["quiet_until"]
-        if worse or more or block_over:
+        # Knowing one settings change says nothing about the next one.
+        other = payload.get("signal_id") == "config_drift" and (
+            payload.get("signal_detail") != a["payload"].get("signal_detail")
+        )
+        if worse or more or block_over or other:
             a.update(state="active", quiet_until=None, notified_at=None, verdict_by="auto")
             changed = True
         else:
