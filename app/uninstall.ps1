@@ -158,7 +158,12 @@ function Stop-TrafficWatch {
       }
     }
   }
-  if (-not $DryRun) { Start-Sleep -Milliseconds 1500 }
+  if (-not $DryRun) {
+    Start-Sleep -Milliseconds 1500
+    # A stopped program leaves its icon near the clock behind.
+    $py = Join-Path $VenvDir 'Scripts\python.exe'
+    if (Test-Path -LiteralPath $py) { try { & $py (Join-Path $PSScriptRoot 'tray_icon.py') 2>&1 | Out-Null } catch {} }
+  }
 }
 
 function Remove-AiFiles {
