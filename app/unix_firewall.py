@@ -71,6 +71,21 @@ def _linux_reason() -> str:
     return ""
 
 
+def _address(ip: str) -> ipaddress.IPv4Address | ipaddress.IPv6Address:
+    """Only a plain address may go into a script that runs as administrator. An IPv6
+    address can carry a "%" part with any text in it, which ipaddress accepts."""
+    if "%" in ip:
+        raise ValueError("not a plain address")
+    return ipaddress.ip_address(ip)
+
+
+def _is_plain(ip: str) -> bool:
+    try:
+        return bool(_address(ip))
+    except ValueError:
+        return False
+
+
 # --- Linux ----------------------------------------------------------------
 
 _NFT_BASE = """\
@@ -92,7 +107,7 @@ add rule inet trafficwatch input ip6 saddr @in6 drop
 
 def nft_script(action: str, ip: str, minutes: int = 0, outbound_only: bool = False) -> str:
     """All of it happens, or none of it."""
-    addr = ipaddress.ip_address(ip)
+    addr = _address(ip)
     lines = []
     for way in ("out", "in"):
         name = f"inet trafficwatch {way}{addr.version}"
@@ -122,7 +137,7 @@ def mac_script(action: str, ip: str, minutes: int = 0, outbound_only: bool = Fal
     Their label holds a random mark, so that the wait for an older block never ends
     a newer one, and the number to hand back to let the firewall turn off again.
     """
-    addr = str(ipaddress.ip_address(ip))
+    addr = str(_address(ip))
     place = "com.apple/250.TrafficWatch." + addr.replace(":", "_").replace(".", "_")
     every = "::/0" if ":" in addr else "0.0.0.0/0"
     clear = f"""\
@@ -245,7 +260,7 @@ def _load() -> dict[str, dict[str, Any]]:
     now = time.time()
     return {
         ip: b for ip, b in data["blocks"].items()
-        if isinstance(b, dict) and (b.get("until") is None or float(b["until"]) > now)
+        if _is_plain(ip) and isinstance(b, dict) and (b.get("until") is None or float(b["until"]) > now)
     }
 
 

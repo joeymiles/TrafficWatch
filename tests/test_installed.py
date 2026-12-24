@@ -1,6 +1,7 @@
 """Where an installed copy keeps its files, and how it is removed."""
 from __future__ import annotations
 
+import json
 import os
 import subprocess
 import sys
@@ -103,3 +104,35 @@ def test_map_data_that_arrives_later_fills_in_earlier_addresses(geo, monkeypatch
     geo._download.join(5)
     assert geo.map_state() == "ready"
     assert list(geo._cache) == ["10.0.0.1"]
+
+
+def test_only_plain_addresses_reach_the_administrator_script(tw, monkeypatch, tmp_path):
+    import unix_firewall as fw
+
+    bad = "fe80::1%';touch /tmp/x;'"
+    for script in (fw.mac_script, fw.nft_script):
+        with pytest.raises(ValueError):
+            script("remove", bad)
+    monkeypatch.setattr(fw, "PATH", str(tmp_path / "blocks.json"))
+    monkeypatch.setattr(fw, "_boot", lambda: "now")
+    kept = {"until": None, "outbound_only": False}
+    Path(fw.PATH).write_text(json.dumps({"boot": "now", "blocks": {bad: kept, "nonsense": kept, "203.0.113.9": kept}}))
+    assert list(fw.blocks()) == ["203.0.113.9"]
+
+
+def test_removing_the_mac_app_ends_its_blocks_with_one_question(tw, monkeypatch):
+    import unix_firewall as fw
+
+    asked = []
+    monkeypatch.setattr(fw, "_ask_mac", lambda script, text: asked.append(script) or subprocess.CompletedProcess([], 0))
+    monkeypatch.setattr(fw, "blocks", lambda: {})
+    assert fw.clear_all() and not asked
+    monkeypatch.setattr(fw, "blocks", lambda: {"203.0.113.9": {}, "2001:db8::1": {}})
+    assert fw.clear_all() and len(asked) == 1
+    assert "203_0_113_9" in asked[0] and "2001_db8__1" in asked[0]
+
+    def refuse(script, text):
+        raise fw.Cancelled
+
+    monkeypatch.setattr(fw, "_ask_mac", refuse)
+    assert not fw.clear_all()
