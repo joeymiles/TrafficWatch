@@ -24,6 +24,7 @@ from typing import Any, Callable
 
 import firewall
 import history
+import own_network
 import threat_names
 
 LEVELS = ("record", "review", "interrupt")
@@ -416,6 +417,11 @@ def _shown(p: dict[str, Any]) -> str | None:
     return "|".join(str(p.get(k) or "") for k in ("signal_digest", "signal_severity", "signal_detail"))
 
 
+def can_end(p: dict[str, Any]) -> bool:
+    """There is one program behind this alert, and it is known well enough to check before ending it."""
+    return bool(p.get("exe") and p.get("process")) and isinstance(p.get("pid"), int) and p["pid"] > 4
+
+
 def public_view(a: dict[str, Any]) -> dict[str, Any]:
     """What the window, and later an AI, sees for one alert."""
     title, why = describe(a["payload"])
@@ -589,6 +595,9 @@ _KEEP = (
 def _payload(row: dict[str, Any], sign: str, extra: dict[str, Any] | None = None) -> dict[str, Any]:
     p = {k: row.get(k) for k in _KEEP}
     p["private_remote"] = bool(row.get("private_remote"))
+    if row.get("remote_ip"):
+        # Decided now, because this PC can be on another network when it is read.
+        p["at_home"] = own_network.has(row["remote_ip"])
     p["signal_id"] = sign
     p.update(extra or {})
     return p
@@ -598,6 +607,7 @@ def process(rows: list[dict[str, Any]], now: float | None = None) -> dict[str, A
     """Update alerts from one check. Returns what the first screen needs."""
     global _moved_at
     init()
+    own_network.current()  # at every check, so no network this PC was on is missed
     now = time.time() if now is None else now
     if any(s.get("id") == "net_context_change" for r in rows for s in r.get("signals") or []):
         _moved_at = now
@@ -751,6 +761,9 @@ def _touch(aid: str, level: str, payload: dict[str, Any], now: float) -> tuple[d
         a["verdict"] = VERDICT_FOR[a["level"]]
     if a["payload"].get("blocked_ip"):
         payload["blocked_ip"] = a["payload"]["blocked_ip"]  # undo must lift that block
+    old = a["payload"]
+    if old.get("remote_ip") == payload.get("remote_ip") and old.get("at_home", ":" in str(old.get("remote_ip") or "")):
+        payload["at_home"] = True  # it was a device at home, or may have been: older records do not say
     a["last_seen"], a["payload"] = now, payload
     _dirty.add(aid)
     return a, changed
@@ -896,6 +909,11 @@ def mark_blocked(aid: str, ip: str, minutes: int | None) -> dict[str, Any] | Non
             return None
         a["payload"]["blocked_ip"] = ip
         return _decide(aid, state="ack", verdict="suspicious", verdict_by="user", quiet_until=until)
+
+
+def mark_ended(aid: str) -> dict[str, Any] | None:
+    """Handled by ending the program. If it comes back, the alert opens again."""
+    return _decide(aid, state="ack", verdict="suspicious", verdict_by="user", quiet_until=time.time() + 60)
 
 
 def reopen(aid: str) -> dict[str, Any] | None:

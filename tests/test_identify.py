@@ -338,6 +338,40 @@ def test_reading_the_router_works_on_this_system(tw):
     assert found is None or (found.ip.count(".") == 3 and len(found.mac) == 17)
 
 
+# --- What AI apps get ------------------------------------------------------
+
+def test_a_suggestion_about_one_router_does_not_vouch_for_the_next(al, tw, monkeypatch, tmp_path):  # noqa: F811
+    import ai_suggest
+    import ai_view
+
+    monkeypatch.setattr(ai_suggest, "PATH", str(tmp_path / "suggestions.json"))
+    monkeypatch.setattr(ai_suggest, "_saved", None)
+    monkeypatch.setattr(ai_suggest, "_times", {})
+    now = al.time.time()
+    a = al.process([_machine("home", OTHER)], now)["alerts"][0]
+    app = {"id": "x", "name": "Test"}
+    for action in ("block", "end_program"):
+        with pytest.raises(ai_suggest.Refused):
+            ai_suggest.add(app, ai_view.alert_id(a), action, "Looks bad.")
+    ai_suggest.add(app, ai_view.alert_id(a), "expected", "A new router.")
+    assert ai_suggest.shown()
+    al.process([_machine("home", "cc:cc:cc:cc:cc:03")], now + 1)
+    assert not ai_suggest.shown()
+
+
+def test_outside_names_stay_out_of_the_sentences_for_ai_apps(al, tw):  # noqa: F811
+    import ai_view
+
+    listed = {"hit": True, "severity": "high", "lists": ["threatfox_ip"], "said_by": "threatfox_ip", "malware": "Vidar", "confidence": 100}
+    r = row("AnyDesk.exe", intel=listed)
+    r["signals"] = [{"id": "remote_tool", "label": "remote control", "severity": "low", "detail": "AnyDesk"}]
+    seen = [ai_view.alert(a) for a in al.process([r], T0)["alerts"]]
+    assert len(seen) == 2
+    for a in seen:
+        ours = a["what_happened"] + " ".join(a["why"])
+        assert "Vidar" not in ours and "AnyDesk" not in ours
+
+
 # --- Sysmon ---------------------------------------------------------------
 
 @pytest.fixture

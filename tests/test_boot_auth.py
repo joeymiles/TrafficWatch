@@ -17,6 +17,8 @@ PUBLIC = {
     "/api/pair",
     "/api/boot-ping",
     "/api/desktop/show",
+    "/api/ai/ask",  # an AI app may ask; only the window can say yes (test_ai.py)
+    "/api/ai/claim",
     "/static/<path:filename>",
 }
 

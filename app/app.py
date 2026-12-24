@@ -24,6 +24,8 @@ _tw_preflight.ensure_imports(mode="server")
 from flask import Flask, Response, jsonify, redirect, render_template, request
 from flask_socketio import SocketIO, join_room
 
+import psutil
+
 import connections
 import dns_lookup
 import dns_log
@@ -45,6 +47,11 @@ import sysmon
 import config_drift
 import allow_memory
 import exe_hash
+import ai_access
+import ai_home
+import ai_news
+import ai_suggest
+import ai_view
 from version import __version__
 
 HOST = "127.0.0.1"
@@ -612,6 +619,8 @@ def build_snapshot() -> dict[str, Any]:
         "count": len(rows),
         "connections": rows,
         "overview": overview,
+        "ai_waiting": ai_access.waiting(),
+        "ai_suggestions": ai_suggest.shown(),
         "home": home,
         "net_context": net_ctx,
         "intel_hits": intel_hits,
@@ -1386,6 +1395,8 @@ def api_alerts_action(action: str):
         return _block_for_alert(aid, data.get("ip"), data.get("minutes"))
     if action == "unblock":
         return _unblock_for_alert(aid)
+    if action == "end":
+        return _end_for_alert(aid, data.get("pid"))
     act = _ALERT_ACTIONS.get(action)
     if act is None:
         return jsonify({"ok": False, "error": "unknown action"}), 404
@@ -1426,6 +1437,29 @@ def _unblock_for_alert(aid: str):
         return jsonify(result), 409 if result.get("cancelled") else 400
     history.record_event("firewall_unblock", {"ip": ip, "removed": result.get("removed")})
     return jsonify({"ok": True, "alert": alerts.reopen(aid), "overview": _fresh_overview()})
+
+
+def _end_for_alert(aid: str, shown_pid: Any):
+    """End the program behind an alert, only if that is still the same program."""
+    alert = alerts.get(aid)
+    if alert is None or not alerts.can_end(alert["payload"]):
+        return jsonify({"ok": False, "error": "There is no program to end for this alert."}), 404
+    p = alert["payload"]
+    try:
+        same = p["pid"] == shown_pid and os.path.normcase(psutil.Process(p["pid"]).exe()) == os.path.normcase(p["exe"])
+    except psutil.AccessDenied:
+        return jsonify({"ok": False, "error": "Traffic Watch is not allowed to end this program."}), 403
+    except (psutil.Error, OSError):
+        same = False
+    if not same:
+        return jsonify({"ok": False, "error": "That program is no longer running, or has started again. Check the details."}), 409
+    result = connections.kill_process(p["pid"])  # the file is checked above; Linux names can differ from it
+    if not result.get("ok"):
+        return jsonify({"ok": False, "error": result.get("error")}), 403
+    if not result.get("gone"):
+        return jsonify({"ok": False, "error": "It is still running. Close it yourself, then look again."}), 409
+    history.record_event("process_end", {"process": p.get("process"), "pid": p["pid"]})
+    return jsonify({"ok": True, "alert": alerts.mark_ended(aid), "overview": _fresh_overview()})
 
 
 def _fresh_overview() -> dict[str, Any]:
@@ -1481,6 +1515,158 @@ def api_prefs_save():
     if isinstance(change.get("sysmon"), bool):
         sysmon.use(change["sysmon"])
     return jsonify({"ok": True, "prefs": prefs.save(**change)})
+
+
+# --- AI apps (ai_access.py). Reading needs the app's own key; answering a
+# request, removing an app and seeing the log need the window's session. ---
+
+def require_no_browser(fn: Callable):
+    """For programs on this computer: a web page can never use these routes."""
+
+    @functools.wraps(fn)
+    def wrapper(*args, **kwargs):
+        if not _host_allowed(request.headers.get("Host")):
+            return jsonify({"ok": False, "error": "forbidden host"}), 403
+        if request.headers.get("Origin") or request.headers.get("Sec-Fetch-Site"):
+            return jsonify({"ok": False, "error": "not for web pages"}), 403
+        return fn(*args, **kwargs)
+
+    return wrapper
+
+
+@app.route("/api/ai/ask", methods=["POST"])
+@require_no_browser
+def api_ai_ask():
+    d = request.get_json(silent=True) or {}
+    out = ai_access.ask(d.get("name"))
+    if out["state"] == "asked":
+        socketio.emit("ai_waiting", ai_access.waiting(), to="authed")
+    return jsonify(out)
+
+
+@app.route("/api/ai/claim", methods=["POST"])
+@require_no_browser
+def api_ai_claim():
+    d = request.get_json(silent=True) or {}
+    return jsonify(ai_access.claim(d.get("id"), d.get("secret")))
+
+
+_AI_READS = {
+    "status": lambda args: ai_view.status(_snapshot_for_request()),
+    "alerts": ai_view.alert_list,
+    "alert": ai_view.one_alert,
+    "connections": lambda args: ai_view.connections(_snapshot_for_request(), args),
+    "lists": lambda args: ai_view.threat_lists(),
+}
+
+
+def _ai_app() -> dict[str, Any] | None:
+    head = request.headers.get("Authorization") or ""
+    return ai_access.check(head[7:].strip() if head.startswith("Bearer ") else None)
+
+
+@app.route("/api/ai/wait")
+@require_no_browser
+def api_ai_wait():
+    """Answers when something needs a look now, or after a while with nothing."""
+    if _ai_app() is None:
+        return jsonify({"ok": False, "error": "unauthorized"}), 401
+    got = ai_news.wait(request.args.get("after"))
+    if got is None:
+        return jsonify({"ok": False, "error": "Too many AI apps are waiting already."}), 429
+    who = _ai_app()  # the user may have taken the yes back in the meantime
+    if who is None:
+        return jsonify({"ok": False, "error": "unauthorized"}), 401
+    mark, found, maybe_old = got
+    try:
+        if found:
+            ai_access.record(who, "told")
+        return jsonify({"after": mark, "alerts": [ai_view.news(a) for a in found], "may_be_old": maybe_old})
+    except Exception as exc:
+        print(f"  AI news failed: {type(exc).__name__}: {str(exc)[:160]}", flush=True)
+        return jsonify({"ok": False, "error": "Traffic Watch could not answer that."}), 500
+
+
+@app.route("/api/ai/suggest", methods=["POST"])
+@require_no_browser
+def api_ai_suggest():
+    """Puts a suggestion on an alert's card. Changes nothing else."""
+    who = _ai_app()
+    if who is None:
+        return jsonify({"ok": False, "error": "unauthorized"}), 401
+    if not who["suggest"]:
+        return jsonify({"ok": False, "error": "The user does not let this app make suggestions. Tell the user yourself."}), 403
+    d = request.get_json(silent=True) or {}
+    try:
+        action = d.get("action")
+        ai_access.record(who, f"suggest_{action}" if action in ai_suggest.ACTIONS else "suggest")
+        ai_suggest.add(who, d.get("id"), action, d.get("reason"))
+    except ai_suggest.Refused as exc:
+        return jsonify({"ok": False, "error": str(exc)}), 409
+    except Exception as exc:
+        print(f"  AI suggestion failed: {type(exc).__name__}: {str(exc)[:160]}", flush=True)
+        return jsonify({"ok": False, "error": "Traffic Watch could not take that."}), 500
+    socketio.emit("ai_suggestions", ai_suggest.shown(), to="authed")
+    return jsonify({"state": "shown", "note": "The user sees this in Traffic Watch. Nothing happens unless they choose it there."})
+
+
+@app.route("/api/ai/read/<what>")
+@require_no_browser
+def api_ai_read(what: str):
+    who = _ai_app()
+    if who is None:
+        return jsonify({"ok": False, "error": "unauthorized"}), 401
+    if what not in _AI_READS:
+        return jsonify({"ok": False, "error": "not found"}), 404
+    try:
+        ai_access.record(who, what)
+        data = _AI_READS[what](request.args.to_dict())
+    except Exception as exc:
+        print(f"  AI read {what} failed: {type(exc).__name__}: {str(exc)[:160]}", flush=True)
+        return jsonify({"ok": False, "error": "Traffic Watch could not answer that."}), 500
+    if data is None:
+        return jsonify({"ok": False, "error": "There is no such alert. It may have been cleared."}), 404
+    return jsonify(data)
+
+
+def _ai_access_state() -> dict[str, Any]:
+    return {"waiting": ai_access.waiting(), "apps": ai_access.apps(), "refused": ai_access.refused(),
+            "log": ai_access.log(50)}
+
+
+@app.route("/api/ai-access")
+@require_localhost
+def api_ai_access():
+    return jsonify({
+        "ok": True, **_ai_access_state(),
+        "folder": os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+        "python": ai_home.python(), "script": ai_home.SCRIPT,
+    })
+
+
+@app.route("/api/ai-access/<action>", methods=["POST"])
+@require_mutate_auth
+def api_ai_access_change(action: str):
+    d = request.get_json(silent=True) or {}
+    change = {
+        "allow": lambda: ai_access.answer(d.get("id"), True),
+        "refuse": lambda: ai_access.answer(d.get("id"), False),
+        "remove": lambda: ai_access.remove(d.get("id")),
+        "suggest": lambda: ai_access.set_suggest(d.get("id"), d.get("on") is True),
+        "dismiss": lambda: ai_suggest.dismiss(d.get("alert"), d.get("id")),
+        "forgive": lambda: ai_access.forgive(d.get("id")),
+    }.get(action)
+    if change is None:
+        return jsonify({"ok": False, "error": "unknown action"}), 404
+    ok = change()
+    if ok and (action == "remove" or (action == "suggest" and d.get("on") is not True)):
+        ai_suggest.forget(d.get("id"))
+    body = {"ok": ok, **_ai_access_state(), "suggestions": ai_suggest.shown()}
+    if not ok and action == "dismiss":
+        body["error"] = "That suggestion is already gone."
+    elif not ok:
+        body["error"] = "That request is no longer waiting. Ask from the AI app again."
+    return jsonify(body), 200 if ok else 409
 
 
 @app.route("/api/summary/weekly")
@@ -1758,12 +1944,18 @@ def start_checks() -> None:
         ("network", net_context.init),
         ("alerts", alerts.init),
         ("timed blocks", firewall.start_expiry_timer),
+        ("AI apps", ai_home.write),
     ):
         try:
             start()
         except Exception as exc:
             print(f"  {name}: start failed (continuing): {type(exc).__name__}: {str(exc)[:160]}", flush=True)
-    alerts.on_interrupt(notify.interrupt)
+
+    def interrupt(alert: dict[str, Any]) -> None:
+        ai_news.tell(alert)
+        notify.interrupt(alert)
+
+    alerts.on_interrupt(interrupt)
 
 
 def main() -> None:

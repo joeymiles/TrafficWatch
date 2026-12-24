@@ -161,6 +161,14 @@ function Stop-TrafficWatch {
   if (-not $DryRun) { Start-Sleep -Milliseconds 1500 }
 }
 
+function Remove-AiFiles {
+  # Where AI apps find TrafficWatch, and their keys, which are useless without it.
+  $dir = Join-Path $env:USERPROFILE '.trafficwatch'
+  if (-not (Test-Path -LiteralPath $dir)) { return }
+  Remove-Dir $dir 'AI app files'
+  Note 'If you added the Claude Code plugin, remove it with: claude plugin uninstall trafficwatch@trafficwatch'
+}
+
 function Stop-LiveSession {
   # The live DNS helper stops with TrafficWatch. This only matters if it was killed.
   if ($DryRun) { Note 'Stop the live network event session, if one is left'; return }
@@ -302,7 +310,7 @@ try {
 
   Note "TrafficWatch uninstall: $Root"
   # Each step is independent: a failure is reported and the rest still run.
-  foreach ($step in @('Stop-TrafficWatch', 'Stop-LiveSession', 'Remove-FirewallRules', 'Remove-UnblockTasks', 'Restore-SystemSettings', 'Remove-Shortcut')) {
+  foreach ($step in @('Stop-TrafficWatch', 'Stop-LiveSession', 'Remove-FirewallRules', 'Remove-UnblockTasks', 'Remove-AiFiles', 'Restore-SystemSettings', 'Remove-Shortcut')) {
     try { & $step } catch { Note ("{0} failed: {1}" -f $step, $_.Exception.Message) }
   }
   Remove-Dir $VenvDir 'Python environment (.venv)'

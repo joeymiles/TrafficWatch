@@ -3155,6 +3155,8 @@
     if (h) withMap((M) => M.setHome(h));
     render();
   });
+  socket.on("ai_waiting", (list) => window.TWSimple?.asking(list));
+  socket.on("ai_suggestions", (map) => window.TWSimple?.suggested(map));
   socket.on("snapshot", (snap) => {
     socketSnapshotSeen = true;
     try { clearInterval(httpPollIv); } catch (_) {}

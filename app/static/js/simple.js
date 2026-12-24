@@ -9,7 +9,12 @@
   let connections = [];
   let lastSeen = 0;
   const opened = Date.now();
-  let page = "home"; // home | programs
+  let page = "home"; // home | programs | ai
+  let asking = []; // AI apps that wait for a yes or no
+  let suggested = {}; // alert id -> what AI apps suggest
+  let ending = null; // the alert whose program the user is about to end
+  let ai = null; // what the AI access page shows
+  let askProblem = "";
   let showReviews = false;
   let lastDrawn = "";
   const openDetails = new Set();
@@ -104,11 +109,45 @@
       : "Not sure? If you do not know this program, close it and check it with your antivirus.")));
     return box;
   }
+  const SUGGESTS = {
+    block: "blocking this address for 1 hour",
+    end_program: "ending this program",
+    expected: "that this is expected",
+    note: "",
+  };
+  function suggestion(a, s) {
+    const box = el("div", "simple-suggestion");
+    box.append(
+      el("p", "", s.action === "note" ? s.app + " looked at this." : s.app + " suggests " + SUGGESTS[s.action] + "."),
+      el("p", "simple-why", "In its words: \u201c" + s.reason + "\u201d"),
+      el("p", "muted", "An AI can be wrong or misled. Nothing happens unless you choose it."));
+    const row = el("div", "simple-actions");
+    if (s.action === "end_program" && !working.has(a.id)) {
+      const name = (a.payload || {}).process;
+      if (ending === a.id) {
+        row.append(
+          el("p", "", "End " + name + " now? Anything unsaved in it is lost, and this cannot be undone."),
+          button("Yes, end it", "primary", () => {
+            ending = null;
+            answer(a, "end", { pid: a.payload.pid }, "Ending " + name + "...", name + " was ended.", null);
+          }),
+          button("No", "", () => { ending = null; draw(); }));
+      } else {
+        row.append(button("End " + name, "", () => { ending = a.id; draw(); }));
+      }
+    }
+    if (ending !== a.id) {
+      row.append(button("Dismiss suggestion", "ghost", () => changeAi("dismiss", s.app_id, { alert: a.id })));
+    }
+    box.append(row);
+    return box;
+  }
   function card(a) {
     const urgent = a.level === "interrupt";
     const box = el("article", "simple-card" + (urgent ? " urgent" : ""));
     box.append(el("h2", "", a.summary + "."));
     if ((a.why || []).length) box.append(el("p", "simple-why", "Why: " + a.why.join("; ") + "."));
+    (suggested[a.id] || []).forEach((s) => box.append(suggestion(a, s)));
     const row = el("div", "simple-actions");
     const wait = working.get(a.id);
     if (wait) {
@@ -174,8 +213,12 @@
       out.push(bar);
     }
     const items = (overview && overview.alerts) || [];
-    items.filter((a) => a.level === "interrupt").forEach((a) => out.push(card(a)));
-    const quiet = items.filter((a) => a.level !== "interrupt");
+    // A suggestion to act is worth seeing, also on a smaller thing.
+    const upFront = (a) => a.level === "interrupt"
+      || (suggested[a.id] || []).some((s) => s.action === "block" || s.action === "end_program");
+    items.filter(upFront).forEach((a) => out.push(card(a)));
+    asking.forEach((r) => out.push(request(r)));
+    const quiet = items.filter((a) => !upFront(a));
     if (quiet.length) {
       const b = button(
         (showReviews ? "Hide " : "Look at ") + count(quiet.length, "smaller thing", "smaller things"),
@@ -190,6 +233,122 @@
       button("See what is connected", "", () => { page = "programs"; draw(); }),
       button("Advanced", "", () => setView("advanced")));
     out.push(nav);
+    return out;
+  }
+
+  // --- AI apps ---
+  const WHY_OFF = "Access is off unless you say yes, because an AI app sends what it reads to the company that runs it. "
+    + "You can look around Traffic Watch first and check what it shows.";
+  const CAN_SEE = "It can read alerts, program names, and the addresses they connect to. It can put a suggestion on an alert, but it cannot block, end or change anything: only you can.";
+  const NEVER = "It never gets your home location, Wi-Fi name, user folder names, command lines, or the names of devices on your network.";
+
+  async function changeAi(action, id, extra) {
+    askProblem = "";
+    let j;
+    try {
+      const r = await fetch("/api/ai-access/" + action, {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(Object.assign({ id }, extra || {})),
+      });
+      j = await r.json();
+    } catch (_) {
+      j = { ok: false, error: "Traffic Watch did not answer. Try again." };
+    }
+    if (j.waiting) asking = j.waiting;
+    if (j.suggestions) suggested = j.suggestions;
+    if (j.apps && ai) ai = Object.assign({}, ai, { apps: j.apps, refused: j.refused, log: j.log });
+    if (!j.ok) askProblem = j.error || "That did not work. Try again.";
+    draw();
+    return j.ok;
+  }
+  function request(r) {
+    const box = el("article", "simple-card");
+    box.append(
+      el("h2", "", "An AI app that calls itself " + r.name + " asks to read Traffic Watch."),
+      el("p", "simple-why", WHY_OFF),
+      el("p", "simple-why", CAN_SEE + " " + NEVER),
+      el("p", "simple-why", "Only say yes if you just asked it to, and it shows the code " + r.code + "."));
+    const row = el("div", "simple-actions");
+    row.append(
+      button("Not now", "primary", async () => {
+        if (await changeAi("refuse", r.id)) {
+          done = { text: r.name + " cannot read, and cannot ask again for a day." };
+          draw();
+        }
+      }),
+      button("Allow reading", "", async () => {
+        if (await changeAi("allow", r.id)) {
+          done = { text: r.name + " may now read. You can stop it under Advanced, Settings, AI access." };
+          draw();
+        }
+      }),
+      button("Look around first", "ghost", () => { page = "programs"; draw(); }));
+    box.append(row);
+    return box;
+  }
+  async function openAi() {
+    page = "ai";
+    ai = null;
+    askProblem = "";
+    setView("simple");
+    try {
+      const r = await fetch("/api/ai-access", { credentials: "include" });
+      ai = await r.json();
+      asking = ai.waiting || [];
+    } catch (_) {
+      askProblem = "Traffic Watch did not answer. Go back and try again.";
+    }
+    draw();
+  }
+  function aiPage() {
+    const head = el("div", "simple-page-head");
+    head.append(button("Back", "", () => { page = "home"; draw(); }), el("h1", "", "AI access"));
+    const out = [head, el("p", "", WHY_OFF), el("p", "muted", CAN_SEE + " " + NEVER)];
+    if (askProblem) out.push(el("p", "simple-problem", askProblem));
+    asking.forEach((r) => out.push(request(r)));
+    if (!ai) return out;
+    out.push(el("h2", "", "Who can read"));
+    if (!ai.apps.length) out.push(el("p", "muted", "Nobody. AI access is off."));
+    ai.apps.forEach((a) => {
+      const row = el("div", "simple-done");
+      row.append(
+        el("span", "", a.name + ", since " + when(a.since) + (a.last ? ". Last read " + when(a.last) : ". Has not read yet")
+          + (a.suggest ? "" : ". May not make suggestions")),
+        button(a.suggest ? "Stop suggestions" : "Allow suggestions", "ghost", () => changeAi("suggest", a.id, { on: !a.suggest })),
+        button("Stop access", "", () => changeAi("remove", a.id)));
+      out.push(row);
+    });
+    (ai.refused || []).forEach((name) => {
+      const row = el("div", "simple-done");
+      row.append(el("span", "", name + " may not read, and cannot ask again for a day."),
+        button("Let it ask again", "", () => changeAi("forgive", name)));
+      out.push(row);
+    });
+    out.push(el("h2", "", "What was read or suggested"));
+    const names = { status: "Is anything wrong", alerts: "The alert list", alert: "One alert", connections: "What is connected", lists: "Threat list ages", told: "Told about an alert", suggest: "Tried to suggest something",
+      suggest_block: "Suggested a block", suggest_end_program: "Suggested ending a program",
+      suggest_expected: "Suggested it is expected", suggest_note: "Left a note" };
+    if (!ai.log.length) out.push(el("p", "muted", "Nothing yet."));
+    const list = el("ul", "simple-programs");
+    ai.log.forEach((x) => {
+      const li = el("li");
+      li.append(el("strong", "", x.app), el("span", "", names[x.what] || x.what), el("span", "muted", when(x.at)));
+      list.append(li);
+    });
+    if (ai.log.length) out.push(list);
+    out.push(el("h2", "", "Connect an AI app"),
+      el("p", "muted", "Run the lines for your app in a terminal, or paste them into its settings. For Grok Bot, paste the message into its chat. Then ask it: what is suspicious right now? A request appears here."));
+    const q = (s) => '"' + s + '"';
+    const lines = [
+      ["Claude Code", "claude plugin marketplace add " + q(ai.folder) + "\nclaude plugin install trafficwatch@trafficwatch"],
+      ["Codex and ChatGPT desktop", "codex mcp add trafficwatch -- " + q(ai.python) + " " + q(ai.script) + " mcp --name Codex"],
+      ["Grok Bot", "On my local computer, run this command and tell me what is suspicious:"
+        + "\n& " + q(ai.python) + " " + q(ai.script) + " status --name " + q("Grok Bot")],
+      ["Other apps (MCP settings)", JSON.stringify({ mcpServers: { trafficwatch: { command: ai.python, args: [ai.script, "mcp", "--name", "My AI app"] } } }, null, 2)],
+    ];
+    lines.forEach(([name, text]) => out.push(el("h3", "", name), el("pre", "simple-code", text)));
     return out;
   }
 
@@ -226,7 +385,7 @@
   function draw() {
     if (document.body.classList.contains("view-advanced")) return;
     const next = el("div");
-    next.append(...(page === "programs" ? programs() : home()));
+    next.append(...(page === "programs" ? programs() : page === "ai" ? aiPage() : home()));
     // Redraw only on a real change, so buttons do not move or lose focus.
     if (next.innerHTML === lastDrawn && main.childNodes.length) return;
     lastDrawn = next.innerHTML;
@@ -245,12 +404,24 @@
     draw();
   }
   document.getElementById("btn-simple")?.addEventListener("click", () => setView("simple"));
+  document.getElementById("btn-ai")?.addEventListener("click", openAi);
   setInterval(draw, 5000); // notices when checks stop arriving
 
   window.TWSimple = {
     act,
     setView,
+    openAi,
+    suggested(map) {
+      suggested = map || {};
+      draw();
+    },
+    asking(list) {
+      asking = list || [];
+      draw();
+    },
     update(snap) {
+      if (snap && snap.ai_waiting) asking = snap.ai_waiting;
+      if (snap && snap.ai_suggestions) suggested = snap.ai_suggestions;
       connections = (snap && snap.connections) || [];
       if (snap && snap.overview) {
         overview = snap.overview;
