@@ -122,6 +122,12 @@
       const tipBits = [h.last_error, h.tcp_error, d.message, h.tcp_source ? ("tcp=" + h.tcp_source) : ""].filter(Boolean);
       chipHelper.title = tipBits.join(" | ") || (live ? "elevated helper connected" : "helper not running");
     }
+    const sysmonStatus = document.getElementById("sysmon-status");
+    if (sysmonStatus) {
+      sysmonStatus.classList.toggle("hidden", !document.getElementById("pref-sysmon")?.checked);
+      sysmonStatus.textContent = !h.connected ? "Sysmon waits until live DNS is on."
+        : h.sysmon ? "Reading Sysmon." : (h.sysmon_error || "Sysmon is not being read.");
+    }
     if (btnEnableDns) {
       btnEnableDns.disabled = !!(live || h.connected);
       btnEnableDns.textContent = (live || h.connected) ? "Live DNS on" : "Enable live DNS (admin)";
@@ -1000,9 +1006,9 @@
       connKey: rowKey(a.payload || {}),
     }));
   }
-  async function answerAlert(action, id) {
+  async function answerAlert(action, id, shown) {
     let j = null;
-    try { j = await window.TWSimple.act(action, id); } catch (_) {}
+    try { j = await window.TWSimple.act(action, id, { shown }); } catch (_) {}
     if (!j || !j.ok) {
       showToast("Not done", (j && j.error) || "Traffic Watch did not answer. Try again.", { key: "alert|" + Date.now() });
       return;
@@ -1274,11 +1280,11 @@
       });
       el.querySelector("[data-alert-ack]")?.addEventListener("click", (e) => {
         e.stopPropagation();
-        answerAlert("known", a.id);
+        answerAlert("known", a.id, a.shown);
       });
       el.querySelector("[data-alert-mute]")?.addEventListener("click", (e) => {
         e.stopPropagation();
-        answerAlert("mute", a.id);
+        answerAlert("mute", a.id, a.shown);
       });
       frag.appendChild(el);
     }
@@ -2624,6 +2630,7 @@
         `</div>` +
         `<dl class="inspect-meta">` +
         `<dt>Why</dt><dd>${escapeHtml(alert.summary || "—")}</dd>` +
+        (alert.about || []).map((x) => `<dt>${escapeHtml(x.label)}</dt><dd>${escapeHtml(x.text)}</dd>`).join("") +
         `<dt>Signals</dt><dd>${sigBits}</dd>` +
         `<dt>Intel</dt><dd>${intelBits}</dd>` +
         `<dt>First seen</dt><dd>${escapeHtml(firstIso)}</dd>` +
@@ -2963,12 +2970,12 @@
   });
   document.getElementById("alert-act-ack")?.addEventListener("click", () => {
     if (!currentAlert) return;
-    answerAlert("known", currentAlert.id);
+    answerAlert("known", currentAlert.id, currentAlert.shown);
     closeAlertDetail();
   });
   document.getElementById("alert-act-mute")?.addEventListener("click", () => {
     if (!currentAlert) return;
-    answerAlert("mute", currentAlert.id);
+    answerAlert("mute", currentAlert.id, currentAlert.shown);
     closeAlertDetail();
   });
   document.getElementById("alert-act-inspect")?.addEventListener("click", () => {
@@ -3031,7 +3038,7 @@
   loadRules();
 
   // Settings kept by the service.
-  const prefBoxes = { notify: document.getElementById("pref-notify"), close_to_tray: document.getElementById("pref-tray") };
+  const prefBoxes = { notify: document.getElementById("pref-notify"), close_to_tray: document.getElementById("pref-tray"), sysmon: document.getElementById("pref-sysmon") };
   async function prefs(change) {
     try {
       const r = await twFetch("/api/prefs", change && {

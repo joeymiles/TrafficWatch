@@ -26,6 +26,8 @@ from urllib.request import HTTPRedirectHandler, HTTPSHandler, Request, build_ope
 
 import certifi
 
+import threat_names
+
 # --- VirusTotal stub (Phase B) ----------------------------------------------
 # VT upload/query blocked until owner GO. Do not set True or call VT APIs.
 vt_enabled = False
@@ -52,8 +54,8 @@ SOURCES: list[dict[str, Any]] = [
     {
         "id": "feodo_ip",
         "name": "abuse.ch Feodo Tracker IP blocklist",
-        "url": "https://feodotracker.abuse.ch/downloads/ipblocklist.txt",
-        "kind": "ip_lines",
+        "url": "https://feodotracker.abuse.ch/downloads/ipblocklist.json",
+        "kind": "feodo_json",
         "severity": "high",
         "attribution": "https://feodotracker.abuse.ch/ — CC0 / free for non-commercial",
     },
@@ -129,7 +131,7 @@ _lock = threading.RLock()
 _ips: set[str] = set()
 _cidrs: list = []  # IPv4Network | IPv6Network
 _domains: set[str] = set()  # lowercased hostnames
-_by_source: dict[str, dict[str, object]] = {}
+_by_source: dict[str, dict[str, object]] = {}  # "facts": address or name -> what the list says about it
 _source_status: dict[str, dict[str, Any]] = {}
 _last_refresh_ok: float | None = None
 _last_refresh_attempt: float | None = None
@@ -301,6 +303,12 @@ def _public_ip(value: str) -> str | None:
     return None if _is_private(value) else value
 
 
+def _malware_name(value: Any) -> str:
+    """A malware name with nothing in it but plain letters, digits and simple marks."""
+    name = " ".join(re.sub(r"[^A-Za-z0-9 ._()+-]", " ", str(value or "")[:80]).split())[:40].strip()
+    return name if threat_names.is_named(name) else ""
+
+
 def _threatfox_rows(reply: dict[str, Any]) -> list[dict[str, Any]]:
     """Confident ip:port entries only; low-confidence reports cause false alarms."""
     out: list[dict[str, Any]] = []
@@ -318,8 +326,9 @@ def _threatfox_rows(reply: dict[str, Any]) -> list[dict[str, Any]]:
                 {
                     "ip": ip,
                     "port": port,
-                    "malware": str(row.get("malware_printable") or "")[:80],
+                    "malware": _malware_name(row.get("malware_printable")),
                     "confidence": confidence,
+                    "spreads": row.get("threat_type") == "payload_delivery",
                 }
             )
     return out
@@ -336,6 +345,9 @@ def _urlhaus_rows(reply: dict[str, Any]) -> list[dict[str, Any]]:
     for row in _reply_rows(reply, "urls"):
         if row.get("url_status") != "online":
             continue
+        # Anyone can add a tag, so only one that is the name of known malware counts.
+        tags = row.get("tags") if isinstance(row.get("tags"), list) else []
+        malware = next((_malware_name(t) for t in tags if threat_names.lookup(t)), "")
         host = str(row.get("host") or "").lower().strip("[]").rstrip(".")
         try:
             ipaddress.ip_address(host)
@@ -343,14 +355,14 @@ def _urlhaus_rows(reply: dict[str, Any]) -> list[dict[str, Any]]:
             pass
         else:
             if _public_ip(host):
-                out.append({"ip": host})
+                out.append({"ip": host, "malware": malware})
             continue
         lists = row.get("blacklists")
         lists = lists if isinstance(lists, dict) else {}
         dbl = str(lists.get("spamhaus_dbl") or "")
         listed = dbl.endswith("_domain") or lists.get("surbl") == "listed"
         if "." in host and listed and not dbl.startswith("abused"):
-            out.append({"domain": host})
+            out.append({"domain": host, "malware": malware})
     return out
 
 
@@ -372,6 +384,11 @@ def _parse_source(kind: str, text: str) -> tuple[set[str], list[str], set[str]]:
                 ips.add(row["ip"])
             if row.get("domain"):
                 domains.add(row["domain"])
+        return ips, cidrs, domains
+    if kind == "feodo_json" and text.lstrip().startswith("["):
+        for row in json.loads(text):
+            if isinstance(row, dict) and _public_ip(str(row.get("ip_address") or "")):
+                ips.add(row["ip_address"])
         return ips, cidrs, domains
     for line in text.splitlines():
         s = line.strip()
@@ -421,6 +438,26 @@ def _parse_source(kind: str, text: str) -> tuple[set[str], list[str], set[str]]:
             if ":" in m.group(0) and "/" not in m.group(0):
                 ips.add(m.group(0))
     return ips, cidrs, domains
+
+
+def _facts(kind: str, text: str) -> dict[str, list[dict[str, Any]]]:
+    """What a list says about each address: malware, confidence and port."""
+    out: dict[str, list[dict[str, Any]]] = {}
+    if kind not in ("threatfox_api", "urlhaus_api") and not (kind == "feodo_json" and text.lstrip().startswith("[")):
+        return out
+    for row in json.loads(text):
+        if not isinstance(row, dict):
+            continue
+        where = row.get("ip") or row.get("domain") or row.get("ip_address")
+        port = str(row.get("port") or "")
+        if where:
+            out.setdefault(str(where), []).append({
+                "malware": _malware_name(row.get("malware")),
+                "confidence": row.get("confidence") if isinstance(row.get("confidence"), int) else None,
+                "port": int(port) if port.isdecimal() else None,
+                "spreads": row.get("spreads") is True,
+            })
+    return out
 
 
 def _age_state(st: dict[str, Any], now: float) -> str:
@@ -473,6 +510,7 @@ def _rebuild_indexes() -> None:
         entry_ips: set[str] = set()
         entry_cidrs: list = []  # IPv4Network | IPv6Network
         entry_domains: set[str] = set()
+        facts: dict[str, list[dict[str, Any]]] = {}
         if not os.path.isfile(path):
             prev = sources_meta.get(sid) or {}
             st["error"] = prev.get("error") or "no cache yet"
@@ -485,6 +523,7 @@ def _rebuild_indexes() -> None:
             pip, pcidrs, pdom = _parse_source(src["kind"], text_body)
             entry_ips = set(pip)
             entry_domains = set(pdom)
+            facts = _facts(src["kind"], text_body)
             for c in pcidrs:
                 try:
                     entry_cidrs.append(ipaddress.ip_network(c, strict=False))
@@ -492,6 +531,8 @@ def _rebuild_indexes() -> None:
                     continue
             m = _PUBLISHED_RE.search(text_body[:2000])
             st["published"] = m.group(1) if m else None
+            if src["kind"] == "feodo_json" and facts:
+                st["published"] = max(str(r.get("last_online") or "")[:10] for r in json.loads(text_body)) or None
             ips |= entry_ips
             domains |= entry_domains
             cidr_nets.extend(entry_cidrs)
@@ -513,6 +554,7 @@ def _rebuild_indexes() -> None:
             "ips": entry_ips,
             "cidrs": entry_cidrs,
             "domains": entry_domains,
+            "facts": facts,
             "severity": src["severity"],
             "fetched_at": st.get("fetched_at") or st.get("mtime"),
         }
@@ -664,8 +706,13 @@ def match(
     ip: str | None,
     hostname: str | None = None,
     domains: list[str] | None = None,
+    port: int | None = None,
 ) -> dict[str, Any]:
     """Match remote IP/hostname/dns_queries against loaded lists. Never flags private IPs.
+
+    ThreatFox reports one port of an address. Many sites can share an address, so
+    a connection to another port of it is a weaker sign than one to that port.
+    alerts.py looks for anything else that is wrong before it interrupts for one.
 
     Note: IP/CIDR lists support IPv4 and IPv6 (DROPv6). Domain lists match hostname
     and any attached dns_queries names.
@@ -676,6 +723,7 @@ def match(
         return empty
     lists: list[str] = []
     severities: list[str] = []
+    said: list[dict[str, Any]] = []  # what the lists say about this address or name
 
     now = time.time()
     with _lock:
@@ -705,7 +753,16 @@ def match(
                         continue
             if hit:
                 lists.append(sid)
-                severities.append(str(bucket.get("severity") or "high"))
+                severity = str(bucket.get("severity") or "high")
+                facts = (bucket.get("facts") or {}).get(clean) or []  # type: ignore[attr-defined]
+                if sid == "threatfox_ip" and facts and port is not None:
+                    same = [f for f in facts if f["port"] in (port, None)]
+                    if not same:
+                        severity = "medium"
+                    ports = sorted({f["port"] for f in facts if f["port"]})[:20]
+                    facts = [{**f, "port_match": bool(same), "listed_ports": ports} for f in same or facts]
+                said += [{**f, "list": sid} for f in facts]
+                severities.append(severity)
 
     names_to_check: list[str] = []
     if hostname:
@@ -720,17 +777,18 @@ def match(
     for host in names_to_check:
         for sid, bucket in by_source.items():
             domain_set = bucket.get("domains") or set()
-            hit_dom = False
+            hit_dom = ""
             if host in domain_set:  # type: ignore[operator]
-                hit_dom = True
+                hit_dom = host
             else:
                 parts = host.split(".")
                 for i in range(len(parts) - 1):
                     suffix = ".".join(parts[i:])
                     if suffix in domain_set:  # type: ignore[operator]
-                        hit_dom = True
+                        hit_dom = suffix
                         break
             if hit_dom:
+                said += [{**f, "list": sid} for f in (bucket.get("facts") or {}).get(hit_dom) or []]  # type: ignore[attr-defined]
                 if sid not in lists:
                     lists.append(sid)
                 severities.append(str(bucket.get("severity") or "high"))
@@ -738,7 +796,20 @@ def match(
     if not lists:
         return empty
     sev = "high" if "high" in severities else ("medium" if "medium" in severities else "low")
-    return {"hit": True, "lists": sorted(set(lists)), "severity": sev}
+    out: dict[str, Any] = {"hit": True, "lists": sorted(set(lists)), "severity": sev}
+    if said:
+        best = max(said, key=lambda f: (f.get("port_match") is not False, bool(f["malware"]), f["confidence"] or 0))
+        out.update({
+            "malware": best["malware"] or None,
+            "confidence": best["confidence"],
+            "said_by": best["list"],
+            "spreads": best["spreads"],
+            "listed_port": best["port"],
+            # False only when no list with its own port agrees with this connection.
+            "port_match": best.get("port_match", True),
+            "listed_ports": best.get("listed_ports") or [],
+        })
+    return out
 
 
 
@@ -755,7 +826,7 @@ def attach_intel(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
         if r.get("private_remote") or not rip:
             r["intel"] = {"hit": False, "lists": [], "severity": None}
             continue
-        r["intel"] = match(rip, r.get("hostname"), domains=list(r.get("dns_queries") or []))
+        r["intel"] = match(rip, r.get("hostname"), domains=list(r.get("dns_queries") or []), port=r.get("remote_port"))
     return rows
 
 

@@ -31,11 +31,13 @@ from collections import deque
 from typing import Any
 
 import elevate
+import prefs
+import sysmon
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 HELPER_SRC = os.path.join(ROOT, "helper", "tw_helper.cs")
 # SHA-256 of tw_helper.cs with LF line ends. Windows only compiles that exact text.
-HELPER_SHA256 = "E756A8B251700B61FE081151E680017383885EBBC3A44734521E91544B59ECFF"
+HELPER_SHA256 = "153255E63F373B9C67A796B7EBA256F23C6A6BC6B0F40807743423071F97E2E0"
 PIPE_NAME = "TrafficWatch-helper"
 
 CONSENT_TITLE = "TrafficWatch - Enable live DNS + TCP?"
@@ -75,6 +77,8 @@ _state: dict[str, Any] = {
     "tcp_error": None,
     "tcp_source": "none",
     "storm_trips": 0,
+    "sysmon": False,
+    "sysmon_error": None,
 }
 _pipe_path = ""  # a new random name for each helper start
 _stop = threading.Event()
@@ -105,6 +109,8 @@ def status() -> dict[str, Any]:
             "tcp_error": _state["tcp_error"],
             "tcp_source": _state.get("tcp_source") or "none",
             "storm_trips": int(_state.get("storm_trips") or 0),
+            "sysmon": bool(_state["connected"] and _state["sysmon"]),
+            "sysmon_error": _state["sysmon_error"],
         }
 
 
@@ -378,7 +384,8 @@ def _close_pipe() -> None:
 
 def send_op(op: str) -> bool:
     """Write one allow-listed JSON op line. Ignore unknown locally too."""
-    if op not in ("ping", "status", "dns_start", "dns_stop", "tcp_start", "tcp_stop", "shutdown"):
+    if op not in ("ping", "status", "dns_start", "dns_stop", "tcp_start", "tcp_stop",
+                  "sysmon_start", "sysmon_stop", "shutdown"):
         return False
     with _lock:
         fp = _fp
@@ -414,7 +421,11 @@ def _ingest_line(raw: str) -> None:
             _state["dns_events_count"] = int(_state["dns_events_count"] or 0) + 1
         elif t == "tcp":
             _ingest_tcp(obj)
+        elif t in ("started", "talked"):
+            sysmon.note(obj)
         elif t == "status":
+            _state["sysmon"] = bool(obj.get("sysmon"))
+            _state["sysmon_error"] = str(obj.get("sysmon_error") or "")[:200] or None
             _state["elevated"] = bool(obj.get("elevated", True))
             _state["dns"] = bool(obj.get("dns"))
             _state["log_enabled"] = bool(obj.get("log_enabled"))
@@ -531,6 +542,8 @@ def try_connect(timeout: float = 1.5) -> bool:
             send_op("status")
             send_op("dns_start")
             send_op("tcp_start")
+            if prefs.load()["sysmon"]:
+                send_op("sysmon_start")
         except Exception:
             pass
         return True

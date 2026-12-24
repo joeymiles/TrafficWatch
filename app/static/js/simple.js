@@ -92,7 +92,9 @@
       if (v == null || v === "") return;
       dl.append(el("dt", "", k), el("dd", "", String(v)));
     };
-    add("Program file", p.exe || "unknown");
+    for (const row of a.about || []) add(row.label, row.text);
+    if (p.direction !== "system") add("Program file", p.exe || "unknown");
+    add("Started by", p.parent_process);
     if (p.remote_ip) add("Address", p.remote_ip + (p.remote_port != null ? " port " + p.remote_port : ""));
     add("Name of address", p.hostname);
     add("Place", [p.city, p.country].filter(Boolean).join(", "));
@@ -102,9 +104,9 @@
     add("First seen", when(a.first_seen));
     add("Last seen", when(a.last_seen) + (a.count > 1 ? ", " + a.count + " separate times" : ""));
     const box = el("div", "simple-more");
-    box.append(dl, el("p", "muted", a.can_block
+    box.append(dl, el("p", "muted", a.advice || (a.can_block
       ? "Not sure? Block it for 1 hour. If something you need stops working, undo the block."
-      : "Not sure? If you do not know this program, close it and check it with your antivirus."));
+      : "Not sure? If you do not know this program, close it and check it with your antivirus.")));
     return box;
   }
   const SUGGESTS = {
@@ -158,7 +160,7 @@
             "Blocked " + a.payload.remote_ip + " for 1 hour.", "unblock")));
       }
       row.append(button("I know this", "", () =>
-        answer(a, "known", null, "Saving...", "Saved. You will not be told about this again.", "reopen")));
+        answer(a, "known", { shown: a.shown }, "Saving...", "Saved. You will not be told about this again.", "reopen")));
       const open = openDetails.has(a.id);
       const more = button(open ? "Hide details" : "Details", "ghost", () => {
         if (open) openDetails.delete(a.id); else openDetails.add(a.id);

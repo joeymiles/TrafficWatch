@@ -1,7 +1,8 @@
 // TrafficWatch live DNS + TCP helper (Windows, runs as administrator).
 //
 // Reads two Windows event sources straight from memory, through a trace session
-// of its own, and passes parsed fields to TrafficWatch over a private pipe. It
+// of its own, and passes parsed fields to TrafficWatch over a private pipe. When
+// the user turns that on, it also reads new entries in Sysmon's own log. It
 // changes no Windows logging or audit setting, writes nothing to disk, never
 // sees the contents of traffic, and stops when TrafficWatch stops.
 //
@@ -12,6 +13,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Diagnostics.Eventing.Reader;
 using System.Globalization;
 using System.IO;
 using System.IO.Pipes;
@@ -103,6 +105,7 @@ namespace TrafficWatch
                 finally
                 {
                     stopping = true;
+                    StopSysmon();
                     StopSession();
                 }
             }
@@ -378,6 +381,90 @@ namespace TrafficWatch
             }
         }
 
+        // --- Sysmon, only when the user turned it on -------------------------
+
+        const string SysmonLog = "Microsoft-Windows-Sysmon/Operational";
+        const int MaxSysmonPerSec = 200;
+        static EventLogWatcher sysmon;
+        static string sysmonError = "";
+        static long sysmonSecond;
+        static int sysmonCount;
+        static readonly EventLogPropertySelector Started = Fields("ProcessId", "Image", "ParentImage");
+        static readonly EventLogPropertySelector Talked =
+            Fields("ProcessId", "Image", "SourcePort", "DestinationIp", "DestinationPort");
+
+        static EventLogPropertySelector Fields(params string[] names)
+        {
+            string[] paths = new string[names.Length];
+            for (int i = 0; i < names.Length; i++) paths[i] = "Event/EventData/Data[@Name='" + names[i] + "']";
+            return new EventLogPropertySelector(paths);
+        }
+
+        static void StartSysmon()
+        {
+            if (sysmon != null) return;
+            EventLogWatcher w = null;
+            try
+            {
+                // Only process starts (1) and connections (3), and only new ones. Never command lines.
+                w = new EventLogWatcher(new EventLogQuery(SysmonLog, PathType.LogName, "*[System[(EventID=1 or EventID=3)]]"));
+                w.EventRecordWritten += OnSysmon;
+                w.Enabled = true;
+                sysmon = w;
+                sysmonError = "";
+            }
+            catch (Exception e)
+            {
+                if (w != null) w.Dispose();
+                sysmonError = e is EventLogNotFoundException ? "Sysmon is not installed on this PC."
+                    : "Windows would not open Sysmon's log.";
+            }
+        }
+
+        static void StopSysmon()
+        {
+            EventLogWatcher w = sysmon;
+            sysmon = null;
+            sysmonError = "";
+            if (w == null) return;
+            try { w.Enabled = false; w.Dispose(); } catch (Exception) { }
+        }
+
+        static void OnSysmon(object sender, EventRecordWrittenEventArgs e)
+        {
+            try
+            {
+                using (EventLogRecord r = e.EventRecord as EventLogRecord)
+                {
+                    if (r == null) return;
+                    long second = DateTime.UtcNow.Ticks / TimeSpan.TicksPerSecond;
+                    lock (Gate)
+                    {
+                        if (second != sysmonSecond) { sysmonSecond = second; sysmonCount = 0; }
+                        if (++sysmonCount > MaxSysmonPerSec) return;
+                    }
+                    string line;
+                    if (r.Id == 1)
+                    {
+                        IList<object> v = r.GetPropertyValues(Started);
+                        line = "{\"t\":\"started\",\"pid\":" + Num(Convert.ToInt64(v[0], CultureInfo.InvariantCulture))
+                            + ",\"exe\":" + Quote(v[1] as string) + ",\"parent\":" + Quote(v[2] as string) + "}";
+                    }
+                    else
+                    {
+                        IList<object> v = r.GetPropertyValues(Talked);
+                        line = "{\"t\":\"talked\",\"pid\":" + Num(Convert.ToInt64(v[0], CultureInfo.InvariantCulture))
+                            + ",\"exe\":" + Quote(v[1] as string)
+                            + ",\"local_port\":" + Num(Convert.ToInt64(v[2], CultureInfo.InvariantCulture))
+                            + ",\"remote_ip\":" + Quote(Convert.ToString(v[3], CultureInfo.InvariantCulture))
+                            + ",\"remote_port\":" + Num(Convert.ToInt64(v[4], CultureInfo.InvariantCulture)) + "}";
+                    }
+                    lock (Gate) Push(line);
+                }
+            }
+            catch (Exception) { } // one odd entry must not end the helper
+        }
+
         // --- once a second -------------------------------------------------
 
         static void Tick()
@@ -523,6 +610,8 @@ namespace TrafficWatch
             // The whole vocabulary. Nothing here takes an argument.
             if (line.Contains("\"op\":\"dns_start\"") || line.Contains("\"op\":\"tcp_start\"")) { StartTcp(); SendStatus(); }
             else if (line.Contains("\"op\":\"tcp_stop\"")) { StopTcp(); SendStatus(); }
+            else if (line.Contains("\"op\":\"sysmon_start\"")) { StartSysmon(); SendStatus(); }
+            else if (line.Contains("\"op\":\"sysmon_stop\"")) { StopSysmon(); SendStatus(); }
             else if (line.Contains("\"op\":\"status\"")) SendStatus();
             else if (line.Contains("\"op\":\"ping\"")) lock (Gate) Push("{\"t\":\"pong\"}");
             else if (line.Contains("\"op\":\"shutdown\"")) stopping = true;
@@ -537,6 +626,7 @@ namespace TrafficWatch
                     + ",\"tcp_source\":" + Quote(tcpOn ? "etw" : "none") + ",\"tcp_events\":" + Num(tcpCount)
                     + ",\"tcp_limited\":" + Bool(!tcpOn) + ",\"tcp_error\":" + Quote(tcpError)
                     + ",\"dropped\":" + Num(dropped) + ",\"storm_trips\":" + Num(trips)
+                    + ",\"sysmon\":" + Bool(sysmon != null) + ",\"sysmon_error\":" + Quote(sysmonError)
                     + ",\"event_rate\":" + Num(eventRate) + "}");
         }
 

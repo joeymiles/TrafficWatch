@@ -1,0 +1,7443 @@
+{
+"source": "MITRE ATT&CK 20.2; other names for groups from the MISP galaxy",
+"names": {
+"3pararat": "S0066",
+"4hrat": "S0065",
+"9002rat": "S0203",
+"aadinternals": "S0677",
+"acidpour": "S1167",
+"acidrain": "S1125",
+"actionrat": "S1028",
+"adbupd": "S0202",
+"adfind": "S0552",
+"advstoreshell": "S0045",
+"adwind": "S0283",
+"agenda": "S1242",
+"agentbtz": "S0092",
+"agenttesla": "S0331",
+"airbreak": "S0229",
+"akira": "S1129",
+"akirav2": "S1194",
+"alienspy": "S0283",
+"alphv": "S1068",
+"amadey": "S1025",
+"anchor": "S0504",
+"anchordns": "S0504",
+"andromeda": "S1074",
+"anel": "S0275",
+"anelldr": "S9027",
+"anunak": "S0030",
+"apostle": "S1133",
+"applejeus": "S0584",
+"appleseed": "S0622",
+"archerratrustric": "S9037",
+"ariabody": "S0456",
+"arpexe": "S0099",
+"artex": "S9069",
+"ashtag": "S9031",
+"aspxspy": "S0073",
+"aspxtool": "S0073",
+"astaroth": "S0373",
+"asyncrat": "S1087",
+"atexe": "S0110",
+"attor": "S0438",
+"attrib": "S1176",
+"attribexe": "S1176",
+"auditcred": "S0347",
+"aurora": "S0203",
+"autoitbackdoor": "S0129",
+"autostealer": "S1029",
+"avaddon": "S0640",
+"avemaria": "S0670",
+"avenger": "S0473",
+"avoslocker": "S1053",
+"azorult": "S0344",
+"azzy": "S0045",
+"babuk": "S0638",
+"babyk": "S0638",
+"babyshark": "S0414",
+"backconfig": "S0475",
+"backdooraptcookiecutter": "S0063",
+"backdooraptfakewinhttphelper": "S0043",
+"backdoorlinuxbpfdoor": "S1161",
+"backdoormacosoceanlotusf": "S0352",
+"backdoornidiran": "S0118",
+"backdooroldrea": "S0093",
+"backdoorremsec": "S0125",
+"backdoorsofacyx": "S0023",
+"backdoorsolarisbpfdoorzaje": "S1161",
+"backspace": "S0031",
+"backuposintv90apexpredator": "S9045",
+"badcall": "S0245",
+"badflick": "S0642",
+"badhatch": "S1081",
+"badnews": "S0128",
+"badpatch": "S0337",
+"badrabbit": "S0606",
+"bandook": "S0234",
+"bankshot": "S0239",
+"bazaloader": "S0534",
+"bazar": "S0534",
+"bbsrat": "S0127",
+"beavertail": "S1246",
+"bendybear": "S0574",
+"bfgagonizer": "S1136",
+"biscuit": "S0017",
+"bisonal": "S0268",
+"bitpaymer": "S0570",
+"bitsadmin": "S0190",
+"bkdresile": "S0081",
+"blackbasta": "S1070",
+"blackbyte20ransomware": "S1181",
+"blackbyteransomware": "S1180",
+"blackcat": "S1068",
+"blackcoffee": "S0069",
+"blackenergy": "S0089",
+"blackmould": "S0564",
+"bladabindi": "S0385",
+"blindingcan": "S0520",
+"bloodhound": "S0521",
+"bluelight": "S0657",
+"boldmove": "S1184",
+"bonadan": "S0486",
+"bondupdater": "S0360",
+"bookworm": "S1226",
+"boombox": "S0635",
+"boostwrite": "S0415",
+"bootrash": "S0114",
+"botgenstudios": "S0050",
+"boxcaon": "S0651",
+"bpfdoor": "S1161",
+"braveprince": "S0252",
+"brc4": "S1063",
+"breut": "S0012",
+"briba": "S0204",
+"brickstorm": "S9015",
+"brushfire": "S9011",
+"bruteratelc4": "S1063",
+"bs2005": "S0014",
+"bubblewrap": "S0043",
+"bugatv5": "S0384",
+"bugjuice": "S0153",
+"builddowner": "S0471",
+"bumblebee": "S1039",
+"bundlore": "S0482",
+"bushwalk": "S1118",
+"cachedump": "S0119",
+"caddywiper": "S0693",
+"cadelspy": "S0454",
+"calendar": "S0025",
+"calisto": "S0274",
+"callme": "S0077",
+"caminho": "S9016",
+"canisterworm": "S9042",
+"cannon": "S0351",
+"canonstager": "S1237",
+"canopy": "S1037",
+"carbanak": "S0030",
+"carberp": "S0484",
+"carbon": "S0335",
+"cardinalrat": "S0348",
+"carrotball": "S0465",
+"carrotbat": "S0462",
+"casbaneiro": "S0455",
+"castletap": "S1224",
+"catchamas": "S0261",
+"caterpillarwebshell": "S0572",
+"ccbkdr": "S0222",
+"ccf32": "S1043",
+"cd00r": "S1204",
+"certutil": "S0160",
+"certutilexe": "S0160",
+"chaes": "S0631",
+"chanitor": "S0499",
+"charmpower": "S0674",
+"chches": "S0144",
+"cheerscrypt": "S1096",
+"cherrypicker": "S0107",
+"chimneysweep": "S1149",
+"chinachopper": "S0020",
+"chinoxy": "S1041",
+"chopstick": "S0023",
+"chrommme": "S0667",
+"cipherexe": "S1205",
+"claimloader": "S1236",
+"clambling": "S0660",
+"clop": "S0611",
+"cloudduke": "S0054",
+"cloudlook": "S0054",
+"cmdexe": "S0106",
+"coathanger": "S1105",
+"cobaltstrike": "S0154",
+"cobianrat": "S0338",
+"cointicker": "S0369",
+"comnie": "S0244",
+"comrat": "S0126",
+"conficker": "S0608",
+"connectwise": "S0591",
+"conti": "S0575",
+"cookieminer": "S0492",
+"coraldeck": "S0212",
+"coreshell": "S0137",
+"corklog": "S1235",
+"coroxy": "S9001",
+"cosmicduke": "S0050",
+"costabricks": "S0614",
+"covenant": "S1155",
+"cozer": "S0046",
+"cozybear": "S0046",
+"cozycar": "S0046",
+"cozyduke": "S0046",
+"crackmapexec": "S0488",
+"crashoverride": "S0604",
+"crashpad": "S9057",
+"creepydrive": "S1023",
+"creepysnail": "S1024",
+"crimson": "S0115",
+"crocodilus": "S9004",
+"crossrat": "S0235",
+"crossrider": "S0402",
+"crutch": "S0538",
+"cryptoistic": "S0498",
+"cspydownloader": "S0527",
+"cuba": "S0625",
+"cuckoostealer": "S1153",
+"customhdoor": "S0061",
+"cyclopsblink": "S0687",
+"dacls": "S0497",
+"danbot": "S1014",
+"darkcomet": "S0334",
+"darkgate": "S1111",
+"darkkomet": "S0334",
+"darkmoon": "S0012",
+"darktortilla": "S1066",
+"darktown": "S0627",
+"darkwatchman": "S0673",
+"daserf": "S0187",
+"dazzlespy": "S1016",
+"dcrat": "S9017",
+"dcsrv": "S1033",
+"dcsyncerslick": "S9065",
+"ddkong": "S0255",
+"deadeye": "S1052",
+"deadeyeappend": "S1052",
+"deadeyeembed": "S1052",
+"deadwood": "S1134",
+"dealerschoice": "S0243",
+"deathransom": "S0616",
+"deeproot": "S9063",
+"delfscake": "S0627",
+"delphacy": "S0134",
+"denis": "S0354",
+"derusbi": "S0021",
+"desloader": "S0624",
+"destroyrat": "S0013",
+"dfls": "S0627",
+"diavol": "S0659",
+"diceloader": "S0681",
+"dilljuicestage2": "S0628",
+"dindoor": "S9034",
+"dipsind": "S0200",
+"disco": "S1088",
+"diskcoderc": "S0368",
+"diskpart": "S9002",
+"disttrack": "S0140",
+"dnssystem": "S1021",
+"dofoil": "S0226",
+"dogcall": "S0213",
+"doki": "S0600",
+"donut": "S0695",
+"downadup": "S0608",
+"downdelph": "S0134",
+"downiissa": "S9021",
+"downnew": "S0472",
+"downpaper": "S0186",
+"dratzarus": "S0694",
+"dreambot": "S0386",
+"dridex": "S0384",
+"driftwood": "S0169",
+"driveslayer": "S0697",
+"dropbook": "S0547",
+"dropshot": "S0380",
+"drovorub": "S0502",
+"dryhook": "S9013",
+"dsquery": "S0105",
+"dsqueryexe": "S0105",
+"dtrack": "S0567",
+"duebrew": "S0169",
+"duqu": "S0038",
+"dustpan": "S1158",
+"dusttrap": "S1159",
+"dustysky": "S0062",
+"dynowiper": "S9038",
+"dyre": "S0024",
+"dyreza": "S0024",
+"dyzap": "S0024",
+"ebury": "S0377",
+"eccentricbandwagon": "S0593",
+"ecipekac": "S0624",
+"egregor": "S0554",
+"ekans": "S0605",
+"elise": "S0081",
+"elmer": "S0064",
+"embargo": "S1247",
+"emissary": "S0082",
+"emotet": "S0367",
+"empire": "S0363",
+"empyre": "S0363",
+"enfal": "S0010",
+"envyscout": "S0634",
+"epic": "S0091",
+"esentutl": "S0404",
+"esentutlexe": "S0404",
+"euroapt": "S0046",
+"evilbunny": "S0396",
+"evilginx2": "S9003",
+"evilgrab": "S0152",
+"evilnum": "S0568",
+"evilquest": "S0595",
+"eviltoss": "S0045",
+"exaramelforlinux": "S0401",
+"exaramelforwindows": "S0343",
+"exbyte": "S1179",
+"expand": "S0361",
+"expetr": "S0368",
+"explosive": "S0569",
+"fakem": "S0076",
+"fakeupdates": "S1124",
+"fallchill": "S0181",
+"fatduke": "S0512",
+"felismus": "S0171",
+"felixroot": "S0267",
+"ferocious": "S0679",
+"fgdump": "S0120",
+"fiendcry": "S0169",
+"final1stspy": "S0355",
+"finfisher": "S0182",
+"finspy": "S0182",
+"fivehands": "S0618",
+"flagpro": "S0696",
+"flame": "S0143",
+"flamer": "S0143",
+"flashflood": "S0036",
+"flawedammyy": "S0381",
+"flawedgrace": "S0383",
+"flipside": "S0173",
+"fobushell": "S0598",
+"focusfjord": "S0663",
+"foggyweb": "S0661",
+"fooder": "S9033",
+"forfiles": "S0193",
+"formbook": "S1207",
+"framesting": "S1120",
+"frameworkpos": "S0503",
+"friedex": "S0570",
+"fruitfly": "S0277",
+"frutas": "S0283",
+"ftpexe": "S0095",
+"funnydream": "S1044",
+"fyanti": "S0628",
+"fynlos": "S0334",
+"fynloski": "S0334",
+"fysbis": "S0410",
+"gamefish": "S0044",
+"gameoverzeus": "S0016",
+"gazer": "S0168",
+"gelsemine": "S0666",
+"gelsemium": "S0666",
+"gelsenicine": "S0666",
+"gelsevirine": "S0666",
+"geminiduke": "S0049",
+"geodo": "S0367",
+"get2": "S0460",
+"gh0strat": "S0032",
+"giftedvisitor": "S1115",
+"glasstoken": "S1117",
+"glassworm": "S9010",
+"glooxmail": "S0026",
+"gobear": "S1197",
+"golddragon": "S0249",
+"goldeneye": "S0368",
+"goldenspy": "S0493",
+"goldfinder": "S0597",
+"goldmax": "S0588",
+"gomir": "S1198",
+"goopy": "S0477",
+"gootloader": "S1138",
+"goziisfb": "S0386",
+"gramdoor": "S1035",
+"grandoreiro": "S0531",
+"gravityrat": "S0237",
+"greenlambert": "S0690",
+"greetcake": "S0626",
+"gresim": "S0672",
+"greyenergy": "S0342",
+"greyenergymini": "S0267",
+"griffon": "S0417",
+"grimagent": "S0632",
+"gsecdump": "S0008",
+"guildma": "S0373",
+"guloader": "S0561",
+"h1n1": "S0132",
+"hackingteamuefirootkit": "S0047",
+"halfbaked": "S0151",
+"hammerduke": "S0037",
+"hammertoss": "S0037",
+"hancitor": "S0499",
+"hannotog": "S1211",
+"happywork": "S0214",
+"hardrain": "S0246",
+"havex": "S0093",
+"havij": "S0224",
+"havoc": "S1229",
+"hawkball": "S0391",
+"haymaker": "S0144",
+"hcdloader": "S0071",
+"hdoor": "S0061",
+"heartcrypt": "S9018",
+"heavyhand": "S0624",
+"heavypot": "S0626",
+"hellokitty": "S0617",
+"helminth": "S0170",
+"hermeticwiper": "S0697",
+"hermeticwizard": "S0698",
+"hexevalloader": "S1249",
+"heyokabackdoor": "S1027",
+"hiddenface": "S9023",
+"hiddenwasp": "S0394",
+"hidedrv": "S0135",
+"hidraq": "S0203",
+"hikit": "S0009",
+"hildegard": "S0601",
+"hiupan": "S1230",
+"hizor": "S0087",
+"homefry": "S0232",
+"homeunix": "S0203",
+"homux": "S0203",
+"hoplight": "S0376",
+"hotcroissant": "S0431",
+"htran": "S0040",
+"httpbrowser": "S0070",
+"httpclient": "S0068",
+"httpdump": "S0070",
+"httptroy": "S9007",
+"hucpackettransmittool": "S0040",
+"huiloader": "S1097",
+"hydraq": "S0203",
+"hyperbro": "S0398",
+"hyperssl": "S0663",
+"hyperstack": "S0537",
+"iceapple": "S1022",
+"icebot": "S0681",
+"icedid": "S0483",
+"icenova": "S1160",
+"ifconfig": "S0101",
+"ikitten": "S0278",
+"imaploader": "S1152",
+"imminentmonitor": "S0434",
+"impacket": "S0357",
+"incransomware": "S1139",
+"industroyer": "S0604",
+"industroyer2": "S1072",
+"innaputrat": "S0259",
+"invisibleferret": "S1245",
+"invisimole": "S0260",
+"invokepsimage": "S0231",
+"iocontrol": "S9046",
+"ipconfig": "S0100",
+"ipsechelper": "S1132",
+"ironnetinjector": "S0581",
+"ironwind": "S9029",
+"isminjector": "S0189",
+"ixeshe": "S0015",
+"jackofhearts": "S0533",
+"james": "S1015",
+"janicab": "S0163",
+"javali": "S0528",
+"jbifrost": "S0283",
+"jcry": "S0389",
+"jfrutas": "S0283",
+"jhuhugit": "S0044",
+"jkeyskw": "S0044",
+"jmagic": "S1203",
+"jpin": "S0201",
+"jrat": "S0283",
+"jsocket": "S0283",
+"jssloader": "S0648",
+"jumbledpath": "S1206",
+"justforfun": "S1161",
+"kaba": "S0013",
+"kali365": "S9044",
+"kapeka": "S1190",
+"karae": "S0215",
+"karagany": "S0094",
+"kasidet": "S0088",
+"kazuar": "S0265",
+"kegtap": "S0534",
+"kerrdown": "S0585",
+"kessel": "S0487",
+"kevin": "S1020",
+"keyboy": "S0387",
+"keydnap": "S0276",
+"keymarble": "S0271",
+"keyplug": "S1051",
+"keypluglinux": "S1051",
+"kghspy": "S0526",
+"kido": "S0608",
+"killdisk": "S0607",
+"kinsing": "S0599",
+"kivars": "S0437",
+"knuckletouch": "S1190",
+"koadic": "S0250",
+"kobalos": "S0641",
+"koctopus": "S0669",
+"komplex": "S0162",
+"komprogo": "S0156",
+"konni": "S0356",
+"kopiluwak": "S1075",
+"korplug": "S0013",
+"krademok": "S0334",
+"kwampirs": "S0236",
+"lamehug": "S9035",
+"lateop": "S0414",
+"latrodectus": "S1160",
+"lazagne": "S0349",
+"lazywiper": "S9039",
+"lecna": "S0031",
+"lightneuron": "S0395",
+"lightrail": "S9061",
+"lightspy": "S1185",
+"lightwire": "S1119",
+"linedancer": "S1186",
+"linerunner": "S1188",
+"linfo": "S0211",
+"linuxrabbit": "S0362",
+"liteduke": "S0513",
+"litepower": "S0680",
+"littlelambwooltea": "S1121",
+"lizar": "S0681",
+"lockbit20": "S1199",
+"lockbit30": "S1202",
+"lockbitblack": "S1202",
+"lockergoga": "S0372",
+"lodeinfo": "S9020",
+"lofise": "S1101",
+"lojax": "S0397",
+"lokibot": "S0447",
+"lookback": "S0582",
+"loudminer": "S0451",
+"lowball": "S0042",
+"lpnotes": "S9036",
+"lslsass": "S0121",
+"lucifer": "S0532",
+"lummastealer": "S1213",
+"lunarloader": "S1143",
+"lunarmail": "S1142",
+"lunarweb": "S1141",
+"lurid": "S0010",
+"machete": "S0409",
+"macma": "S1016",
+"macososaminer": "S1048",
+"macransomk": "S0595",
+"macspy": "S0282",
+"mafalda": "S1060",
+"magicrat": "S1182",
+"mailsniper": "S0413",
+"mango": "S1169",
+"manjusaka": "S1156",
+"markirat": "S0652",
+"matryoshka": "S0167",
+"maze": "S0449",
+"mcmd": "S0500",
+"mcrat": "S0203",
+"mdmbot": "S0203",
+"mechaflounder": "S0459",
+"medusa": "S1220",
+"medusaransomware": "S1244",
+"meek": "S0175",
+"megacortex": "S0576",
+"megazord": "S1191",
+"melcoz": "S0530",
+"mespinoza": "S0583",
+"messagetap": "S0443",
+"metamain": "S1059",
+"metamorfo": "S0455",
+"meteor": "S0688",
+"mgbot": "S1146",
+"micropsia": "S0339",
+"milan": "S1015",
+"mimikatz": "S0002",
+"mimipenguin": "S0179",
+"minerc": "S0133",
+"minibike": "S9059",
+"minibrowse": "S9062",
+"minibus": "S9060",
+"minidionis": "S0054",
+"miniduke": "S0051",
+"minifast": "S9052",
+"minijunk": "S9053",
+"minishaihulud": "S9043",
+"miragefox": "S0280",
+"mirrorstealer": "S9022",
+"misdat": "S0083",
+"mispadu": "S1122",
+"mistype": "S0084",
+"mivast": "S0080",
+"mobileorder": "S0079",
+"molenet": "S0553",
+"moneybird": "S1137",
+"mongall": "S1026",
+"moonwind": "S0149",
+"mopsled": "S1221",
+"moreeggs": "S0284",
+"mori": "S1047",
+"mosquito": "S0256",
+"moudoor": "S0032",
+"msilcrimson": "S0115",
+"muddyviper": "S9032",
+"muirim": "S0187",
+"multilayerwiper": "S1135",
+"murkytop": "S0233",
+"mydoor": "S0032",
+"mythic": "S0699",
+"naid": "S0205",
+"nanhaishu": "S0228",
+"nanocore": "S0336",
+"nativezone": "S0637",
+"navrat": "S0247",
+"nbtscan": "S0590",
+"nbtstat": "S0102",
+"ndiskmonitor": "S0272",
+"nebulae": "S0630",
+"nedworm": "S0062",
+"nemesisgemina": "S0050",
+"neoichor": "S0691",
+"neoregeorg": "S1189",
+"nerex": "S0210",
+"netc": "S0056",
+"netcrawler": "S0056",
+"netduke": "S0037",
+"neteagle": "S0034",
+"netexe": "S0039",
+"netsh": "S0108",
+"netshexe": "S0108",
+"netstat": "S0104",
+"nettraveler": "S0033",
+"netui": "S0045",
+"netwalker": "S0457",
+"netwire": "S0198",
+"nglite": "S1106",
+"ngrok": "S0508",
+"nicecurl": "S1192",
+"nidiran": "S0118",
+"nightclub": "S1090",
+"nightdoor": "S1147",
+"ninja": "S1100",
+"nioupale": "S0187",
+"njrat": "S0385",
+"njw0rm": "S0385",
+"nkabuse": "S1107",
+"nltest": "S0359",
+"noberus": "S1068",
+"nokki": "S0353",
+"noopdoor": "S9023",
+"noopldr": "S9025",
+"notpetya": "S0368",
+"nppspy": "S1131",
+"nyetya": "S0368",
+"obliquerat": "S0644",
+"oceansalt": "S0346",
+"octopus": "S0340",
+"odagent": "S1170",
+"oilbooster": "S1172",
+"oilcheck": "S1171",
+"okrum": "S0439",
+"oldbait": "S0138",
+"olympicdestroyer": "S0365",
+"onionduke": "S0052",
+"oopsie": "S0264",
+"osinfo": "S0165",
+"osxbundlore": "S0482",
+"osxcdds": "S1016",
+"osxdubrobber": "S0658",
+"osxkeydnap": "S0276",
+"osxmacdownloader": "S0278",
+"osxoceanlotusd": "S0352",
+"osxshlayer": "S0402",
+"osxsofacy": "S0161",
+"out1": "S0594",
+"outsteel": "S1017",
+"owaauth": "S0072",
+"p2pzeus": "S0016",
+"p8rat": "S0626",
+"pacemaker": "S1109",
+"pacu": "S1091",
+"page": "S0081",
+"paklog": "S1233",
+"pandora": "S0664",
+"pasam": "S0208",
+"passthehashtoolkit": "S0122",
+"paswebshell": "S0598",
+"pay2key": "S0556",
+"pcexter": "S1102",
+"pcshare": "S1050",
+"peertopeerzeus": "S0016",
+"peirates": "S0683",
+"penquin": "S0587",
+"penquin20": "S0587",
+"penquinx64": "S0587",
+"peppy": "S0643",
+"petrwrap": "S0368",
+"peursnif": "S0386",
+"phasejam": "S9014",
+"phoreal": "S0158",
+"photo": "S0021",
+"phpsert": "S9028",
+"pikabot": "S1145",
+"pillowmint": "S0517",
+"pinchduke": "S0048",
+"ping": "S0097",
+"pingpull": "S1031",
+"pinkslipbot": "S0650",
+"pipemon": "S0501",
+"pirpi": "S0063",
+"pisloader": "S0124",
+"pitstop": "S1123",
+"plaintee": "S0254",
+"play": "S1162",
+"playcrypt": "S1162",
+"plead": "S0435",
+"plugx": "S0013",
+"pngdowner": "S0067",
+"poetrat": "S0428",
+"poisonivy": "S0012",
+"poisonplugshadow": "S0596",
+"pollblend": "S9066",
+"polyglotduke": "S0518",
+"pony": "S0453",
+"pooraim": "S0216",
+"poshc2": "S0378",
+"poshspy": "S0150",
+"powerduke": "S0139",
+"powerexchange": "S1173",
+"powerless": "S1012",
+"powerloader": "S0177",
+"powermud": "S0223",
+"powerpunch": "S0685",
+"powershellempire": "S0363",
+"powershower": "S0441",
+"powersource": "S0145",
+"powersploit": "S0194",
+"powerstallion": "S0393",
+"powerstats": "S0223",
+"powerton": "S0371",
+"powgoop": "S1046",
+"powruner": "S0184",
+"prestige": "S1058",
+"prikormka": "S0113",
+"projectsauron": "S0125",
+"prolock": "S0654",
+"promptsteal": "S9035",
+"proton": "S0279",
+"proxysvc": "S0238",
+"psexec": "S0029",
+"psvc": "S0197",
+"psylo": "S0078",
+"pteranodon": "S0147",
+"pterodo": "S0147",
+"pubload": "S1228",
+"pulsecheck": "S1108",
+"punchbuggy": "S0196",
+"punchtrack": "S0197",
+"pupy": "S0192",
+"purecrypter": "S9019",
+"pwdump": "S0006",
+"pyark": "S0409",
+"pydcrypt": "S1032",
+"pysa": "S0583",
+"qakbot": "S0650",
+"qbot": "S0650",
+"qilin": "S1242",
+"quackbot": "S0650",
+"quadagent": "S0269",
+"quasarrat": "S0262",
+"queenofclubs": "S0533",
+"quickassist": "S1209",
+"quietcanary": "S1076",
+"quietexit": "S1084",
+"quietsieve": "S0686",
+"raccoonstealer": "S1148",
+"ragnarlocker": "S0481",
+"raindrop": "S0565",
+"rainyday": "S0629",
+"ramsay": "S0458",
+"ransomhub": "S1212",
+"rapidpulse": "S1113",
+"rarstone": "S0055",
+"raspberryrobin": "S1130",
+"ratankba": "S0241",
+"rawdisk": "S0364",
+"rawpos": "S0169",
+"rclone": "S1040",
+"rcsession": "S0662",
+"rdat": "S0495",
+"rdfsniffer": "S0416",
+"reaver": "S0172",
+"redaman": "S0148",
+"redleaves": "S0153",
+"redlinestealer": "S1240",
+"regduke": "S0511",
+"regeorg": "S1187",
+"regexe": "S0075",
+"regin": "S0019",
+"remcos": "S0332",
+"remexi": "S0375",
+"remotecmd": "S0166",
+"remoteutilities": "S0592",
+"remsec": "S0125",
+"reptile": "S1219",
+"responder": "S0174",
+"retefe": "S0281",
+"revengerat": "S0379",
+"revil": "S0496",
+"rgdoor": "S0258",
+"rifdoor": "S0433",
+"riflespine": "S1222",
+"riptide": "S0003",
+"risingsun": "S0448",
+"roadsweep": "S1150",
+"roadtools": "S0684",
+"roaminghouse": "S9026",
+"roarur": "S0203",
+"robbinhood": "S0400",
+"rockboot": "S0112",
+"roguerobin": "S0270",
+"rokrat": "S0240",
+"roptimizer": "S0347",
+"rotajakiro": "S1078",
+"route": "S0103",
+"rover": "S0090",
+"royal": "S1073",
+"rubeus": "S1071",
+"ruler": "S0358",
+"runningrat": "S0253",
+"rustywater": "S9037",
+"ryuk": "S0446",
+"sagerunex": "S1210",
+"saintbot": "S1018",
+"sakula": "S0074",
+"sakurel": "S0074",
+"samas": "S0370",
+"samecoin": "S9030",
+"samplecheck5000": "S1168",
+"samsam": "S0370",
+"samurai": "S1099",
+"sandclock": "S9041",
+"sardonic": "S1085",
+"sasfis": "S0138",
+"sc5k": "S1168",
+"schtasks": "S0111",
+"schtasksexe": "S0111",
+"scorpion": "S0144",
+"screenconnect": "S0591",
+"sdbbot": "S0461",
+"sdelete": "S0195",
+"seadaddy": "S0053",
+"seadesk": "S0053",
+"seaduke": "S0053",
+"seasalt": "S0345",
+"seasharpee": "S0185",
+"sednit": "S0044",
+"sedreco": "S0045",
+"seduploader": "S0044",
+"sensocode": "S0412",
+"servhelper": "S0382",
+"sethlocker": "S0639",
+"shadowpad": "S0596",
+"shaihulud": "S9008",
+"shamoon": "S0140",
+"shark": "S1019",
+"sharpdisco": "S1089",
+"sharpstage": "S0546",
+"sharpstats": "S0450",
+"shelltea": "S0196",
+"shimrat": "S0444",
+"shimratreporter": "S0445",
+"shipshape": "S0028",
+"shotput": "S0063",
+"shrinklocker": "S1178",
+"shutterspeed": "S0217",
+"sibot": "S0589",
+"sidetwist": "S0610",
+"sightgrab": "S9058",
+"sigloader": "S0624",
+"silenttrinity": "S0692",
+"siloscape": "S0623",
+"skeletonkey": "S0007",
+"skid": "S0284",
+"skidmap": "S0468",
+"skywiper": "S0143",
+"slightpulse": "S1110",
+"sliver": "S0633",
+"slothfulmedia": "S0533",
+"slowdrift": "S0218",
+"slowpulse": "S1104",
+"smallsieve": "S1035",
+"smokedham": "S0649",
+"smokeloader": "S0226",
+"snake": "S0022",
+"snakehose": "S0605",
+"snappytcp": "S1163",
+"snip3": "S1086",
+"snugride": "S0159",
+"socgholish": "S1124",
+"sockrat": "S0283",
+"socksbot": "S0273",
+"sodamaster": "S0627",
+"sodin": "S0496",
+"sodinokibi": "S0496",
+"sofacy": "S0137",
+"sofacycarberp": "S0044",
+"sogu": "S0013",
+"solar": "S1166",
+"soldier": "S0663",
+"solorigate": "S0559",
+"sombrat": "S0615",
+"sorefang": "S0516",
+"soundbite": "S0157",
+"sourface": "S0137",
+"spaceship": "S0035",
+"spark": "S0543",
+"spawnchimera": "S9024",
+"speakup": "S0374",
+"spica": "S1140",
+"splatcloak": "S1234",
+"splatdropper": "S1232",
+"splm": "S0023",
+"spwebmember": "S0227",
+"sqlmap": "S0225",
+"sqlrat": "S0390",
+"squirrelwaffle": "S1030",
+"sslmm": "S0058",
+"starloader": "S0188",
+"starproxy": "S1227",
+"starwhale": "S1037",
+"staticplugin": "S1238",
+"steadypulse": "S1112",
+"stealbit": "S1200",
+"stonedrill": "S0380",
+"streamex": "S0142",
+"strelastealer": "S1183",
+"strifewater": "S1034",
+"strongpity": "S0491",
+"stuxnet": "S0603",
+"stype": "S0085",
+"sugardump": "S1042",
+"sugarush": "S1049",
+"sunburst": "S0559",
+"sunshuttle": "S0588",
+"sunspot": "S0562",
+"supernova": "S0578",
+"svcready": "S1064",
+"sykipot": "S0018",
+"synack": "S0242",
+"synfulknock": "S0519",
+"sys10": "S0060",
+"syscon": "S0464",
+"systembc": "S9001",
+"systeminfo": "S0096",
+"sysupdate": "S0663",
+"t9000": "S0098",
+"tadjmakhal": "S0091",
+"taidoor": "S0011",
+"taintedscribe": "S0586",
+"tajmahal": "S0467",
+"tamecat": "S1193",
+"tarrask": "S1011",
+"tasklist": "S0057",
+"tavdig": "S0091",
+"tdtess": "S0164",
+"team9": "S0534",
+"teampcpcloudstealer": "S9041",
+"teardrop": "S0560",
+"terraloader": "S0284",
+"textmate": "S0146",
+"thegentlemenransomware": "S9051",
+"thiefquest": "S0595",
+"thincrust": "S1223",
+"thoper": "S0013",
+"threatneedle": "S0665",
+"tinybaron": "S0050",
+"tinyturla": "S0668",
+"tinytyphon": "S0131",
+"tinyzbot": "S0004",
+"tirion": "S0681",
+"tokencontrol": "S0070",
+"tomiris": "S0671",
+"toneshell": "S1239",
+"torisma": "S0678",
+"totbrick": "S0266",
+"trailblaze": "S9012",
+"trailblazer": "S0682",
+"translatext": "S1201",
+"trickbot": "S0266",
+"trinity": "S0503",
+"trojangtalk": "S0026",
+"trojankaragany": "S0094",
+"trojankilldisk": "S0697",
+"trojanmaljava": "S0283",
+"trojanmanuscript": "S0239",
+"trojanmebromi": "S0001",
+"trojanshunnael": "S0117",
+"trojansofacy": "S0044",
+"trollstealer": "S1196",
+"trufflehog": "S9009",
+"trusttrap": "S9064",
+"truvasys": "S0178",
+"tscookie": "S0436",
+"tspytrickload": "S0266",
+"tsunderebotnet": "S9034",
+"tunnus": "S1076",
+"turian": "S0647",
+"turnedup": "S0199",
+"twostroke": "S9067",
+"typeframe": "S0263",
+"uacme": "S0116",
+"uboatrat": "S0333",
+"umbreon": "S0221",
+"unidentified111": "S1160",
+"unknownlogger": "S0130",
+"unrecom": "S0283",
+"uppercut": "S0275",
+"upstyle": "S1164",
+"uroburos": "S0022",
+"ursnif": "S0386",
+"usbferry": "S0452",
+"usbstealer": "S0136",
+"valak": "S0476",
+"vaporrage": "S0636",
+"vasalocker": "S0638",
+"vasport": "S0207",
+"vbshower": "S0442",
+"vermin": "S0257",
+"versamem": "S1154",
+"vidar": "S9050",
+"viper": "S0074",
+"virtualpie": "S1218",
+"virtualpita": "S1217",
+"vmdetectloader": "S9016",
+"volgmer": "S0180",
+"vpnfilter": "S1010",
+"w32stuxnet": "S0603",
+"wanacry": "S0366",
+"wanacrypt": "S0366",
+"wanacrypt0r": "S0366",
+"wannacry": "S0366",
+"warpwire": "S1116",
+"warzone": "S0670",
+"warzonerat": "S0670",
+"wastedlocker": "S0612",
+"waterbear": "S0579",
+"wcry": "S0366",
+"webc2": "S0109",
+"webhp": "S0023",
+"wellmail": "S0515",
+"wellmess": "S0514",
+"wevtutil": "S0645",
+"whispergate": "S0689",
+"whitebear": "S0168",
+"wiarp": "S0206",
+"win32diskcoderd": "S0606",
+"win32industroyer": "S0604",
+"win32killdisknbb": "S0607",
+"win32killdisknbc": "S0607",
+"win32killdisknbd": "S0607",
+"win32killdisknbh": "S0607",
+"win32killdisknbi": "S0607",
+"win32usbstealer": "S0136",
+"windowscredentialeditor": "S0005",
+"windshield": "S0155",
+"windtail": "S0466",
+"winerack": "S0219",
+"winexe": "S0191",
+"wingbird": "S0176",
+"winmm": "S0059",
+"winntiforlinux": "S0430",
+"winntiforwindows": "S0141",
+"wipbot": "S0091",
+"wiper": "S0041",
+"wirefire": "S1115",
+"woodyrat": "S1065",
+"worldcupsec": "S0091",
+"wpencrypt": "S0570",
+"xagent": "S0023",
+"xagentosx": "S0161",
+"xaps": "S0117",
+"xbash": "S0341",
+"xcaon": "S0653",
+"xcmd": "S0123",
+"xcsset": "S0658",
+"xfrost": "S0094",
+"xloader": "S1207",
+"xorindexloader": "S1248",
+"xrat": "S0262",
+"xtunnel": "S0117",
+"yahoyah": "S0388",
+"zebrocy": "S0251",
+"zekapab": "S0251",
+"zeroaccess": "S0027",
+"zeroclear": "S1151",
+"zerocleare": "S1151",
+"zerot": "S0230",
+"zeuspanda": "S0330",
+"zipline": "S1114",
+"zlib": "S0086",
+"zoxpng": "S0672",
+"zoxrpc": "S0672",
+"zshlayer": "S0402",
+"zwshell": "S0350",
+"zxshell": "S0412",
+"zxxz": "S1013"
+},
+"software": {
+"S0001": {
+"name": "Trojan.Mebromi",
+"groups": []
+},
+"S0002": {
+"name": "Mimikatz",
+"groups": [
+"G0003",
+"G0004",
+"G0006",
+"G0007",
+"G0008",
+"G0010",
+"G0011",
+"G0016",
+"G0027",
+"G0034",
+"G0035",
+"G0037",
+"G0045",
+"G0046",
+"G0049",
+"G0050",
+"G0059",
+"G0060",
+"G0064",
+"G0069",
+"G0076",
+"G0077",
+"G0079",
+"G0080",
+"G0082",
+"G0087",
+"G0088",
+"G0092",
+"G0093",
+"G0094",
+"G0096",
+"G0102",
+"G0107",
+"G0108",
+"G0114",
+"G0119",
+"G0129",
+"G0131",
+"G0135",
+"G1001",
+"G1004",
+"G1006",
+"G1015",
+"G1016",
+"G1017",
+"G1023",
+"G1024",
+"G1030",
+"G1040",
+"G1043",
+"G1051"
+]
+},
+"S0003": {
+"name": "RIPTIDE",
+"groups": [
+"G0005"
+]
+},
+"S0004": {
+"name": "TinyZBot",
+"groups": [
+"G0003"
+]
+},
+"S0005": {
+"name": "Windows Credential Editor",
+"groups": [
+"G0027",
+"G0037",
+"G0053",
+"G0060",
+"G0065",
+"G0087",
+"G0093"
+]
+},
+"S0006": {
+"name": "pwdump",
+"groups": [
+"G0006",
+"G0027",
+"G0045",
+"G0053",
+"G0087",
+"G0096"
+]
+},
+"S0007": {
+"name": "Skeleton Key",
+"groups": [
+"G1023"
+]
+},
+"S0008": {
+"name": "gsecdump",
+"groups": [
+"G0006",
+"G0011",
+"G0027",
+"G0060",
+"G0131"
+]
+},
+"S0009": {
+"name": "Hikit",
+"groups": [
+"G0001"
+]
+},
+"S0010": {
+"name": "Lurid",
+"groups": [
+"G0011"
+]
+},
+"S0011": {
+"name": "Taidoor",
+"groups": []
+},
+"S0012": {
+"name": "PoisonIvy",
+"groups": [
+"G0001",
+"G0002",
+"G0006",
+"G0011",
+"G0017",
+"G0018",
+"G0021",
+"G0045",
+"G0066",
+"G0081",
+"G0093",
+"G0129",
+"G0136",
+"G1023"
+]
+},
+"S0013": {
+"name": "PlugX",
+"groups": [
+"G0001",
+"G0017",
+"G0022",
+"G0027",
+"G0044",
+"G0045",
+"G0062",
+"G0093",
+"G0096",
+"G0126",
+"G0129",
+"G1014",
+"G1021",
+"G1034",
+"G1047"
+]
+},
+"S0014": {
+"name": "BS2005",
+"groups": []
+},
+"S0015": {
+"name": "Ixeshe",
+"groups": [
+"G0005"
+]
+},
+"S0016": {
+"name": "P2P ZeuS",
+"groups": []
+},
+"S0017": {
+"name": "BISCUIT",
+"groups": [
+"G0006"
+]
+},
+"S0018": {
+"name": "Sykipot",
+"groups": []
+},
+"S0019": {
+"name": "Regin",
+"groups": []
+},
+"S0020": {
+"name": "China Chopper",
+"groups": [
+"G0027",
+"G0065",
+"G0093",
+"G0096",
+"G0117",
+"G0125",
+"G0129",
+"G0135",
+"G1022"
+]
+},
+"S0021": {
+"name": "Derusbi",
+"groups": [
+"G0001",
+"G0009",
+"G0065",
+"G0096"
+]
+},
+"S0022": {
+"name": "Uroburos",
+"groups": [
+"G0010"
+]
+},
+"S0023": {
+"name": "CHOPSTICK",
+"groups": [
+"G0007"
+]
+},
+"S0024": {
+"name": "Dyre",
+"groups": [
+"G0102"
+]
+},
+"S0025": {
+"name": "CALENDAR",
+"groups": [
+"G0006"
+]
+},
+"S0026": {
+"name": "GLOOXMAIL",
+"groups": [
+"G0006"
+]
+},
+"S0027": {
+"name": "Zeroaccess",
+"groups": []
+},
+"S0028": {
+"name": "SHIPSHAPE",
+"groups": [
+"G0013"
+]
+},
+"S0029": {
+"name": "PsExec",
+"groups": [
+"G0003",
+"G0006",
+"G0008",
+"G0010",
+"G0016",
+"G0019",
+"G0028",
+"G0034",
+"G0035",
+"G0037",
+"G0045",
+"G0049",
+"G0053",
+"G0059",
+"G0061",
+"G0076",
+"G0077",
+"G0080",
+"G0087",
+"G0088",
+"G0093",
+"G0094",
+"G0098",
+"G0102",
+"G0105",
+"G0114",
+"G0117",
+"G0119",
+"G0125",
+"G1003",
+"G1009",
+"G1017",
+"G1024",
+"G1032",
+"G1040",
+"G1043",
+"G1046",
+"G1051",
+"G1058"
+]
+},
+"S0030": {
+"name": "Carbanak",
+"groups": [
+"G0008",
+"G0046"
+]
+},
+"S0031": {
+"name": "BACKSPACE",
+"groups": [
+"G0013"
+]
+},
+"S0032": {
+"name": "gh0st RAT",
+"groups": [
+"G0001",
+"G0011",
+"G0026",
+"G0027",
+"G0062",
+"G0065",
+"G0094",
+"G0096",
+"G0126",
+"G0138",
+"G1023"
+]
+},
+"S0033": {
+"name": "NetTraveler",
+"groups": [
+"G0062"
+]
+},
+"S0034": {
+"name": "NETEAGLE",
+"groups": [
+"G0013"
+]
+},
+"S0035": {
+"name": "SPACESHIP",
+"groups": [
+"G0013"
+]
+},
+"S0036": {
+"name": "FLASHFLOOD",
+"groups": [
+"G0013"
+]
+},
+"S0037": {
+"name": "HAMMERTOSS",
+"groups": [
+"G0016"
+]
+},
+"S0038": {
+"name": "Duqu",
+"groups": []
+},
+"S0039": {
+"name": "Net",
+"groups": [
+"G0004",
+"G0006",
+"G0007",
+"G0009",
+"G0010",
+"G0016",
+"G0018",
+"G0019",
+"G0027",
+"G0028",
+"G0034",
+"G0035",
+"G0045",
+"G0049",
+"G0050",
+"G0059",
+"G0060",
+"G0061",
+"G0064",
+"G0065",
+"G0071",
+"G0082",
+"G0092",
+"G0093",
+"G0096",
+"G0102",
+"G0114",
+"G1017",
+"G1022",
+"G1023",
+"G1032",
+"G1053",
+"G1054"
+]
+},
+"S0040": {
+"name": "HTRAN",
+"groups": [
+"G0005",
+"G0093"
+]
+},
+"S0041": {
+"name": "Wiper",
+"groups": []
+},
+"S0042": {
+"name": "LOWBALL",
+"groups": [
+"G0018"
+]
+},
+"S0043": {
+"name": "BUBBLEWRAP",
+"groups": [
+"G0018"
+]
+},
+"S0044": {
+"name": "JHUHUGIT",
+"groups": [
+"G0007"
+]
+},
+"S0045": {
+"name": "ADVSTORESHELL",
+"groups": [
+"G0007"
+]
+},
+"S0046": {
+"name": "CozyCar",
+"groups": [
+"G0016"
+]
+},
+"S0047": {
+"name": "Hacking Team UEFI Rootkit",
+"groups": []
+},
+"S0048": {
+"name": "PinchDuke",
+"groups": [
+"G0016"
+]
+},
+"S0049": {
+"name": "GeminiDuke",
+"groups": [
+"G0016"
+]
+},
+"S0050": {
+"name": "CosmicDuke",
+"groups": [
+"G0016"
+]
+},
+"S0051": {
+"name": "MiniDuke",
+"groups": [
+"G0016"
+]
+},
+"S0052": {
+"name": "OnionDuke",
+"groups": [
+"G0016"
+]
+},
+"S0053": {
+"name": "SeaDuke",
+"groups": [
+"G0016"
+]
+},
+"S0054": {
+"name": "CloudDuke",
+"groups": [
+"G0016"
+]
+},
+"S0055": {
+"name": "RARSTONE",
+"groups": [
+"G0019"
+]
+},
+"S0056": {
+"name": "Net Crawler",
+"groups": [
+"G0003"
+]
+},
+"S0057": {
+"name": "Tasklist",
+"groups": [
+"G0004",
+"G0006",
+"G0009",
+"G0010",
+"G0016",
+"G0019",
+"G0027",
+"G0049",
+"G1006",
+"G1017",
+"G1023",
+"G1053",
+"G1054",
+"G1060"
+]
+},
+"S0058": {
+"name": "SslMM",
+"groups": [
+"G0019"
+]
+},
+"S0059": {
+"name": "WinMM",
+"groups": [
+"G0019"
+]
+},
+"S0060": {
+"name": "Sys10",
+"groups": [
+"G0019"
+]
+},
+"S0061": {
+"name": "HDoor",
+"groups": [
+"G0019"
+]
+},
+"S0062": {
+"name": "DustySky",
+"groups": [
+"G0021"
+]
+},
+"S0063": {
+"name": "SHOTPUT",
+"groups": [
+"G0022"
+]
+},
+"S0064": {
+"name": "ELMER",
+"groups": [
+"G0023"
+]
+},
+"S0065": {
+"name": "4H RAT",
+"groups": [
+"G0024"
+]
+},
+"S0066": {
+"name": "3PARA RAT",
+"groups": [
+"G0024"
+]
+},
+"S0067": {
+"name": "pngdowner",
+"groups": [
+"G0024"
+]
+},
+"S0068": {
+"name": "httpclient",
+"groups": [
+"G0024"
+]
+},
+"S0069": {
+"name": "BLACKCOFFEE",
+"groups": [
+"G0025",
+"G0065",
+"G0096"
+]
+},
+"S0070": {
+"name": "HTTPBrowser",
+"groups": [
+"G0026",
+"G0027"
+]
+},
+"S0071": {
+"name": "hcdLoader",
+"groups": [
+"G0026"
+]
+},
+"S0072": {
+"name": "OwaAuth",
+"groups": []
+},
+"S0073": {
+"name": "ASPXSpy",
+"groups": [
+"G0027",
+"G0087",
+"G0096",
+"G0125",
+"G1030"
+]
+},
+"S0074": {
+"name": "Sakula",
+"groups": [
+"G0009"
+]
+},
+"S0075": {
+"name": "Reg",
+"groups": [
+"G0010",
+"G0035",
+"G0047",
+"G0049",
+"G0075",
+"G0093",
+"G1017",
+"G1034"
+]
+},
+"S0076": {
+"name": "FakeM",
+"groups": [
+"G0029"
+]
+},
+"S0077": {
+"name": "CallMe",
+"groups": [
+"G0029"
+]
+},
+"S0078": {
+"name": "Psylo",
+"groups": [
+"G0029"
+]
+},
+"S0079": {
+"name": "MobileOrder",
+"groups": [
+"G0029"
+]
+},
+"S0080": {
+"name": "Mivast",
+"groups": [
+"G0009"
+]
+},
+"S0081": {
+"name": "Elise",
+"groups": [
+"G0030"
+]
+},
+"S0082": {
+"name": "Emissary",
+"groups": [
+"G0030"
+]
+},
+"S0083": {
+"name": "Misdat",
+"groups": []
+},
+"S0084": {
+"name": "Mis-Type",
+"groups": []
+},
+"S0085": {
+"name": "S-Type",
+"groups": []
+},
+"S0086": {
+"name": "ZLib",
+"groups": []
+},
+"S0087": {
+"name": "Hi-Zor",
+"groups": []
+},
+"S0088": {
+"name": "Kasidet",
+"groups": []
+},
+"S0089": {
+"name": "BlackEnergy",
+"groups": [
+"G0034"
+]
+},
+"S0090": {
+"name": "Rover",
+"groups": []
+},
+"S0091": {
+"name": "Epic",
+"groups": [
+"G0010"
+]
+},
+"S0092": {
+"name": "Agent.btz",
+"groups": []
+},
+"S0093": {
+"name": "Backdoor.Oldrea",
+"groups": [
+"G0035"
+]
+},
+"S0094": {
+"name": "Trojan.Karagany",
+"groups": [
+"G0035"
+]
+},
+"S0095": {
+"name": "ftp",
+"groups": [
+"G0019",
+"G0049",
+"G0064",
+"G0087",
+"G0096"
+]
+},
+"S0096": {
+"name": "Systeminfo",
+"groups": [
+"G0004",
+"G0010",
+"G0016",
+"G0018",
+"G0019",
+"G0027",
+"G0049",
+"G0059",
+"G0071",
+"G1017"
+]
+},
+"S0097": {
+"name": "Ping",
+"groups": [
+"G0004",
+"G0009",
+"G0019",
+"G0030",
+"G0045",
+"G0047",
+"G0059",
+"G0061",
+"G0093",
+"G0096",
+"G0102",
+"G1001",
+"G1017",
+"G1022",
+"G1054"
+]
+},
+"S0098": {
+"name": "T9000",
+"groups": []
+},
+"S0099": {
+"name": "Arp",
+"groups": [
+"G0010",
+"G0050",
+"G0071",
+"G1043"
+]
+},
+"S0100": {
+"name": "ipconfig",
+"groups": [
+"G0004",
+"G0006",
+"G0016",
+"G0018",
+"G0027",
+"G0049",
+"G0050",
+"G0059",
+"G0071",
+"G0093",
+"G0096",
+"G1001",
+"G1017",
+"G1054"
+]
+},
+"S0101": {
+"name": "ifconfig",
+"groups": []
+},
+"S0102": {
+"name": "nbtstat",
+"groups": [
+"G0010",
+"G1054"
+]
+},
+"S0103": {
+"name": "route",
+"groups": [
+"G0032",
+"G0071"
+]
+},
+"S0104": {
+"name": "netstat",
+"groups": [
+"G0004",
+"G0010",
+"G0018",
+"G0027",
+"G0049",
+"G0071",
+"G0096",
+"G1001",
+"G1017",
+"G1022",
+"G1023"
+]
+},
+"S0105": {
+"name": "dsquery",
+"groups": [
+"G0061",
+"G0096"
+]
+},
+"S0106": {
+"name": "cmd",
+"groups": [
+"G0026",
+"G0045",
+"G0060",
+"G0071",
+"G0093",
+"G1017"
+]
+},
+"S0107": {
+"name": "Cherry Picker",
+"groups": []
+},
+"S0108": {
+"name": "netsh",
+"groups": [
+"G0008",
+"G0019",
+"G0032",
+"G0035",
+"G0050",
+"G0059",
+"G1017"
+]
+},
+"S0109": {
+"name": "WEBC2",
+"groups": [
+"G0006"
+]
+},
+"S0110": {
+"name": "at",
+"groups": [
+"G0060",
+"G0065",
+"G0093"
+]
+},
+"S0111": {
+"name": "schtasks",
+"groups": [
+"G0022",
+"G0060",
+"G0094"
+]
+},
+"S0112": {
+"name": "ROCKBOOT",
+"groups": [
+"G0096"
+]
+},
+"S0113": {
+"name": "Prikormka",
+"groups": []
+},
+"S0114": {
+"name": "BOOTRASH",
+"groups": []
+},
+"S0115": {
+"name": "Crimson",
+"groups": [
+"G0134"
+]
+},
+"S0116": {
+"name": "UACMe",
+"groups": []
+},
+"S0117": {
+"name": "XTunnel",
+"groups": [
+"G0007"
+]
+},
+"S0118": {
+"name": "Nidiran",
+"groups": [
+"G0039"
+]
+},
+"S0119": {
+"name": "Cachedump",
+"groups": [
+"G0006"
+]
+},
+"S0120": {
+"name": "Fgdump",
+"groups": []
+},
+"S0121": {
+"name": "Lslsass",
+"groups": [
+"G0006"
+]
+},
+"S0122": {
+"name": "Pass-The-Hash Toolkit",
+"groups": [
+"G0006"
+]
+},
+"S0123": {
+"name": "xCmd",
+"groups": [
+"G0006"
+]
+},
+"S0124": {
+"name": "Pisloader",
+"groups": [
+"G0026"
+]
+},
+"S0125": {
+"name": "Remsec",
+"groups": [
+"G0041"
+]
+},
+"S0126": {
+"name": "ComRAT",
+"groups": [
+"G0010"
+]
+},
+"S0127": {
+"name": "BBSRAT",
+"groups": []
+},
+"S0128": {
+"name": "BADNEWS",
+"groups": [
+"G0040"
+]
+},
+"S0129": {
+"name": "AutoIt backdoor",
+"groups": [
+"G0040",
+"G0064"
+]
+},
+"S0130": {
+"name": "Unknown Logger",
+"groups": [
+"G0040"
+]
+},
+"S0131": {
+"name": "TINYTYPHON",
+"groups": [
+"G0040"
+]
+},
+"S0132": {
+"name": "H1N1",
+"groups": []
+},
+"S0133": {
+"name": "Miner-C",
+"groups": []
+},
+"S0134": {
+"name": "Downdelph",
+"groups": [
+"G0007"
+]
+},
+"S0135": {
+"name": "HIDEDRV",
+"groups": [
+"G0007"
+]
+},
+"S0136": {
+"name": "USBStealer",
+"groups": [
+"G0007"
+]
+},
+"S0137": {
+"name": "CORESHELL",
+"groups": [
+"G0007"
+]
+},
+"S0138": {
+"name": "OLDBAIT",
+"groups": [
+"G0007"
+]
+},
+"S0139": {
+"name": "PowerDuke",
+"groups": [
+"G0016"
+]
+},
+"S0140": {
+"name": "Shamoon",
+"groups": []
+},
+"S0141": {
+"name": "Winnti for Windows",
+"groups": [
+"G0044",
+"G0143"
+]
+},
+"S0142": {
+"name": "StreamEx",
+"groups": [
+"G0009"
+]
+},
+"S0143": {
+"name": "Flame",
+"groups": []
+},
+"S0144": {
+"name": "ChChes",
+"groups": [
+"G0045"
+]
+},
+"S0145": {
+"name": "POWERSOURCE",
+"groups": [
+"G0046"
+]
+},
+"S0146": {
+"name": "TEXTMATE",
+"groups": [
+"G0046"
+]
+},
+"S0147": {
+"name": "Pteranodon",
+"groups": [
+"G0047"
+]
+},
+"S0148": {
+"name": "RTM",
+"groups": [
+"G0048"
+]
+},
+"S0149": {
+"name": "MoonWind",
+"groups": []
+},
+"S0150": {
+"name": "POSHSPY",
+"groups": [
+"G0016"
+]
+},
+"S0151": {
+"name": "HALFBAKED",
+"groups": [
+"G0046"
+]
+},
+"S0152": {
+"name": "EvilGrab",
+"groups": [
+"G0045"
+]
+},
+"S0153": {
+"name": "RedLeaves",
+"groups": [
+"G0045"
+]
+},
+"S0154": {
+"name": "Cobalt Strike",
+"groups": [
+"G0016",
+"G0027",
+"G0034",
+"G0037",
+"G0045",
+"G0046",
+"G0050",
+"G0052",
+"G0065",
+"G0067",
+"G0073",
+"G0079",
+"G0080",
+"G0092",
+"G0096",
+"G0102",
+"G0114",
+"G0119",
+"G0129",
+"G0143",
+"G1006",
+"G1014",
+"G1020",
+"G1021",
+"G1022",
+"G1040",
+"G1043",
+"G1046",
+"G1053",
+"G1054",
+"G1060"
+]
+},
+"S0155": {
+"name": "WINDSHIELD",
+"groups": [
+"G0050"
+]
+},
+"S0156": {
+"name": "KOMPROGO",
+"groups": [
+"G0050"
+]
+},
+"S0157": {
+"name": "SOUNDBITE",
+"groups": [
+"G0050"
+]
+},
+"S0158": {
+"name": "PHOREAL",
+"groups": [
+"G0050"
+]
+},
+"S0159": {
+"name": "SNUGRIDE",
+"groups": [
+"G0045"
+]
+},
+"S0160": {
+"name": "certutil",
+"groups": [
+"G0007",
+"G0010",
+"G0027",
+"G0030",
+"G0045",
+"G0049",
+"G0075",
+"G0094",
+"G0096",
+"G0126",
+"G1006",
+"G1016",
+"G1017",
+"G1051"
+]
+},
+"S0161": {
+"name": "XAgentOSX",
+"groups": [
+"G0007"
+]
+},
+"S0162": {
+"name": "Komplex",
+"groups": [
+"G0007"
+]
+},
+"S0163": {
+"name": "Janicab",
+"groups": []
+},
+"S0164": {
+"name": "TDTESS",
+"groups": [
+"G0052"
+]
+},
+"S0165": {
+"name": "OSInfo",
+"groups": [
+"G0022"
+]
+},
+"S0166": {
+"name": "RemoteCMD",
+"groups": [
+"G0022"
+]
+},
+"S0167": {
+"name": "Matryoshka",
+"groups": [
+"G0052"
+]
+},
+"S0168": {
+"name": "Gazer",
+"groups": [
+"G0010"
+]
+},
+"S0169": {
+"name": "RawPOS",
+"groups": [
+"G0053"
+]
+},
+"S0170": {
+"name": "Helminth",
+"groups": [
+"G0049"
+]
+},
+"S0171": {
+"name": "Felismus",
+"groups": [
+"G0054"
+]
+},
+"S0172": {
+"name": "Reaver",
+"groups": []
+},
+"S0173": {
+"name": "FLIPSIDE",
+"groups": [
+"G0053"
+]
+},
+"S0174": {
+"name": "Responder",
+"groups": [
+"G0007",
+"G0032",
+"G1003"
+]
+},
+"S0175": {
+"name": "meek",
+"groups": [
+"G0016"
+]
+},
+"S0176": {
+"name": "Wingbird",
+"groups": [
+"G0055"
+]
+},
+"S0177": {
+"name": "Power Loader",
+"groups": []
+},
+"S0178": {
+"name": "Truvasys",
+"groups": [
+"G0056"
+]
+},
+"S0179": {
+"name": "MimiPenguin",
+"groups": [
+"G0139"
+]
+},
+"S0180": {
+"name": "Volgmer",
+"groups": [
+"G0032"
+]
+},
+"S0181": {
+"name": "FALLCHILL",
+"groups": [
+"G0032"
+]
+},
+"S0182": {
+"name": "FinFisher",
+"groups": [
+"G0070"
+]
+},
+"S0183": {
+"name": "Tor",
+"groups": [
+"G0007",
+"G0016",
+"G0065",
+"G1015",
+"G1032",
+"G1050",
+"G1057"
+]
+},
+"S0184": {
+"name": "POWRUNER",
+"groups": [
+"G0049"
+]
+},
+"S0185": {
+"name": "SEASHARPEE",
+"groups": [
+"G0049"
+]
+},
+"S0186": {
+"name": "DownPaper",
+"groups": [
+"G0059"
+]
+},
+"S0187": {
+"name": "Daserf",
+"groups": [
+"G0060"
+]
+},
+"S0188": {
+"name": "Starloader",
+"groups": [
+"G0054"
+]
+},
+"S0189": {
+"name": "ISMInjector",
+"groups": [
+"G0049"
+]
+},
+"S0190": {
+"name": "BITSAdmin",
+"groups": [
+"G0065",
+"G0081",
+"G0096",
+"G0102",
+"G0137",
+"G1001",
+"G1034",
+"G1046",
+"G1054"
+]
+},
+"S0191": {
+"name": "Winexe",
+"groups": [
+"G0007",
+"G0091",
+"G0105"
+]
+},
+"S0192": {
+"name": "Pupy",
+"groups": [
+"G0059",
+"G0064"
+]
+},
+"S0193": {
+"name": "Forfiles",
+"groups": [
+"G0007"
+]
+},
+"S0194": {
+"name": "PowerSploit",
+"groups": [
+"G0040",
+"G0045",
+"G0046",
+"G0064",
+"G0065",
+"G0069",
+"G0092",
+"G0096",
+"G1006"
+]
+},
+"S0195": {
+"name": "SDelete",
+"groups": [
+"G0016",
+"G0034",
+"G0053",
+"G0080",
+"G0091"
+]
+},
+"S0196": {
+"name": "PUNCHBUGGY",
+"groups": [
+"G0061"
+]
+},
+"S0197": {
+"name": "PUNCHTRACK",
+"groups": [
+"G0061"
+]
+},
+"S0198": {
+"name": "NETWIRE",
+"groups": [
+"G0064",
+"G0083",
+"G0089",
+"G1018"
+]
+},
+"S0199": {
+"name": "TURNEDUP",
+"groups": [
+"G0064"
+]
+},
+"S0200": {
+"name": "Dipsind",
+"groups": [
+"G0068"
+]
+},
+"S0201": {
+"name": "JPIN",
+"groups": [
+"G0068"
+]
+},
+"S0202": {
+"name": "adbupd",
+"groups": [
+"G0068"
+]
+},
+"S0203": {
+"name": "Hydraq",
+"groups": [
+"G0001",
+"G0066"
+]
+},
+"S0204": {
+"name": "Briba",
+"groups": [
+"G0066"
+]
+},
+"S0205": {
+"name": "Naid",
+"groups": [
+"G0066"
+]
+},
+"S0206": {
+"name": "Wiarp",
+"groups": [
+"G0066"
+]
+},
+"S0207": {
+"name": "Vasport",
+"groups": [
+"G0066"
+]
+},
+"S0208": {
+"name": "Pasam",
+"groups": [
+"G0066"
+]
+},
+"S0210": {
+"name": "Nerex",
+"groups": [
+"G0066"
+]
+},
+"S0211": {
+"name": "Linfo",
+"groups": [
+"G0066"
+]
+},
+"S0212": {
+"name": "CORALDECK",
+"groups": [
+"G0067"
+]
+},
+"S0213": {
+"name": "DOGCALL",
+"groups": [
+"G0067"
+]
+},
+"S0214": {
+"name": "HAPPYWORK",
+"groups": [
+"G0067"
+]
+},
+"S0215": {
+"name": "KARAE",
+"groups": [
+"G0067"
+]
+},
+"S0216": {
+"name": "POORAIM",
+"groups": [
+"G0067"
+]
+},
+"S0217": {
+"name": "SHUTTERSPEED",
+"groups": [
+"G0067"
+]
+},
+"S0218": {
+"name": "SLOWDRIFT",
+"groups": [
+"G0067"
+]
+},
+"S0219": {
+"name": "WINERACK",
+"groups": [
+"G0067"
+]
+},
+"S0220": {
+"name": "Chaos",
+"groups": []
+},
+"S0221": {
+"name": "Umbreon",
+"groups": []
+},
+"S0222": {
+"name": "CCBkdr",
+"groups": []
+},
+"S0223": {
+"name": "POWERSTATS",
+"groups": [
+"G0069"
+]
+},
+"S0224": {
+"name": "Havij",
+"groups": [
+"G0130"
+]
+},
+"S0225": {
+"name": "sqlmap",
+"groups": [
+"G0096",
+"G0130"
+]
+},
+"S0226": {
+"name": "Smoke Loader",
+"groups": []
+},
+"S0227": {
+"name": "spwebmember",
+"groups": [
+"G0004"
+]
+},
+"S0228": {
+"name": "NanHaiShu",
+"groups": [
+"G0065"
+]
+},
+"S0229": {
+"name": "Orz",
+"groups": [
+"G0065"
+]
+},
+"S0230": {
+"name": "ZeroT",
+"groups": [
+"G0062"
+]
+},
+"S0231": {
+"name": "Invoke-PSImage",
+"groups": [
+"G0034"
+]
+},
+"S0232": {
+"name": "HOMEFRY",
+"groups": [
+"G0065"
+]
+},
+"S0233": {
+"name": "MURKYTOP",
+"groups": [
+"G0065"
+]
+},
+"S0234": {
+"name": "Bandook",
+"groups": [
+"G0070"
+]
+},
+"S0235": {
+"name": "CrossRAT",
+"groups": [
+"G0070"
+]
+},
+"S0236": {
+"name": "Kwampirs",
+"groups": [
+"G0071"
+]
+},
+"S0237": {
+"name": "GravityRAT",
+"groups": []
+},
+"S0238": {
+"name": "Proxysvc",
+"groups": [
+"G0032"
+]
+},
+"S0239": {
+"name": "Bankshot",
+"groups": [
+"G0032"
+]
+},
+"S0240": {
+"name": "ROKRAT",
+"groups": [
+"G0067"
+]
+},
+"S0241": {
+"name": "RATANKBA",
+"groups": [
+"G0032"
+]
+},
+"S0242": {
+"name": "SynAck",
+"groups": []
+},
+"S0243": {
+"name": "DealersChoice",
+"groups": [
+"G0007"
+]
+},
+"S0244": {
+"name": "Comnie",
+"groups": []
+},
+"S0245": {
+"name": "BADCALL",
+"groups": [
+"G0032"
+]
+},
+"S0246": {
+"name": "HARDRAIN",
+"groups": [
+"G0032"
+]
+},
+"S0247": {
+"name": "NavRAT",
+"groups": [
+"G0067"
+]
+},
+"S0248": {
+"name": "yty",
+"groups": []
+},
+"S0249": {
+"name": "Gold Dragon",
+"groups": [
+"G0094"
+]
+},
+"S0250": {
+"name": "Koadic",
+"groups": [
+"G0007",
+"G0069",
+"G0121",
+"G0140"
+]
+},
+"S0251": {
+"name": "Zebrocy",
+"groups": [
+"G0007"
+]
+},
+"S0252": {
+"name": "Brave Prince",
+"groups": [
+"G0094"
+]
+},
+"S0253": {
+"name": "RunningRAT",
+"groups": []
+},
+"S0254": {
+"name": "PLAINTEE",
+"groups": [
+"G0075"
+]
+},
+"S0255": {
+"name": "DDKONG",
+"groups": [
+"G0075"
+]
+},
+"S0256": {
+"name": "Mosquito",
+"groups": [
+"G0010"
+]
+},
+"S0257": {
+"name": "VERMIN",
+"groups": []
+},
+"S0258": {
+"name": "RGDoor",
+"groups": [
+"G0049"
+]
+},
+"S0259": {
+"name": "InnaputRAT",
+"groups": []
+},
+"S0260": {
+"name": "InvisiMole",
+"groups": []
+},
+"S0261": {
+"name": "Catchamas",
+"groups": [
+"G0076"
+]
+},
+"S0262": {
+"name": "QuasarRAT",
+"groups": [
+"G0040",
+"G0045",
+"G0078",
+"G0094",
+"G0099",
+"G0135",
+"G0140"
+]
+},
+"S0263": {
+"name": "TYPEFRAME",
+"groups": [
+"G0032"
+]
+},
+"S0264": {
+"name": "OopsIE",
+"groups": [
+"G0049"
+]
+},
+"S0265": {
+"name": "Kazuar",
+"groups": [
+"G0010"
+]
+},
+"S0266": {
+"name": "TrickBot",
+"groups": [
+"G0092",
+"G0102"
+]
+},
+"S0267": {
+"name": "FELIXROOT",
+"groups": []
+},
+"S0268": {
+"name": "Bisonal",
+"groups": [
+"G0131"
+]
+},
+"S0269": {
+"name": "QUADAGENT",
+"groups": [
+"G0049"
+]
+},
+"S0270": {
+"name": "RogueRobin",
+"groups": [
+"G0079"
+]
+},
+"S0271": {
+"name": "KEYMARBLE",
+"groups": [
+"G0032"
+]
+},
+"S0272": {
+"name": "NDiskMonitor",
+"groups": [
+"G0040"
+]
+},
+"S0273": {
+"name": "Socksbot",
+"groups": []
+},
+"S0274": {
+"name": "Calisto",
+"groups": []
+},
+"S0275": {
+"name": "UPPERCUT",
+"groups": [
+"G0045",
+"G1054"
+]
+},
+"S0276": {
+"name": "Keydnap",
+"groups": []
+},
+"S0277": {
+"name": "FruitFly",
+"groups": []
+},
+"S0278": {
+"name": "iKitten",
+"groups": []
+},
+"S0279": {
+"name": "Proton",
+"groups": []
+},
+"S0280": {
+"name": "MirageFox",
+"groups": [
+"G0004"
+]
+},
+"S0281": {
+"name": "Dok",
+"groups": []
+},
+"S0282": {
+"name": "MacSpy",
+"groups": []
+},
+"S0283": {
+"name": "jRAT",
+"groups": [
+"G1018"
+]
+},
+"S0284": {
+"name": "More_eggs",
+"groups": [
+"G0037",
+"G0080",
+"G0120"
+]
+},
+"S0330": {
+"name": "Zeus Panda",
+"groups": []
+},
+"S0331": {
+"name": "Agent Tesla",
+"groups": [
+"G0083",
+"G1018"
+]
+},
+"S0332": {
+"name": "Remcos",
+"groups": [
+"G0047",
+"G0078",
+"G0099",
+"G0140"
+]
+},
+"S0333": {
+"name": "UBoatRAT",
+"groups": []
+},
+"S0334": {
+"name": "DarkComet",
+"groups": [
+"G0082",
+"G0083",
+"G0134"
+]
+},
+"S0335": {
+"name": "Carbon",
+"groups": [
+"G0010"
+]
+},
+"S0336": {
+"name": "NanoCore",
+"groups": [
+"G0043",
+"G0064",
+"G0078",
+"G0083"
+]
+},
+"S0337": {
+"name": "BadPatch",
+"groups": []
+},
+"S0338": {
+"name": "Cobian RAT",
+"groups": []
+},
+"S0339": {
+"name": "Micropsia",
+"groups": [
+"G1028"
+]
+},
+"S0340": {
+"name": "Octopus",
+"groups": [
+"G0133"
+]
+},
+"S0341": {
+"name": "Xbash",
+"groups": []
+},
+"S0342": {
+"name": "GreyEnergy",
+"groups": [
+"G0034"
+]
+},
+"S0343": {
+"name": "Exaramel for Windows",
+"groups": [
+"G0034"
+]
+},
+"S0344": {
+"name": "Azorult",
+"groups": [
+"G0092"
+]
+},
+"S0345": {
+"name": "Seasalt",
+"groups": [
+"G0006"
+]
+},
+"S0346": {
+"name": "OceanSalt",
+"groups": []
+},
+"S0347": {
+"name": "AuditCred",
+"groups": [
+"G0032"
+]
+},
+"S0348": {
+"name": "Cardinal RAT",
+"groups": []
+},
+"S0349": {
+"name": "LaZagne",
+"groups": [
+"G0022",
+"G0049",
+"G0064",
+"G0069",
+"G0077",
+"G0100",
+"G0102",
+"G0120",
+"G0131",
+"G0139",
+"G1015",
+"G1024"
+]
+},
+"S0350": {
+"name": "zwShell",
+"groups": []
+},
+"S0351": {
+"name": "Cannon",
+"groups": [
+"G0007"
+]
+},
+"S0352": {
+"name": "OSX_OCEANLOTUS.D",
+"groups": [
+"G0050"
+]
+},
+"S0353": {
+"name": "NOKKI",
+"groups": [
+"G0094"
+]
+},
+"S0354": {
+"name": "Denis",
+"groups": [
+"G0050"
+]
+},
+"S0355": {
+"name": "Final1stspy",
+"groups": [
+"G0067"
+]
+},
+"S0356": {
+"name": "KONNI",
+"groups": []
+},
+"S0357": {
+"name": "Impacket",
+"groups": [
+"G0016",
+"G0027",
+"G0030",
+"G0034",
+"G0035",
+"G0045",
+"G0059",
+"G0061",
+"G0096",
+"G0125",
+"G0129",
+"G1003",
+"G1016",
+"G1017",
+"G1021",
+"G1046",
+"G1047",
+"G1053"
+]
+},
+"S0358": {
+"name": "Ruler",
+"groups": [
+"G0064"
+]
+},
+"S0359": {
+"name": "Nltest",
+"groups": [
+"G0061",
+"G0102",
+"G1006",
+"G1017",
+"G1032",
+"G1040",
+"G1053",
+"G1054"
+]
+},
+"S0360": {
+"name": "BONDUPDATER",
+"groups": [
+"G0049"
+]
+},
+"S0361": {
+"name": "Expand",
+"groups": []
+},
+"S0362": {
+"name": "Linux Rabbit",
+"groups": []
+},
+"S0363": {
+"name": "Empire",
+"groups": [
+"G0010",
+"G0034",
+"G0051",
+"G0052",
+"G0064",
+"G0065",
+"G0069",
+"G0073",
+"G0090",
+"G0091",
+"G0096",
+"G0102",
+"G0119",
+"G0140",
+"G1001",
+"G1016",
+"G1040"
+]
+},
+"S0364": {
+"name": "RawDisk",
+"groups": [
+"G0032"
+]
+},
+"S0365": {
+"name": "Olympic Destroyer",
+"groups": [
+"G0034"
+]
+},
+"S0366": {
+"name": "WannaCry",
+"groups": [
+"G0032"
+]
+},
+"S0367": {
+"name": "Emotet",
+"groups": [
+"G0102"
+]
+},
+"S0368": {
+"name": "NotPetya",
+"groups": [
+"G0034"
+]
+},
+"S0369": {
+"name": "CoinTicker",
+"groups": []
+},
+"S0370": {
+"name": "SamSam",
+"groups": []
+},
+"S0371": {
+"name": "POWERTON",
+"groups": [
+"G0064"
+]
+},
+"S0372": {
+"name": "LockerGoga",
+"groups": [
+"G0037"
+]
+},
+"S0373": {
+"name": "Astaroth",
+"groups": []
+},
+"S0374": {
+"name": "SpeakUp",
+"groups": []
+},
+"S0375": {
+"name": "Remexi",
+"groups": [
+"G0087"
+]
+},
+"S0376": {
+"name": "HOPLIGHT",
+"groups": [
+"G0032",
+"G0082"
+]
+},
+"S0377": {
+"name": "Ebury",
+"groups": [
+"G0124"
+]
+},
+"S0378": {
+"name": "PoshC2",
+"groups": [
+"G0034",
+"G0064",
+"G1001"
+]
+},
+"S0379": {
+"name": "Revenge RAT",
+"groups": [
+"G0089",
+"G1018"
+]
+},
+"S0380": {
+"name": "StoneDrill",
+"groups": [
+"G0064"
+]
+},
+"S0381": {
+"name": "FlawedAmmyy",
+"groups": [
+"G0037",
+"G0092"
+]
+},
+"S0382": {
+"name": "ServHelper",
+"groups": [
+"G0092"
+]
+},
+"S0383": {
+"name": "FlawedGrace",
+"groups": [
+"G0092"
+]
+},
+"S0384": {
+"name": "Dridex",
+"groups": [
+"G0092",
+"G0119"
+]
+},
+"S0385": {
+"name": "njRAT",
+"groups": [
+"G0043",
+"G0078",
+"G0096",
+"G0099",
+"G0134",
+"G0140",
+"G0143",
+"G1018"
+]
+},
+"S0386": {
+"name": "Ursnif",
+"groups": [
+"G0127"
+]
+},
+"S0387": {
+"name": "KeyBoy",
+"groups": [
+"G0081"
+]
+},
+"S0388": {
+"name": "YAHOYAH",
+"groups": [
+"G0081"
+]
+},
+"S0389": {
+"name": "JCry",
+"groups": []
+},
+"S0390": {
+"name": "SQLRat",
+"groups": [
+"G0046"
+]
+},
+"S0391": {
+"name": "HAWKBALL",
+"groups": []
+},
+"S0393": {
+"name": "PowerStallion",
+"groups": [
+"G0010"
+]
+},
+"S0394": {
+"name": "HiddenWasp",
+"groups": []
+},
+"S0395": {
+"name": "LightNeuron",
+"groups": [
+"G0010"
+]
+},
+"S0396": {
+"name": "EvilBunny",
+"groups": []
+},
+"S0397": {
+"name": "LoJax",
+"groups": [
+"G0007"
+]
+},
+"S0398": {
+"name": "HyperBro",
+"groups": [
+"G0027"
+]
+},
+"S0400": {
+"name": "RobbinHood",
+"groups": []
+},
+"S0401": {
+"name": "Exaramel for Linux",
+"groups": [
+"G0034"
+]
+},
+"S0402": {
+"name": "OSX/Shlayer",
+"groups": []
+},
+"S0404": {
+"name": "esentutl",
+"groups": [
+"G0045",
+"G0114",
+"G1032"
+]
+},
+"S0409": {
+"name": "Machete",
+"groups": [
+"G0095"
+]
+},
+"S0410": {
+"name": "Fysbis",
+"groups": [
+"G0007"
+]
+},
+"S0412": {
+"name": "ZxShell",
+"groups": [
+"G0001",
+"G0027",
+"G0096"
+]
+},
+"S0413": {
+"name": "MailSniper",
+"groups": [
+"G0077"
+]
+},
+"S0414": {
+"name": "BabyShark",
+"groups": [
+"G0094"
+]
+},
+"S0415": {
+"name": "BOOSTWRITE",
+"groups": [
+"G0046"
+]
+},
+"S0416": {
+"name": "RDFSNIFFER",
+"groups": [
+"G0046"
+]
+},
+"S0417": {
+"name": "GRIFFON",
+"groups": [
+"G0046"
+]
+},
+"S0428": {
+"name": "PoetRAT",
+"groups": []
+},
+"S0430": {
+"name": "Winnti for Linux",
+"groups": [
+"G0096",
+"G0143",
+"G1006"
+]
+},
+"S0431": {
+"name": "HotCroissant",
+"groups": [
+"G0032"
+]
+},
+"S0433": {
+"name": "Rifdoor",
+"groups": [
+"G0138"
+]
+},
+"S0434": {
+"name": "Imminent Monitor",
+"groups": [
+"G0099",
+"G1018"
+]
+},
+"S0435": {
+"name": "PLEAD",
+"groups": [
+"G0098"
+]
+},
+"S0436": {
+"name": "TSCookie",
+"groups": [
+"G0098"
+]
+},
+"S0437": {
+"name": "Kivars",
+"groups": [
+"G0098"
+]
+},
+"S0438": {
+"name": "Attor",
+"groups": []
+},
+"S0439": {
+"name": "Okrum",
+"groups": [
+"G0004"
+]
+},
+"S0441": {
+"name": "PowerShower",
+"groups": [
+"G0100"
+]
+},
+"S0442": {
+"name": "VBShower",
+"groups": [
+"G0100"
+]
+},
+"S0443": {
+"name": "MESSAGETAP",
+"groups": [
+"G0096"
+]
+},
+"S0444": {
+"name": "ShimRat",
+"groups": [
+"G0103"
+]
+},
+"S0445": {
+"name": "ShimRatReporter",
+"groups": [
+"G0103"
+]
+},
+"S0446": {
+"name": "Ryuk",
+"groups": [
+"G0037",
+"G0102"
+]
+},
+"S0447": {
+"name": "Lokibot",
+"groups": [
+"G0083"
+]
+},
+"S0448": {
+"name": "Rising Sun",
+"groups": []
+},
+"S0449": {
+"name": "Maze",
+"groups": [
+"G0037",
+"G0046"
+]
+},
+"S0450": {
+"name": "SHARPSTATS",
+"groups": [
+"G0069"
+]
+},
+"S0451": {
+"name": "LoudMiner",
+"groups": []
+},
+"S0452": {
+"name": "USBferry",
+"groups": [
+"G0081"
+]
+},
+"S0453": {
+"name": "Pony",
+"groups": []
+},
+"S0454": {
+"name": "Cadelspy",
+"groups": [
+"G0087"
+]
+},
+"S0455": {
+"name": "Metamorfo",
+"groups": []
+},
+"S0456": {
+"name": "Aria-body",
+"groups": [
+"G0019"
+]
+},
+"S0457": {
+"name": "Netwalker",
+"groups": []
+},
+"S0458": {
+"name": "Ramsay",
+"groups": []
+},
+"S0459": {
+"name": "MechaFlounder",
+"groups": [
+"G0087"
+]
+},
+"S0460": {
+"name": "Get2",
+"groups": [
+"G0092"
+]
+},
+"S0461": {
+"name": "SDBbot",
+"groups": [
+"G0092"
+]
+},
+"S0462": {
+"name": "CARROTBAT",
+"groups": []
+},
+"S0464": {
+"name": "SYSCON",
+"groups": []
+},
+"S0465": {
+"name": "CARROTBALL",
+"groups": []
+},
+"S0466": {
+"name": "WindTail",
+"groups": [
+"G0112"
+]
+},
+"S0467": {
+"name": "TajMahal",
+"groups": []
+},
+"S0468": {
+"name": "Skidmap",
+"groups": []
+},
+"S0469": {
+"name": "ABK",
+"groups": [
+"G0060"
+]
+},
+"S0470": {
+"name": "BBK",
+"groups": [
+"G0060"
+]
+},
+"S0471": {
+"name": "build_downer",
+"groups": [
+"G0060"
+]
+},
+"S0472": {
+"name": "down_new",
+"groups": [
+"G0060"
+]
+},
+"S0473": {
+"name": "Avenger",
+"groups": [
+"G0060"
+]
+},
+"S0475": {
+"name": "BackConfig",
+"groups": [
+"G0040"
+]
+},
+"S0476": {
+"name": "Valak",
+"groups": [
+"G0127"
+]
+},
+"S0477": {
+"name": "Goopy",
+"groups": [
+"G0050"
+]
+},
+"S0481": {
+"name": "Ragnar Locker",
+"groups": [
+"G0061"
+]
+},
+"S0482": {
+"name": "Bundlore",
+"groups": []
+},
+"S0483": {
+"name": "IcedID",
+"groups": [
+"G0127",
+"G1038"
+]
+},
+"S0484": {
+"name": "Carberp",
+"groups": []
+},
+"S0486": {
+"name": "Bonadan",
+"groups": []
+},
+"S0487": {
+"name": "Kessel",
+"groups": []
+},
+"S0488": {
+"name": "CrackMapExec",
+"groups": [
+"G0035",
+"G0046",
+"G0069",
+"G0087",
+"G1003"
+]
+},
+"S0491": {
+"name": "StrongPity",
+"groups": [
+"G0056"
+]
+},
+"S0492": {
+"name": "CookieMiner",
+"groups": []
+},
+"S0493": {
+"name": "GoldenSpy",
+"groups": []
+},
+"S0495": {
+"name": "RDAT",
+"groups": [
+"G0049"
+]
+},
+"S0496": {
+"name": "REvil",
+"groups": [
+"G0046",
+"G0115"
+]
+},
+"S0497": {
+"name": "Dacls",
+"groups": [
+"G0032"
+]
+},
+"S0498": {
+"name": "Cryptoistic",
+"groups": [
+"G0032"
+]
+},
+"S0499": {
+"name": "Hancitor",
+"groups": []
+},
+"S0500": {
+"name": "MCMD",
+"groups": [
+"G0035"
+]
+},
+"S0501": {
+"name": "PipeMon",
+"groups": [
+"G0044"
+]
+},
+"S0502": {
+"name": "Drovorub",
+"groups": [
+"G0007"
+]
+},
+"S0503": {
+"name": "FrameworkPOS",
+"groups": [
+"G0037"
+]
+},
+"S0504": {
+"name": "Anchor",
+"groups": [
+"G0102"
+]
+},
+"S0508": {
+"name": "ngrok",
+"groups": [
+"G0049",
+"G0117",
+"G0140",
+"G1003",
+"G1015"
+]
+},
+"S0511": {
+"name": "RegDuke",
+"groups": [
+"G0016"
+]
+},
+"S0512": {
+"name": "FatDuke",
+"groups": [
+"G0016"
+]
+},
+"S0513": {
+"name": "LiteDuke",
+"groups": [
+"G0016"
+]
+},
+"S0514": {
+"name": "WellMess",
+"groups": [
+"G0016"
+]
+},
+"S0515": {
+"name": "WellMail",
+"groups": [
+"G0016"
+]
+},
+"S0516": {
+"name": "SoreFang",
+"groups": [
+"G0016"
+]
+},
+"S0517": {
+"name": "Pillowmint",
+"groups": [
+"G0046"
+]
+},
+"S0518": {
+"name": "PolyglotDuke",
+"groups": [
+"G0016"
+]
+},
+"S0519": {
+"name": "SYNful Knock",
+"groups": []
+},
+"S0520": {
+"name": "BLINDINGCAN",
+"groups": [
+"G0032"
+]
+},
+"S0521": {
+"name": "BloodHound",
+"groups": [
+"G0016",
+"G0092",
+"G0102",
+"G0114",
+"G1003",
+"G1040"
+]
+},
+"S0526": {
+"name": "KGH_SPY",
+"groups": [
+"G0094"
+]
+},
+"S0527": {
+"name": "CSPY Downloader",
+"groups": [
+"G0094"
+]
+},
+"S0528": {
+"name": "Javali",
+"groups": []
+},
+"S0530": {
+"name": "Melcoz",
+"groups": []
+},
+"S0531": {
+"name": "Grandoreiro",
+"groups": []
+},
+"S0532": {
+"name": "Lucifer",
+"groups": []
+},
+"S0533": {
+"name": "SLOTHFULMEDIA",
+"groups": []
+},
+"S0534": {
+"name": "Bazar",
+"groups": [
+"G0102",
+"G1011"
+]
+},
+"S0537": {
+"name": "HyperStack",
+"groups": [
+"G0010"
+]
+},
+"S0538": {
+"name": "Crutch",
+"groups": [
+"G0010"
+]
+},
+"S0543": {
+"name": "Spark",
+"groups": [
+"G0021"
+]
+},
+"S0546": {
+"name": "SharpStage",
+"groups": [
+"G0021"
+]
+},
+"S0547": {
+"name": "DropBook",
+"groups": [
+"G0021"
+]
+},
+"S0552": {
+"name": "AdFind",
+"groups": [
+"G0016",
+"G0030",
+"G0037",
+"G0045",
+"G0046",
+"G0092",
+"G0102",
+"G0129",
+"G1024",
+"G1032",
+"G1040",
+"G1043"
+]
+},
+"S0553": {
+"name": "MoleNet",
+"groups": [
+"G0021"
+]
+},
+"S0554": {
+"name": "Egregor",
+"groups": []
+},
+"S0556": {
+"name": "Pay2Key",
+"groups": [
+"G0117"
+]
+},
+"S0559": {
+"name": "SUNBURST",
+"groups": [
+"G0016"
+]
+},
+"S0560": {
+"name": "TEARDROP",
+"groups": [
+"G0016"
+]
+},
+"S0561": {
+"name": "GuLoader",
+"groups": []
+},
+"S0562": {
+"name": "SUNSPOT",
+"groups": [
+"G0016"
+]
+},
+"S0564": {
+"name": "BlackMould",
+"groups": [
+"G0093"
+]
+},
+"S0565": {
+"name": "Raindrop",
+"groups": [
+"G0016"
+]
+},
+"S0567": {
+"name": "Dtrack",
+"groups": [
+"G0032"
+]
+},
+"S0568": {
+"name": "EVILNUM",
+"groups": [
+"G0120"
+]
+},
+"S0569": {
+"name": "Explosive",
+"groups": [
+"G0123"
+]
+},
+"S0570": {
+"name": "BitPaymer",
+"groups": [
+"G0119"
+]
+},
+"S0572": {
+"name": "Caterpillar WebShell",
+"groups": [
+"G0123"
+]
+},
+"S0574": {
+"name": "BendyBear",
+"groups": []
+},
+"S0575": {
+"name": "Conti",
+"groups": [
+"G0102"
+]
+},
+"S0576": {
+"name": "MegaCortex",
+"groups": []
+},
+"S0578": {
+"name": "SUPERNOVA",
+"groups": []
+},
+"S0579": {
+"name": "Waterbear",
+"groups": [
+"G0098"
+]
+},
+"S0581": {
+"name": "IronNetInjector",
+"groups": [
+"G0010"
+]
+},
+"S0582": {
+"name": "LookBack",
+"groups": []
+},
+"S0583": {
+"name": "Pysa",
+"groups": []
+},
+"S0584": {
+"name": "AppleJeus",
+"groups": [
+"G0032"
+]
+},
+"S0585": {
+"name": "Kerrdown",
+"groups": [
+"G0050"
+]
+},
+"S0586": {
+"name": "TAINTEDSCRIBE",
+"groups": [
+"G0032"
+]
+},
+"S0587": {
+"name": "Penquin",
+"groups": [
+"G0010"
+]
+},
+"S0588": {
+"name": "GoldMax",
+"groups": [
+"G0016"
+]
+},
+"S0589": {
+"name": "Sibot",
+"groups": [
+"G0016"
+]
+},
+"S0590": {
+"name": "NBTscan",
+"groups": [
+"G0010",
+"G0027",
+"G0030",
+"G0087",
+"G0093",
+"G0129",
+"G0131",
+"G0135",
+"G1006",
+"G1030"
+]
+},
+"S0591": {
+"name": "ConnectWise",
+"groups": [
+"G0069",
+"G0115",
+"G1015"
+]
+},
+"S0592": {
+"name": "RemoteUtilities",
+"groups": [
+"G0069"
+]
+},
+"S0593": {
+"name": "ECCENTRICBANDWAGON",
+"groups": [
+"G0032",
+"G0082"
+]
+},
+"S0594": {
+"name": "Out1",
+"groups": [
+"G0069"
+]
+},
+"S0595": {
+"name": "ThiefQuest",
+"groups": []
+},
+"S0596": {
+"name": "ShadowPad",
+"groups": [
+"G0060",
+"G0081",
+"G0096",
+"G0129",
+"G0131",
+"G0143",
+"G1006",
+"G1042"
+]
+},
+"S0597": {
+"name": "GoldFinder",
+"groups": [
+"G0016"
+]
+},
+"S0598": {
+"name": "P.A.S. Webshell",
+"groups": [
+"G0034",
+"G1003"
+]
+},
+"S0599": {
+"name": "Kinsing",
+"groups": []
+},
+"S0600": {
+"name": "Doki",
+"groups": []
+},
+"S0601": {
+"name": "Hildegard",
+"groups": [
+"G0139"
+]
+},
+"S0603": {
+"name": "Stuxnet",
+"groups": []
+},
+"S0604": {
+"name": "Industroyer",
+"groups": [
+"G0034"
+]
+},
+"S0605": {
+"name": "EKANS",
+"groups": []
+},
+"S0606": {
+"name": "Bad Rabbit",
+"groups": [
+"G0034"
+]
+},
+"S0607": {
+"name": "KillDisk",
+"groups": [
+"G0034",
+"G0082"
+]
+},
+"S0608": {
+"name": "Conficker",
+"groups": []
+},
+"S0610": {
+"name": "SideTwist",
+"groups": [
+"G0049"
+]
+},
+"S0611": {
+"name": "Clop",
+"groups": [
+"G0092"
+]
+},
+"S0612": {
+"name": "WastedLocker",
+"groups": [
+"G0119"
+]
+},
+"S0613": {
+"name": "PS1",
+"groups": []
+},
+"S0614": {
+"name": "CostaBricks",
+"groups": []
+},
+"S0615": {
+"name": "SombRAT",
+"groups": []
+},
+"S0616": {
+"name": "DEATHRANSOM",
+"groups": []
+},
+"S0617": {
+"name": "HELLOKITTY",
+"groups": []
+},
+"S0618": {
+"name": "FIVEHANDS",
+"groups": []
+},
+"S0622": {
+"name": "AppleSeed",
+"groups": [
+"G0094"
+]
+},
+"S0623": {
+"name": "Siloscape",
+"groups": []
+},
+"S0624": {
+"name": "Ecipekac",
+"groups": [
+"G0045"
+]
+},
+"S0625": {
+"name": "Cuba",
+"groups": []
+},
+"S0626": {
+"name": "P8RAT",
+"groups": [
+"G0045"
+]
+},
+"S0627": {
+"name": "SodaMaster",
+"groups": [
+"G0045"
+]
+},
+"S0628": {
+"name": "FYAnti",
+"groups": [
+"G0045"
+]
+},
+"S0629": {
+"name": "RainyDay",
+"groups": [
+"G0019"
+]
+},
+"S0630": {
+"name": "Nebulae",
+"groups": [
+"G0019"
+]
+},
+"S0631": {
+"name": "Chaes",
+"groups": []
+},
+"S0632": {
+"name": "GrimAgent",
+"groups": [
+"G0037",
+"G0102"
+]
+},
+"S0633": {
+"name": "Sliver",
+"groups": [
+"G0016",
+"G0127",
+"G1021"
+]
+},
+"S0634": {
+"name": "EnvyScout",
+"groups": [
+"G0016"
+]
+},
+"S0635": {
+"name": "BoomBox",
+"groups": [
+"G0016"
+]
+},
+"S0636": {
+"name": "VaporRage",
+"groups": [
+"G0016"
+]
+},
+"S0637": {
+"name": "NativeZone",
+"groups": [
+"G0016"
+]
+},
+"S0638": {
+"name": "Babuk",
+"groups": []
+},
+"S0639": {
+"name": "Seth-Locker",
+"groups": []
+},
+"S0640": {
+"name": "Avaddon",
+"groups": []
+},
+"S0641": {
+"name": "Kobalos",
+"groups": []
+},
+"S0642": {
+"name": "BADFLICK",
+"groups": [
+"G0065"
+]
+},
+"S0643": {
+"name": "Peppy",
+"groups": [
+"G0134"
+]
+},
+"S0644": {
+"name": "ObliqueRAT",
+"groups": [
+"G0134"
+]
+},
+"S0645": {
+"name": "Wevtutil",
+"groups": [
+"G0007",
+"G0129",
+"G0143",
+"G1017",
+"G1040",
+"G1054",
+"G1058"
+]
+},
+"S0646": {
+"name": "SpicyOmelette",
+"groups": [
+"G0080"
+]
+},
+"S0647": {
+"name": "Turian",
+"groups": [
+"G0135"
+]
+},
+"S0648": {
+"name": "JSS Loader",
+"groups": [
+"G0046"
+]
+},
+"S0649": {
+"name": "SMOKEDHAM",
+"groups": []
+},
+"S0650": {
+"name": "QakBot",
+"groups": [
+"G0127",
+"G1037",
+"G1046"
+]
+},
+"S0651": {
+"name": "BoxCaon",
+"groups": [
+"G0136"
+]
+},
+"S0652": {
+"name": "MarkiRAT",
+"groups": [
+"G0137"
+]
+},
+"S0653": {
+"name": "xCaon",
+"groups": [
+"G0136"
+]
+},
+"S0654": {
+"name": "ProLock",
+"groups": []
+},
+"S0657": {
+"name": "BLUELIGHT",
+"groups": [
+"G0067"
+]
+},
+"S0658": {
+"name": "XCSSET",
+"groups": []
+},
+"S0659": {
+"name": "Diavol",
+"groups": [
+"G0102"
+]
+},
+"S0660": {
+"name": "Clambling",
+"groups": [
+"G0027"
+]
+},
+"S0661": {
+"name": "FoggyWeb",
+"groups": [
+"G0016"
+]
+},
+"S0662": {
+"name": "RCSession",
+"groups": [
+"G0027",
+"G0129"
+]
+},
+"S0663": {
+"name": "SysUpdate",
+"groups": [
+"G0027"
+]
+},
+"S0664": {
+"name": "Pandora",
+"groups": [
+"G0027",
+"G1021"
+]
+},
+"S0665": {
+"name": "ThreatNeedle",
+"groups": [
+"G0032"
+]
+},
+"S0666": {
+"name": "Gelsemium",
+"groups": []
+},
+"S0667": {
+"name": "Chrommme",
+"groups": []
+},
+"S0668": {
+"name": "TinyTurla",
+"groups": [
+"G0010"
+]
+},
+"S0669": {
+"name": "KOCTOPUS",
+"groups": [
+"G0140"
+]
+},
+"S0670": {
+"name": "WarzoneRAT",
+"groups": [
+"G0142",
+"G1015",
+"G1018"
+]
+},
+"S0671": {
+"name": "Tomiris",
+"groups": []
+},
+"S0672": {
+"name": "Zox",
+"groups": [
+"G0001"
+]
+},
+"S0673": {
+"name": "DarkWatchman",
+"groups": []
+},
+"S0674": {
+"name": "CharmPower",
+"groups": [
+"G0059"
+]
+},
+"S0677": {
+"name": "AADInternals",
+"groups": [
+"G0016",
+"G1053"
+]
+},
+"S0678": {
+"name": "Torisma",
+"groups": []
+},
+"S0679": {
+"name": "Ferocious",
+"groups": [
+"G0090"
+]
+},
+"S0680": {
+"name": "LitePower",
+"groups": [
+"G0090"
+]
+},
+"S0681": {
+"name": "Lizar",
+"groups": [
+"G0046"
+]
+},
+"S0682": {
+"name": "TrailBlazer",
+"groups": [
+"G0016"
+]
+},
+"S0683": {
+"name": "Peirates",
+"groups": [
+"G0139"
+]
+},
+"S0684": {
+"name": "ROADTools",
+"groups": [
+"G0016"
+]
+},
+"S0685": {
+"name": "PowerPunch",
+"groups": [
+"G0047"
+]
+},
+"S0686": {
+"name": "QuietSieve",
+"groups": [
+"G0047"
+]
+},
+"S0687": {
+"name": "Cyclops Blink",
+"groups": [
+"G0034"
+]
+},
+"S0688": {
+"name": "Meteor",
+"groups": []
+},
+"S0689": {
+"name": "WhisperGate",
+"groups": [
+"G1003"
+]
+},
+"S0690": {
+"name": "Green Lambert",
+"groups": []
+},
+"S0691": {
+"name": "Neoichor",
+"groups": [
+"G0004"
+]
+},
+"S0692": {
+"name": "SILENTTRINITY",
+"groups": []
+},
+"S0693": {
+"name": "CaddyWiper",
+"groups": []
+},
+"S0694": {
+"name": "DRATzarus",
+"groups": []
+},
+"S0695": {
+"name": "Donut",
+"groups": [
+"G0119"
+]
+},
+"S0696": {
+"name": "Flagpro",
+"groups": [
+"G0098"
+]
+},
+"S0697": {
+"name": "HermeticWiper",
+"groups": []
+},
+"S0698": {
+"name": "HermeticWizard",
+"groups": []
+},
+"S0699": {
+"name": "Mythic",
+"groups": []
+},
+"S1010": {
+"name": "VPNFilter",
+"groups": [
+"G0034"
+]
+},
+"S1011": {
+"name": "Tarrask",
+"groups": [
+"G0125"
+]
+},
+"S1012": {
+"name": "PowerLess",
+"groups": [
+"G0059"
+]
+},
+"S1013": {
+"name": "ZxxZ",
+"groups": [
+"G1002"
+]
+},
+"S1014": {
+"name": "DanBot",
+"groups": [
+"G1001"
+]
+},
+"S1015": {
+"name": "Milan",
+"groups": [
+"G1001"
+]
+},
+"S1016": {
+"name": "MacMa",
+"groups": [
+"G1034"
+]
+},
+"S1017": {
+"name": "OutSteel",
+"groups": [
+"G1031"
+]
+},
+"S1018": {
+"name": "Saint Bot",
+"groups": [
+"G1003",
+"G1031"
+]
+},
+"S1019": {
+"name": "Shark",
+"groups": [
+"G1001"
+]
+},
+"S1020": {
+"name": "Kevin",
+"groups": [
+"G1001"
+]
+},
+"S1021": {
+"name": "DnsSystem",
+"groups": [
+"G1001"
+]
+},
+"S1022": {
+"name": "IceApple",
+"groups": []
+},
+"S1023": {
+"name": "CreepyDrive",
+"groups": [
+"G1005"
+]
+},
+"S1024": {
+"name": "CreepySnail",
+"groups": [
+"G1005"
+]
+},
+"S1025": {
+"name": "Amadey",
+"groups": [
+"G0092",
+"G0094"
+]
+},
+"S1026": {
+"name": "Mongall",
+"groups": [
+"G1007"
+]
+},
+"S1027": {
+"name": "Heyoka Backdoor",
+"groups": [
+"G1007"
+]
+},
+"S1028": {
+"name": "Action RAT",
+"groups": [
+"G1008"
+]
+},
+"S1029": {
+"name": "AuTo Stealer",
+"groups": [
+"G1008"
+]
+},
+"S1030": {
+"name": "Squirrelwaffle",
+"groups": []
+},
+"S1031": {
+"name": "PingPull",
+"groups": [
+"G0093"
+]
+},
+"S1032": {
+"name": "PyDCrypt",
+"groups": [
+"G1009"
+]
+},
+"S1033": {
+"name": "DCSrv",
+"groups": [
+"G1009"
+]
+},
+"S1034": {
+"name": "StrifeWater",
+"groups": [
+"G1009"
+]
+},
+"S1035": {
+"name": "Small Sieve",
+"groups": [
+"G0069"
+]
+},
+"S1037": {
+"name": "STARWHALE",
+"groups": [
+"G0069"
+]
+},
+"S1039": {
+"name": "Bumblebee",
+"groups": [
+"G1011",
+"G1038"
+]
+},
+"S1040": {
+"name": "Rclone",
+"groups": [
+"G0069",
+"G0090",
+"G1003",
+"G1015",
+"G1021",
+"G1024",
+"G1032",
+"G1051",
+"G1053"
+]
+},
+"S1041": {
+"name": "Chinoxy",
+"groups": []
+},
+"S1042": {
+"name": "SUGARDUMP",
+"groups": []
+},
+"S1043": {
+"name": "ccf32",
+"groups": []
+},
+"S1044": {
+"name": "FunnyDream",
+"groups": []
+},
+"S1046": {
+"name": "PowGoop",
+"groups": [
+"G0069"
+]
+},
+"S1047": {
+"name": "Mori",
+"groups": [
+"G0069"
+]
+},
+"S1048": {
+"name": "macOS.OSAMiner",
+"groups": []
+},
+"S1049": {
+"name": "SUGARUSH",
+"groups": []
+},
+"S1050": {
+"name": "PcShare",
+"groups": [
+"G1023"
+]
+},
+"S1051": {
+"name": "KEYPLUG",
+"groups": [
+"G0096"
+]
+},
+"S1052": {
+"name": "DEADEYE",
+"groups": []
+},
+"S1053": {
+"name": "AvosLocker",
+"groups": []
+},
+"S1058": {
+"name": "Prestige",
+"groups": [
+"G0034"
+]
+},
+"S1059": {
+"name": "metaMain",
+"groups": [
+"G1013"
+]
+},
+"S1060": {
+"name": "Mafalda",
+"groups": [
+"G1013"
+]
+},
+"S1063": {
+"name": "Brute Ratel C4",
+"groups": []
+},
+"S1064": {
+"name": "SVCReady",
+"groups": []
+},
+"S1065": {
+"name": "Woody RAT",
+"groups": []
+},
+"S1066": {
+"name": "DarkTortilla",
+"groups": []
+},
+"S1068": {
+"name": "BlackCat",
+"groups": [
+"G1015"
+]
+},
+"S1070": {
+"name": "Black Basta",
+"groups": [
+"G1046"
+]
+},
+"S1071": {
+"name": "Rubeus",
+"groups": [
+"G0102"
+]
+},
+"S1072": {
+"name": "Industroyer2",
+"groups": [
+"G0034"
+]
+},
+"S1073": {
+"name": "Royal",
+"groups": []
+},
+"S1074": {
+"name": "ANDROMEDA",
+"groups": []
+},
+"S1075": {
+"name": "KOPILUWAK",
+"groups": [
+"G0010"
+]
+},
+"S1076": {
+"name": "QUIETCANARY",
+"groups": []
+},
+"S1078": {
+"name": "RotaJakiro",
+"groups": [
+"G0050"
+]
+},
+"S1081": {
+"name": "BADHATCH",
+"groups": [
+"G0061"
+]
+},
+"S1084": {
+"name": "QUIETEXIT",
+"groups": [
+"G0016"
+]
+},
+"S1085": {
+"name": "Sardonic",
+"groups": [
+"G0061"
+]
+},
+"S1086": {
+"name": "Snip3",
+"groups": [
+"G1018"
+]
+},
+"S1087": {
+"name": "AsyncRAT",
+"groups": [
+"G0099",
+"G1018"
+]
+},
+"S1088": {
+"name": "Disco",
+"groups": [
+"G1019"
+]
+},
+"S1089": {
+"name": "SharpDisco",
+"groups": [
+"G1019"
+]
+},
+"S1090": {
+"name": "NightClub",
+"groups": [
+"G1019"
+]
+},
+"S1091": {
+"name": "Pacu",
+"groups": []
+},
+"S1096": {
+"name": "Cheerscrypt",
+"groups": [
+"G1021"
+]
+},
+"S1097": {
+"name": "HUI Loader",
+"groups": [
+"G0045",
+"G1021"
+]
+},
+"S1099": {
+"name": "Samurai",
+"groups": [
+"G1022"
+]
+},
+"S1100": {
+"name": "Ninja",
+"groups": [
+"G1022"
+]
+},
+"S1101": {
+"name": "LoFiSe",
+"groups": [
+"G1022"
+]
+},
+"S1102": {
+"name": "Pcexter",
+"groups": [
+"G1022"
+]
+},
+"S1104": {
+"name": "SLOWPULSE",
+"groups": [
+"G1023"
+]
+},
+"S1105": {
+"name": "COATHANGER",
+"groups": []
+},
+"S1106": {
+"name": "NGLite",
+"groups": []
+},
+"S1107": {
+"name": "NKAbuse",
+"groups": []
+},
+"S1108": {
+"name": "PULSECHECK",
+"groups": [
+"G1023"
+]
+},
+"S1109": {
+"name": "PACEMAKER",
+"groups": [
+"G1023"
+]
+},
+"S1110": {
+"name": "SLIGHTPULSE",
+"groups": [
+"G1023"
+]
+},
+"S1111": {
+"name": "DarkGate",
+"groups": []
+},
+"S1112": {
+"name": "STEADYPULSE",
+"groups": []
+},
+"S1113": {
+"name": "RAPIDPULSE",
+"groups": [
+"G1023"
+]
+},
+"S1114": {
+"name": "ZIPLINE",
+"groups": []
+},
+"S1115": {
+"name": "WIREFIRE",
+"groups": []
+},
+"S1116": {
+"name": "WARPWIRE",
+"groups": []
+},
+"S1117": {
+"name": "GLASSTOKEN",
+"groups": []
+},
+"S1118": {
+"name": "BUSHWALK",
+"groups": []
+},
+"S1119": {
+"name": "LIGHTWIRE",
+"groups": []
+},
+"S1120": {
+"name": "FRAMESTING",
+"groups": []
+},
+"S1121": {
+"name": "LITTLELAMB.WOOLTEA",
+"groups": []
+},
+"S1122": {
+"name": "Mispadu",
+"groups": [
+"G1026"
+]
+},
+"S1123": {
+"name": "PITSTOP",
+"groups": []
+},
+"S1124": {
+"name": "SocGholish",
+"groups": [
+"G1020"
+]
+},
+"S1125": {
+"name": "AcidRain",
+"groups": [
+"G0034"
+]
+},
+"S1129": {
+"name": "Akira",
+"groups": [
+"G1024"
+]
+},
+"S1130": {
+"name": "Raspberry Robin",
+"groups": []
+},
+"S1131": {
+"name": "NPPSPY",
+"groups": []
+},
+"S1132": {
+"name": "IPsec Helper",
+"groups": [
+"G1030"
+]
+},
+"S1133": {
+"name": "Apostle",
+"groups": [
+"G1030"
+]
+},
+"S1134": {
+"name": "DEADWOOD",
+"groups": [
+"G0064",
+"G1030"
+]
+},
+"S1135": {
+"name": "MultiLayer Wiper",
+"groups": [
+"G1030"
+]
+},
+"S1136": {
+"name": "BFG Agonizer",
+"groups": [
+"G1030"
+]
+},
+"S1137": {
+"name": "Moneybird",
+"groups": [
+"G1030"
+]
+},
+"S1138": {
+"name": "Gootloader",
+"groups": []
+},
+"S1139": {
+"name": "INC Ransomware",
+"groups": [
+"G1032"
+]
+},
+"S1140": {
+"name": "Spica",
+"groups": [
+"G1033"
+]
+},
+"S1141": {
+"name": "LunarWeb",
+"groups": [
+"G0010"
+]
+},
+"S1142": {
+"name": "LunarMail",
+"groups": [
+"G0010"
+]
+},
+"S1143": {
+"name": "LunarLoader",
+"groups": [
+"G0010"
+]
+},
+"S1144": {
+"name": "FRP",
+"groups": [
+"G0059",
+"G0108",
+"G1017"
+]
+},
+"S1145": {
+"name": "Pikabot",
+"groups": [
+"G1037"
+]
+},
+"S1146": {
+"name": "MgBot",
+"groups": [
+"G1034"
+]
+},
+"S1147": {
+"name": "Nightdoor",
+"groups": [
+"G1034"
+]
+},
+"S1148": {
+"name": "Raccoon Stealer",
+"groups": [
+"G1015"
+]
+},
+"S1149": {
+"name": "CHIMNEYSWEEP",
+"groups": []
+},
+"S1150": {
+"name": "ROADSWEEP",
+"groups": []
+},
+"S1151": {
+"name": "ZeroCleare",
+"groups": [
+"G0049"
+]
+},
+"S1152": {
+"name": "IMAPLoader",
+"groups": [
+"G1012"
+]
+},
+"S1153": {
+"name": "Cuckoo Stealer",
+"groups": []
+},
+"S1154": {
+"name": "VersaMem",
+"groups": [
+"G1017"
+]
+},
+"S1155": {
+"name": "Covenant",
+"groups": [
+"G0125"
+]
+},
+"S1156": {
+"name": "Manjusaka",
+"groups": []
+},
+"S1158": {
+"name": "DUSTPAN",
+"groups": [
+"G0096"
+]
+},
+"S1159": {
+"name": "DUSTTRAP",
+"groups": [
+"G0096"
+]
+},
+"S1160": {
+"name": "Latrodectus",
+"groups": [
+"G1037",
+"G1038"
+]
+},
+"S1161": {
+"name": "BPFDoor",
+"groups": []
+},
+"S1162": {
+"name": "Playcrypt",
+"groups": [
+"G1040"
+]
+},
+"S1163": {
+"name": "SnappyTCP",
+"groups": [
+"G1041"
+]
+},
+"S1164": {
+"name": "UPSTYLE",
+"groups": []
+},
+"S1166": {
+"name": "Solar",
+"groups": [
+"G0049"
+]
+},
+"S1167": {
+"name": "AcidPour",
+"groups": [
+"G0034"
+]
+},
+"S1168": {
+"name": "SampleCheck5000",
+"groups": [
+"G0049"
+]
+},
+"S1169": {
+"name": "Mango",
+"groups": [
+"G0049"
+]
+},
+"S1170": {
+"name": "ODAgent",
+"groups": [
+"G0049"
+]
+},
+"S1171": {
+"name": "OilCheck",
+"groups": [
+"G0049"
+]
+},
+"S1172": {
+"name": "OilBooster",
+"groups": [
+"G0049"
+]
+},
+"S1173": {
+"name": "PowerExchange",
+"groups": [
+"G0049"
+]
+},
+"S1176": {
+"name": "attrib",
+"groups": []
+},
+"S1178": {
+"name": "ShrinkLocker",
+"groups": []
+},
+"S1179": {
+"name": "Exbyte",
+"groups": [
+"G1043"
+]
+},
+"S1180": {
+"name": "BlackByte Ransomware",
+"groups": [
+"G1043"
+]
+},
+"S1181": {
+"name": "BlackByte 2.0 Ransomware",
+"groups": [
+"G1043"
+]
+},
+"S1182": {
+"name": "MagicRAT",
+"groups": [
+"G0032"
+]
+},
+"S1183": {
+"name": "StrelaStealer",
+"groups": []
+},
+"S1184": {
+"name": "BOLDMOVE",
+"groups": []
+},
+"S1185": {
+"name": "LightSpy",
+"groups": [
+"G0096"
+]
+},
+"S1186": {
+"name": "Line Dancer",
+"groups": []
+},
+"S1187": {
+"name": "reGeorg",
+"groups": [
+"G0007",
+"G0016",
+"G1003"
+]
+},
+"S1188": {
+"name": "Line Runner",
+"groups": []
+},
+"S1189": {
+"name": "Neo-reGeorg",
+"groups": [
+"G0034"
+]
+},
+"S1190": {
+"name": "Kapeka",
+"groups": [
+"G0034"
+]
+},
+"S1191": {
+"name": "Megazord",
+"groups": [
+"G1024"
+]
+},
+"S1192": {
+"name": "NICECURL",
+"groups": [
+"G1044"
+]
+},
+"S1193": {
+"name": "TAMECAT",
+"groups": [
+"G1044"
+]
+},
+"S1194": {
+"name": "Akira _v2",
+"groups": [
+"G1024"
+]
+},
+"S1196": {
+"name": "Troll Stealer",
+"groups": [
+"G0094"
+]
+},
+"S1197": {
+"name": "GoBear",
+"groups": [
+"G0094"
+]
+},
+"S1198": {
+"name": "Gomir",
+"groups": [
+"G0094"
+]
+},
+"S1199": {
+"name": "LockBit 2.0",
+"groups": []
+},
+"S1200": {
+"name": "StealBit",
+"groups": []
+},
+"S1201": {
+"name": "TRANSLATEXT",
+"groups": [
+"G0094"
+]
+},
+"S1202": {
+"name": "LockBit 3.0",
+"groups": []
+},
+"S1203": {
+"name": "J-magic",
+"groups": []
+},
+"S1204": {
+"name": "cd00r",
+"groups": []
+},
+"S1205": {
+"name": "cipher.exe",
+"groups": [
+"G0007"
+]
+},
+"S1206": {
+"name": "JumbledPath",
+"groups": [
+"G1045"
+]
+},
+"S1207": {
+"name": "XLoader",
+"groups": []
+},
+"S1209": {
+"name": "Quick Assist",
+"groups": [
+"G1046"
+]
+},
+"S1210": {
+"name": "Sagerunex",
+"groups": [
+"G0030"
+]
+},
+"S1211": {
+"name": "Hannotog",
+"groups": [
+"G0030"
+]
+},
+"S1212": {
+"name": "RansomHub",
+"groups": []
+},
+"S1213": {
+"name": "Lumma Stealer",
+"groups": []
+},
+"S1217": {
+"name": "VIRTUALPITA",
+"groups": [
+"G1048"
+]
+},
+"S1218": {
+"name": "VIRTUALPIE",
+"groups": [
+"G1048"
+]
+},
+"S1219": {
+"name": "REPTILE",
+"groups": [
+"G1048"
+]
+},
+"S1220": {
+"name": "MEDUSA",
+"groups": [
+"G1048"
+]
+},
+"S1221": {
+"name": "MOPSLED",
+"groups": [
+"G0096",
+"G1048"
+]
+},
+"S1222": {
+"name": "RIFLESPINE",
+"groups": [
+"G1048"
+]
+},
+"S1223": {
+"name": "THINCRUST",
+"groups": [
+"G1048"
+]
+},
+"S1224": {
+"name": "CASTLETAP",
+"groups": [
+"G1048"
+]
+},
+"S1226": {
+"name": "BOOKWORM",
+"groups": [
+"G0129"
+]
+},
+"S1227": {
+"name": "StarProxy",
+"groups": [
+"G0129"
+]
+},
+"S1228": {
+"name": "PUBLOAD",
+"groups": [
+"G0129"
+]
+},
+"S1229": {
+"name": "Havoc",
+"groups": [
+"G0090"
+]
+},
+"S1230": {
+"name": "HIUPAN",
+"groups": [
+"G0129"
+]
+},
+"S1232": {
+"name": "SplatDropper",
+"groups": [
+"G0129"
+]
+},
+"S1233": {
+"name": "PAKLOG",
+"groups": [
+"G0129"
+]
+},
+"S1234": {
+"name": "SplatCloak",
+"groups": [
+"G0129"
+]
+},
+"S1235": {
+"name": "CorKLOG",
+"groups": [
+"G0129"
+]
+},
+"S1236": {
+"name": "CLAIMLOADER",
+"groups": [
+"G0129"
+]
+},
+"S1237": {
+"name": "CANONSTAGER",
+"groups": [
+"G0129"
+]
+},
+"S1238": {
+"name": "STATICPLUGIN",
+"groups": [
+"G0129"
+]
+},
+"S1239": {
+"name": "TONESHELL",
+"groups": [
+"G0129"
+]
+},
+"S1240": {
+"name": "RedLine Stealer",
+"groups": []
+},
+"S1242": {
+"name": "Qilin",
+"groups": [
+"G1036",
+"G1050"
+]
+},
+"S1244": {
+"name": "Medusa Ransomware",
+"groups": [
+"G1051"
+]
+},
+"S1245": {
+"name": "InvisibleFerret",
+"groups": [
+"G1052"
+]
+},
+"S1246": {
+"name": "BeaverTail",
+"groups": [
+"G1052"
+]
+},
+"S1247": {
+"name": "Embargo",
+"groups": [
+"G1053"
+]
+},
+"S1248": {
+"name": "XORIndex Loader",
+"groups": [
+"G1052"
+]
+},
+"S1249": {
+"name": "HexEval Loader",
+"groups": [
+"G1052"
+]
+},
+"S9001": {
+"name": "SystemBC",
+"groups": [
+"G0046",
+"G0102",
+"G0117"
+]
+},
+"S9002": {
+"name": "Diskpart",
+"groups": []
+},
+"S9003": {
+"name": "evilginx2",
+"groups": []
+},
+"S9004": {
+"name": "Crocodilus",
+"groups": []
+},
+"S9007": {
+"name": "HTTPTroy",
+"groups": [
+"G0094"
+]
+},
+"S9008": {
+"name": "Shai-Hulud",
+"groups": []
+},
+"S9009": {
+"name": "TruffleHog",
+"groups": []
+},
+"S9010": {
+"name": "GlassWorm",
+"groups": []
+},
+"S9011": {
+"name": "BRUSHFIRE",
+"groups": []
+},
+"S9012": {
+"name": "TRAILBLAZE",
+"groups": []
+},
+"S9013": {
+"name": "DRYHOOK",
+"groups": []
+},
+"S9014": {
+"name": "PHASEJAM",
+"groups": []
+},
+"S9015": {
+"name": "BRICKSTORM",
+"groups": []
+},
+"S9016": {
+"name": "Caminho",
+"groups": [
+"G0099"
+]
+},
+"S9017": {
+"name": "DCRAT",
+"groups": [
+"G0099"
+]
+},
+"S9018": {
+"name": "HeartCrypt",
+"groups": [
+"G0099"
+]
+},
+"S9019": {
+"name": "PureCrypter",
+"groups": [
+"G0099"
+]
+},
+"S9020": {
+"name": "LODEINFO",
+"groups": [
+"G1054"
+]
+},
+"S9021": {
+"name": "DOWNIISSA",
+"groups": [
+"G1054"
+]
+},
+"S9022": {
+"name": "MirrorStealer",
+"groups": [
+"G1054"
+]
+},
+"S9023": {
+"name": "HiddenFace",
+"groups": [
+"G1054"
+]
+},
+"S9024": {
+"name": "SPAWNCHIMERA",
+"groups": []
+},
+"S9025": {
+"name": "NOOPLDR",
+"groups": [
+"G1054"
+]
+},
+"S9026": {
+"name": "ROAMINGHOUSE",
+"groups": [
+"G1054"
+]
+},
+"S9027": {
+"name": "ANELLDR",
+"groups": []
+},
+"S9028": {
+"name": "PHPsert",
+"groups": []
+},
+"S9029": {
+"name": "IronWind",
+"groups": [
+"G0090"
+]
+},
+"S9030": {
+"name": "SameCoin",
+"groups": [
+"G0090"
+]
+},
+"S9031": {
+"name": "AshTag",
+"groups": [
+"G0090"
+]
+},
+"S9032": {
+"name": "MuddyViper",
+"groups": [
+"G0069"
+]
+},
+"S9033": {
+"name": "Fooder",
+"groups": [
+"G0069"
+]
+},
+"S9034": {
+"name": "Tsundere Botnet",
+"groups": [
+"G0069"
+]
+},
+"S9035": {
+"name": "LAMEHUG",
+"groups": [
+"G0007"
+]
+},
+"S9036": {
+"name": "LP-Notes",
+"groups": [
+"G0069"
+]
+},
+"S9037": {
+"name": "RustyWater",
+"groups": [
+"G0069"
+]
+},
+"S9038": {
+"name": "DynoWiper",
+"groups": []
+},
+"S9039": {
+"name": "LazyWiper",
+"groups": []
+},
+"S9041": {
+"name": "TeamPCP Cloud Stealer",
+"groups": [
+"G1056"
+]
+},
+"S9042": {
+"name": "CanisterWorm",
+"groups": [
+"G1056"
+]
+},
+"S9043": {
+"name": "Mini Shai-Hulud",
+"groups": [
+"G1056"
+]
+},
+"S9044": {
+"name": "Kali365",
+"groups": []
+},
+"S9045": {
+"name": "BACKUPOSINT v9.0 APEX PREDATOR",
+"groups": []
+},
+"S9046": {
+"name": "IOControl",
+"groups": []
+},
+"S9050": {
+"name": "Vidar",
+"groups": [
+"G1015"
+]
+},
+"S9051": {
+"name": "The Gentlemen Ransomware",
+"groups": [
+"G1058"
+]
+},
+"S9052": {
+"name": "MiniFast",
+"groups": [
+"G1059"
+]
+},
+"S9053": {
+"name": "MiniJunk",
+"groups": [
+"G1059"
+]
+},
+"S9057": {
+"name": "CRASHPAD",
+"groups": [
+"G1059"
+]
+},
+"S9058": {
+"name": "SIGHTGRAB",
+"groups": [
+"G1059"
+]
+},
+"S9059": {
+"name": "MiniBike",
+"groups": [
+"G1059"
+]
+},
+"S9060": {
+"name": "MiniBus",
+"groups": [
+"G1059"
+]
+},
+"S9061": {
+"name": "LIGHTRAIL",
+"groups": [
+"G1059"
+]
+},
+"S9062": {
+"name": "MiniBrowse",
+"groups": [
+"G1059"
+]
+},
+"S9063": {
+"name": "DEEPROOT",
+"groups": [
+"G1059"
+]
+},
+"S9064": {
+"name": "TRUSTTRAP",
+"groups": [
+"G1059"
+]
+},
+"S9065": {
+"name": "DCSYNCER.SLICK",
+"groups": [
+"G1059"
+]
+},
+"S9066": {
+"name": "POLLBLEND",
+"groups": [
+"G1059"
+]
+},
+"S9067": {
+"name": "TWOSTROKE",
+"groups": [
+"G1059"
+]
+},
+"S9069": {
+"name": "ARTEX",
+"groups": []
+}
+},
+"groups": {
+"G0001": {
+"name": "Axiom",
+"also": [
+"AURORA PANDA",
+"Hidden Lynx",
+"Group 72"
+]
+},
+"G0002": {
+"name": "Moafee",
+"also": [
+"DragonOK",
+"BRONZE OVERBROOK",
+"Shallow Taurus"
+]
+},
+"G0003": {
+"name": "Cleaver",
+"also": [
+"Threat Group 2889",
+"TG-2889",
+"Operation Cleaver"
+]
+},
+"G0004": {
+"name": "Ke3chang",
+"also": [
+"Vixen Panda",
+"APT15",
+"Mirage"
+]
+},
+"G0005": {
+"name": "APT12",
+"also": [
+"Numbered Panda",
+"IXESHE",
+"DynCalc"
+]
+},
+"G0006": {
+"name": "APT1",
+"also": [
+"Comment Panda",
+"Comment Crew",
+"Comment Group"
+]
+},
+"G0007": {
+"name": "APT28",
+"also": [
+"Fancy Bear",
+"IRON TWILIGHT",
+"SNAKEMACKEREL"
+]
+},
+"G0008": {
+"name": "Carbanak",
+"also": [
+"CARBON SPIDER",
+"Anunak",
+"FIN7"
+]
+},
+"G0009": {
+"name": "Deep Panda",
+"also": [
+"Shell Crew",
+"WebMasters",
+"KungFu Kittens"
+]
+},
+"G0010": {
+"name": "Turla",
+"also": [
+"Venomous Bear",
+"IRON HUNTER",
+"Group 88"
+]
+},
+"G0011": {
+"name": "PittyTiger",
+"also": [
+"PITTY PANDA",
+"APT24",
+"Temp.Pittytiger"
+]
+},
+"G0012": {
+"name": "Darkhotel",
+"also": [
+"Shadow Crane",
+"DUBNIUM",
+"Zigzag Hail"
+]
+},
+"G0013": {
+"name": "APT30",
+"also": [
+"OVERRIDE PANDA",
+"Naikon",
+"PLA Unit 78020"
+]
+},
+"G0016": {
+"name": "APT29",
+"also": [
+"Cozy Bear",
+"IRON RITUAL",
+"IRON HEMLOCK"
+]
+},
+"G0017": {
+"name": "DragonOK",
+"also": [
+"Moafee",
+"BRONZE OVERBROOK",
+"Shallow Taurus"
+]
+},
+"G0018": {
+"name": "admin@338",
+"also": [
+"TEMPER PANDA",
+"Team338",
+"MAGNESIUM"
+]
+},
+"G0019": {
+"name": "Naikon",
+"also": [
+"OVERRIDE PANDA",
+"PLA Unit 78020",
+"Camerashy"
+]
+},
+"G0020": {
+"name": "Equation",
+"also": [
+"Equation Group",
+"Tilded Team",
+"EQGRP"
+]
+},
+"G0021": {
+"name": "Molerats",
+"also": [
+"Extreme Jackal",
+"Operation Molerats",
+"Gaza Cybergang"
+]
+},
+"G0022": {
+"name": "APT3",
+"also": [
+"Gothic Panda",
+"Pirpi",
+"UPS Team"
+]
+},
+"G0023": {
+"name": "APT16",
+"also": [
+"SVCMONDR"
+]
+},
+"G0024": {
+"name": "Putter Panda",
+"also": [
+"APT2",
+"MSUpdater",
+"PLA Unit 61486"
+]
+},
+"G0025": {
+"name": "APT17",
+"also": [
+"AURORA PANDA",
+"Hidden Lynx",
+"Deputy Dog"
+]
+},
+"G0026": {
+"name": "APT18",
+"also": [
+"Dynamite Panda",
+"TG-0416",
+"Threat Group-0416"
+]
+},
+"G0027": {
+"name": "Threat Group-3390",
+"also": [
+"Emissary Panda",
+"Iron Tiger",
+"Earth Smilodon"
+]
+},
+"G0028": {
+"name": "Threat Group-1314",
+"also": [
+"TG-1314"
+]
+},
+"G0029": {
+"name": "Scarlet Mimic",
+"also": [
+"Golfing Taurus"
+]
+},
+"G0030": {
+"name": "Lotus Blossom",
+"also": [
+"LOTUS PANDA",
+"DRAGONFISH",
+"Spring Dragon"
+]
+},
+"G0032": {
+"name": "Lazarus Group",
+"also": [
+"Labyrinth Chollima",
+"Stardust Chollima",
+"HIDDEN COBRA"
+]
+},
+"G0033": {
+"name": "Poseidon Group",
+"also": []
+},
+"G0034": {
+"name": "Sandworm Team",
+"also": [
+"Voodoo Bear",
+"ELECTRUM",
+"Telebots"
+]
+},
+"G0035": {
+"name": "Dragonfly",
+"also": [
+"Berserk Bear",
+"Energetic Bear",
+"TEMP.Isotope"
+]
+},
+"G0036": {
+"name": "GCMAN",
+"also": []
+},
+"G0037": {
+"name": "FIN6",
+"also": [
+"Skeleton Spider",
+"Magecart Group 6",
+"ITG08"
+]
+},
+"G0038": {
+"name": "Stealth Falcon",
+"also": [
+"FruityArmor"
+]
+},
+"G0039": {
+"name": "Suckfly",
+"also": [
+"APT22",
+"BRONZE OLIVE",
+"Group 46"
+]
+},
+"G0040": {
+"name": "Patchwork",
+"also": [
+"QUILTED TIGER",
+"Hangover Group",
+"Dropping Elephant"
+]
+},
+"G0041": {
+"name": "Strider",
+"also": [
+"ProjectSauron",
+"Sauron"
+]
+},
+"G0043": {
+"name": "Group5",
+"also": []
+},
+"G0044": {
+"name": "Winnti Group",
+"also": [
+"WICKED SPIDER",
+"WICKED PANDA",
+"Blackfly"
+]
+},
+"G0045": {
+"name": "menuPass",
+"also": [
+"Stone Panda",
+"Cicada",
+"POTASSIUM"
+]
+},
+"G0046": {
+"name": "FIN7",
+"also": [
+"Carbon Spider",
+"GOLD NIAGARA",
+"ITG14"
+]
+},
+"G0047": {
+"name": "Gamaredon Group",
+"also": [
+"Primitive Bear",
+"IRON TILDEN",
+"ACTINIUM"
+]
+},
+"G0048": {
+"name": "RTM",
+"also": []
+},
+"G0049": {
+"name": "OilRig",
+"also": [
+"Helix Kitten",
+"Twisted Kitten",
+"COBALT GYPSY"
+]
+},
+"G0050": {
+"name": "APT32",
+"also": [
+"Ocean Buffalo",
+"SeaLotus",
+"OceanLotus"
+]
+},
+"G0051": {
+"name": "FIN10",
+"also": []
+},
+"G0052": {
+"name": "CopyKittens",
+"also": [
+"Slayer Kitten"
+]
+},
+"G0053": {
+"name": "FIN5",
+"also": []
+},
+"G0054": {
+"name": "Sowbug",
+"also": []
+},
+"G0055": {
+"name": "NEODYMIUM",
+"also": []
+},
+"G0056": {
+"name": "PROMETHIUM",
+"also": [
+"StrongPity",
+"APT-C-41"
+]
+},
+"G0059": {
+"name": "Magic Hound",
+"also": [
+"Charming Kitten",
+"TA453",
+"COBALT ILLUSION"
+]
+},
+"G0060": {
+"name": "BRONZE BUTLER",
+"also": [
+"STALKER PANDA",
+"REDBALDKNIGHT",
+"Tick"
+]
+},
+"G0061": {
+"name": "FIN8",
+"also": [
+"Syssphinx",
+"ATK113",
+"PUNCH COMET"
+]
+},
+"G0062": {
+"name": "TA459",
+"also": []
+},
+"G0063": {
+"name": "BlackOasis",
+"also": []
+},
+"G0064": {
+"name": "APT33",
+"also": [
+"Refined Kitten",
+"HOLMIUM",
+"Elfin"
+]
+},
+"G0065": {
+"name": "Leviathan",
+"also": [
+"Kryptonite Panda",
+"MUDCARP",
+"Gadolinium"
+]
+},
+"G0066": {
+"name": "Elderwood",
+"also": [
+"Sneaky Panda",
+"Elderwood Gang",
+"Beijing Group"
+]
+},
+"G0067": {
+"name": "APT37",
+"also": [
+"Ricochet Chollima",
+"InkySquid",
+"ScarCruft"
+]
+},
+"G0068": {
+"name": "PLATINUM",
+"also": [
+"TwoForOne",
+"ATK33"
+]
+},
+"G0069": {
+"name": "MuddyWater",
+"also": [
+"Static Kitten",
+"Earth Vetala",
+"MERCURY"
+]
+},
+"G0070": {
+"name": "Dark Caracal",
+"also": []
+},
+"G0071": {
+"name": "Orangeworm",
+"also": []
+},
+"G0073": {
+"name": "APT19",
+"also": [
+"DEEP PANDA",
+"Codoso",
+"C0d0so0"
+]
+},
+"G0075": {
+"name": "Rancor",
+"also": [
+"Rancor group",
+"Rancor Taurus"
+]
+},
+"G0076": {
+"name": "Thrip",
+"also": [
+"ATK78"
+]
+},
+"G0077": {
+"name": "Leafminer",
+"also": [
+"Raspite"
+]
+},
+"G0078": {
+"name": "Gorgon Group",
+"also": [
+"Subaat",
+"ATK92",
+"Pasty Gemini"
+]
+},
+"G0079": {
+"name": "DarkHydrus",
+"also": [
+"LazyMeerkat",
+"Obscure Serpens"
+]
+},
+"G0080": {
+"name": "Cobalt Group",
+"also": [
+"Cobalt Spider",
+"GOLD KINGSWOOD",
+"Cobalt Gang"
+]
+},
+"G0081": {
+"name": "Tropic Trooper",
+"also": [
+"Pirate Panda",
+"KeyBoy",
+"APT23"
+]
+},
+"G0082": {
+"name": "APT38",
+"also": [
+"Stardust Chollima",
+"Labyrinth Chollima",
+"NICKEL GLADSTONE"
+]
+},
+"G0083": {
+"name": "SilverTerrier",
+"also": []
+},
+"G0084": {
+"name": "Gallmaker",
+"also": []
+},
+"G0085": {
+"name": "FIN4",
+"also": [
+"WOLF SPIDER"
+]
+},
+"G0087": {
+"name": "APT39",
+"also": [
+"Remix Kitten",
+"ITG07",
+"Chafer"
+]
+},
+"G0088": {
+"name": "TEMP.Veles",
+"also": [
+"XENOTIME",
+"ATK91"
+]
+},
+"G0089": {
+"name": "The White Company",
+"also": []
+},
+"G0090": {
+"name": "WIRTE",
+"also": [
+"Ashen Lepus"
+]
+},
+"G0091": {
+"name": "Silence",
+"also": [
+"Whisper Spider"
+]
+},
+"G0092": {
+"name": "TA505",
+"also": [
+"GRACEFUL SPIDER",
+"Hive0065",
+"Spandex Tempest"
+]
+},
+"G0093": {
+"name": "GALLIUM",
+"also": [
+"Granite Typhoon"
+]
+},
+"G0094": {
+"name": "Kimsuky",
+"also": [
+"Velvet Chollima",
+"Black Banshee",
+"Emerald Sleet"
+]
+},
+"G0095": {
+"name": "Machete",
+"also": [
+"APT-C-43",
+"El Machete",
+"machete-apt"
+]
+},
+"G0096": {
+"name": "APT41",
+"also": [
+"Wicked Panda",
+"WICKED SPIDER",
+"Brass Typhoon"
+]
+},
+"G0098": {
+"name": "BlackTech",
+"also": [
+"CIRCUIT PANDA",
+"Palmerworm",
+"Temp.Overboard"
+]
+},
+"G0099": {
+"name": "APT-C-36",
+"also": [
+"Blind Eagle",
+"TAG-144",
+"AguilaCiega"
+]
+},
+"G0100": {
+"name": "Inception",
+"also": [
+"Inception Framework",
+"Cloud Atlas",
+"Clean Ursa"
+]
+},
+"G0102": {
+"name": "Wizard Spider",
+"also": [
+"Grim Spider",
+"UNC1878",
+"TEMP.MixMaster"
+]
+},
+"G0103": {
+"name": "Mofang",
+"also": [
+"Superman",
+"BRONZE WALKER"
+]
+},
+"G0105": {
+"name": "DarkVishnya",
+"also": []
+},
+"G0106": {
+"name": "Rocke",
+"also": []
+},
+"G0107": {
+"name": "Whitefly",
+"also": []
+},
+"G0108": {
+"name": "Blue Mockingbird",
+"also": []
+},
+"G0112": {
+"name": "Windshift",
+"also": [
+"Bahamut"
+]
+},
+"G0114": {
+"name": "Chimera",
+"also": [
+"Red Charon"
+]
+},
+"G0115": {
+"name": "GOLD SOUTHFIELD",
+"also": [
+"Pinchy Spider"
+]
+},
+"G0117": {
+"name": "Fox Kitten",
+"also": [
+"Pioneer Kitten",
+"UNC757",
+"Parisite"
+]
+},
+"G0119": {
+"name": "Indrik Spider",
+"also": [
+"Evil Corp",
+"Manatee Tempest",
+"DEV-0243"
+]
+},
+"G0120": {
+"name": "Evilnum",
+"also": []
+},
+"G0121": {
+"name": "Sidewinder",
+"also": [
+"T-APT-04",
+"Rattlesnake"
+]
+},
+"G0122": {
+"name": "Silent Librarian",
+"also": [
+"TA407",
+"COBALT DICKENS"
+]
+},
+"G0123": {
+"name": "Volatile Cedar",
+"also": [
+"Lebanese Cedar"
+]
+},
+"G0124": {
+"name": "Windigo",
+"also": []
+},
+"G0125": {
+"name": "HAFNIUM",
+"also": [
+"MURKY PANDA",
+"Operation Exchange Marauder",
+"Silk Typhoon"
+]
+},
+"G0126": {
+"name": "Higaisa",
+"also": []
+},
+"G0127": {
+"name": "TA551",
+"also": [
+"GOLD CABIN",
+"Shathak",
+"Shakthak"
+]
+},
+"G0128": {
+"name": "ZIRCONIUM",
+"also": [
+"APT31",
+"Violet Typhoon"
+]
+},
+"G0129": {
+"name": "Mustang Panda",
+"also": [
+"TA416",
+"RedDelta",
+"BRONZE PRESIDENT"
+]
+},
+"G0130": {
+"name": "Ajax Security Team",
+"also": [
+"Rocket Kitten",
+"Flying Kitten",
+"Operation Woolen-Goldfish"
+]
+},
+"G0131": {
+"name": "Tonto Team",
+"also": [
+"Karma Panda",
+"Earth Akhlut",
+"BRONZE HUNTLEY"
+]
+},
+"G0133": {
+"name": "Nomadic Octopus",
+"also": [
+"DustSquad"
+]
+},
+"G0134": {
+"name": "Transparent Tribe",
+"also": [
+"Mythic Leopard",
+"COPPER FIELDSTONE",
+"APT36"
+]
+},
+"G0135": {
+"name": "BackdoorDiplomacy",
+"also": []
+},
+"G0136": {
+"name": "IndigoZebra",
+"also": []
+},
+"G0137": {
+"name": "Ferocious Kitten",
+"also": []
+},
+"G0138": {
+"name": "Andariel",
+"also": [
+"Silent Chollima",
+"PLUTONIUM",
+"Onyx Sleet"
+]
+},
+"G0139": {
+"name": "TeamTNT",
+"also": []
+},
+"G0140": {
+"name": "LazyScripter",
+"also": []
+},
+"G0142": {
+"name": "Confucius",
+"also": [
+"Confucius APT",
+"Confucious"
+]
+},
+"G0143": {
+"name": "Aquatic Panda",
+"also": []
+},
+"G1001": {
+"name": "HEXANE",
+"also": [
+"Lyceum",
+"Siamesekitten",
+"Spirlin"
+]
+},
+"G1002": {
+"name": "BITTER",
+"also": [
+"T-APT-17"
+]
+},
+"G1003": {
+"name": "Ember Bear",
+"also": [
+"Bleeding Bear",
+"Lorec Bear",
+"UNC2589"
+]
+},
+"G1004": {
+"name": "LAPSUS$",
+"also": [
+"DEV-0537",
+"Strawberry Tempest"
+]
+},
+"G1005": {
+"name": "POLONIUM",
+"also": [
+"Plaid Rain"
+]
+},
+"G1006": {
+"name": "Earth Lusca",
+"also": [
+"TAG-22",
+"Charcoal Typhoon",
+"CHROMIUM"
+]
+},
+"G1007": {
+"name": "Aoqin Dragon",
+"also": []
+},
+"G1008": {
+"name": "SideCopy",
+"also": []
+},
+"G1009": {
+"name": "Moses Staff",
+"also": [
+"DEV-0500",
+"Marigold Sandstorm"
+]
+},
+"G1011": {
+"name": "EXOTIC LILY",
+"also": []
+},
+"G1012": {
+"name": "CURIUM",
+"also": [
+"Crimson Sandstorm",
+"TA456",
+"Tortoise Shell"
+]
+},
+"G1013": {
+"name": "Metador",
+"also": []
+},
+"G1014": {
+"name": "LuminousMoth",
+"also": []
+},
+"G1015": {
+"name": "Scattered Spider",
+"also": [
+"Roasted 0ktapus",
+"Octo Tempest",
+"Storm-0875"
+]
+},
+"G1016": {
+"name": "FIN13",
+"also": [
+"Elephant Beetle"
+]
+},
+"G1017": {
+"name": "Volt Typhoon",
+"also": [
+"Vanguard Panda",
+"BRONZE SILHOUETTE",
+"DEV-0391"
+]
+},
+"G1018": {
+"name": "TA2541",
+"also": []
+},
+"G1019": {
+"name": "MoustachedBouncer",
+"also": []
+},
+"G1020": {
+"name": "Mustard Tempest",
+"also": [
+"DEV-0206",
+"TA569",
+"GOLD PRELUDE"
+]
+},
+"G1021": {
+"name": "Cinnamon Tempest",
+"also": [
+"DEV-0401",
+"Emperor Dragonfly",
+"BRONZE STARLIGHT"
+]
+},
+"G1022": {
+"name": "ToddyCat",
+"also": []
+},
+"G1023": {
+"name": "APT5",
+"also": [
+"Keyhole Panda",
+"Mulberry Typhoon",
+"MANGANESE"
+]
+},
+"G1024": {
+"name": "Akira",
+"also": [
+"PUNK SPIDER",
+"GOLD SAHARA",
+"Howling Scorpius"
+]
+},
+"G1026": {
+"name": "Malteiro",
+"also": []
+},
+"G1027": {
+"name": "CyberAv3ngers",
+"also": [
+"HYDRO KITTEN",
+"Soldiers of Solomon",
+"UNC5691"
+]
+},
+"G1028": {
+"name": "APT-C-23",
+"also": [
+"Mantis",
+"Arid Viper",
+"Desert Falcon"
+]
+},
+"G1030": {
+"name": "Agrius",
+"also": [
+"Pink Sandstorm",
+"AMERICIUM",
+"Agonizing Serpens"
+]
+},
+"G1031": {
+"name": "Saint Bear",
+"also": [
+"Storm-0587",
+"TA471",
+"UAC-0056"
+]
+},
+"G1032": {
+"name": "INC Ransom",
+"also": [
+"GOLD IONIC"
+]
+},
+"G1033": {
+"name": "Star Blizzard",
+"also": [
+"SEABORGIUM",
+"Callisto Group",
+"TA446"
+]
+},
+"G1034": {
+"name": "Daggerfly",
+"also": [
+"Evasive Panda",
+"BRONZE HIGHLAND"
+]
+},
+"G1035": {
+"name": "Winter Vivern",
+"also": [
+"TA473",
+"UAC-0114"
+]
+},
+"G1036": {
+"name": "Moonstone Sleet",
+"also": [
+"Storm-1789"
+]
+},
+"G1037": {
+"name": "TA577",
+"also": []
+},
+"G1038": {
+"name": "TA578",
+"also": []
+},
+"G1039": {
+"name": "RedCurl",
+"also": []
+},
+"G1040": {
+"name": "Play",
+"also": []
+},
+"G1041": {
+"name": "Sea Turtle",
+"also": [
+"Cosmic Wolf",
+"Teal Kurma",
+"Marbled Dust"
+]
+},
+"G1042": {
+"name": "RedEcho",
+"also": []
+},
+"G1043": {
+"name": "BlackByte",
+"also": [
+"Hecamede"
+]
+},
+"G1044": {
+"name": "APT42",
+"also": []
+},
+"G1045": {
+"name": "Salt Typhoon",
+"also": []
+},
+"G1046": {
+"name": "Storm-1811",
+"also": []
+},
+"G1047": {
+"name": "Velvet Ant",
+"also": []
+},
+"G1048": {
+"name": "UNC3886",
+"also": []
+},
+"G1049": {
+"name": "AppleJeus",
+"also": [
+"Gleaming Pisces",
+"Citrine Sleet",
+"UNC1720"
+]
+},
+"G1050": {
+"name": "Water Galura",
+"also": [
+"GOLD FEATHER"
+]
+},
+"G1051": {
+"name": "Medusa Group",
+"also": []
+},
+"G1052": {
+"name": "Contagious Interview",
+"also": [
+"DeceptiveDevelopment",
+"Gwisin Gang",
+"Tenacious Pungsan"
+]
+},
+"G1053": {
+"name": "Storm-0501",
+"also": []
+},
+"G1054": {
+"name": "MirrorFace",
+"also": [
+"Earth Kasha"
+]
+},
+"G1055": {
+"name": "VOID MANTICORE",
+"also": [
+"BANISHED KITTEN",
+"COBALT MYSTIQUE",
+"Handala Hack"
+]
+},
+"G1056": {
+"name": "TeamPCP",
+"also": [
+"PCPCat",
+"ShellForce",
+"DeadCatx3"
+]
+},
+"G1057": {
+"name": "ShinyHunters",
+"also": [
+"UNC6240",
+"Bling Libra"
+]
+},
+"G1058": {
+"name": "The Gentlemen",
+"also": [
+"Storm-2697",
+"GOLD SHERWOOD"
+]
+},
+"G1059": {
+"name": "NIMBUS MANTICORE",
+"also": [
+"UNC1549",
+"TA455",
+"COBALT SMOKEY"
+]
+},
+"G1060": {
+"name": "VAPOR PANDA",
+"also": []
+}
+}
+}
