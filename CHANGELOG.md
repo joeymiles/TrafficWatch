@@ -11,6 +11,12 @@
 - Claude Code plugin with `/trafficwatch:status`, `/trafficwatch:alerts`, `/trafficwatch:open` and `/trafficwatch:uninstall`.
 - The same answers are available in a terminal with `app/tw_ai.py`.
 
+## 1.3.3
+
+- Every launch opens on **All** connections. The Listen filter used to be remembered, and it has nothing to draw, so the globe opened empty.
+- Lines on the globe carry an arrowhead that shows which way the connection was opened: away from home for outbound, toward home for inbound. The legend shows the same arrows.
+- Listen is now gray, so it no longer looks like outbound. Inbound stays purple.
+
 ## 1.3.2
 
 - Lines on the globe move again. Since 1.2.0 they stood still as short stubs, which made connections easy to miss.
