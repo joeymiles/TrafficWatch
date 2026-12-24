@@ -46,6 +46,9 @@ SYSTEM_LISTENERS = frozenset({
     "networkmanager", "cupsd", "cups-browsed", "chronyd", "dhclient",
 })
 
+# Answers of a signature check that settle it: no known maker.
+NO_MAKER = frozenset({"notsigned", "hashmismatch", "nottrusted"})
+
 
 def trusted_name(row: dict[str, Any]) -> str:
     """The name to use before a rule leaves a program alone. Empty when nothing vouches for one.
@@ -69,5 +72,25 @@ def _low(name: Any) -> str:
     return str(name or "").strip().lower()
 
 
+def has_no_maker(row: dict[str, Any]) -> bool:
+    """A clear answer that no known maker stands behind the file. Not checked yet is no answer."""
+    auth = row.get("authenticode") or {}
+    status = _low(auth.get("status"))
+    if auth.get("signed") is True:
+        return False
+    # Windows says "unknown error" both for a maker it does not accept and for a file it could not
+    # read. Only the first comes with a name.
+    return status in NO_MAKER or (status == "unknownerror" and bool(auth.get("publisher")))
+
+
 def is_browser(row: dict[str, Any]) -> bool:
-    return trusted_name(row) in BROWSERS
+    return trusted_name(row) in BROWSERS and not has_no_maker(row)
+
+
+def is_dns_client(row: dict[str, Any]) -> bool:
+    return trusted_name(row) in DNS_CLIENTS and not has_no_maker(row)
+
+
+def quiet_severity(row: dict[str, Any], names: frozenset[str]) -> str:
+    """For a sign that a browser would not get. It may be a real one that nobody signed, so it only adds an entry."""
+    return "low" if trusted_name(row) in names else "medium"

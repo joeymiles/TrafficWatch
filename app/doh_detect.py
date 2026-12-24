@@ -61,7 +61,7 @@ def is_known_resolver(ip: str | None) -> bool:
 
 
 def _excluded_process(row: dict[str, Any]) -> bool:
-    return program_names.trusted_name(row) in program_names.BROWSERS | program_names.DNS_CLIENTS
+    return program_names.is_browser(row) or program_names.is_dns_client(row)
 
 
 def read_doh_policy() -> dict[str, Any]:
@@ -161,7 +161,7 @@ def attach_doh_signals(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
         sig = {
             "id": "doh_unusual",
             "label": "unusual DoH/DoT",
-            "severity": "medium",
+            "severity": program_names.quiet_severity(r, program_names.BROWSERS | program_names.DNS_CLIENTS),
             "detail": detail,
         }
         existing = list(r.get("signals") or [])
