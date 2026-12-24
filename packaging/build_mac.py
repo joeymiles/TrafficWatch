@@ -92,6 +92,7 @@ def add_info() -> None:
         "CFBundlePackageType": "APPL",
         "CFBundleShortVersionString": common.version(),
         "CFBundleVersion": common.version(),
+        "NSHumanReadableCopyright": "Copyright © 2026 Joey Miles",
         "LSMinimumSystemVersion": OLDEST_MACOS,
         "NSHighResolutionCapable": True,
         # The window shows a page that the app serves on this computer only.
