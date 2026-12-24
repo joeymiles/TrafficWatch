@@ -363,13 +363,14 @@ function Invoke-AdminWork {
     "`$env:PSModulePath = [IO.Path]::Combine(`$home51, 'Modules')`n" +
     "`$env:PATH = [Environment]::GetFolderPath('System')`n" +
     "`$DryRun = `$false`n" +
-    "`$DataDir = '" + $DataDir.Replace("'", "''") + "'`n" +
+    # As base64, because PowerShell also ends a quoted text at a curly quote, which a folder name may have.
+    "`$DataDir = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('" + [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($DataDir)) + "'))`n" +
     "function Note([string]`$Text) {}`n"
   foreach ($step in $steps) { $code += "function $step {" + (Get-Item "function:$step").Definition + "}`n" }
   foreach ($step in $steps) { $code += "try { $step } catch {}`n" }
   $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($code))
   try {
-    $p = Start-Process -FilePath (Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe') -Verb RunAs -WindowStyle Hidden -PassThru -Wait -ArgumentList @('-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', $encoded)
+    $p = Start-Process -FilePath ([IO.Path]::Combine([Environment]::GetFolderPath('System'), 'WindowsPowerShell\v1.0\powershell.exe')) -Verb RunAs -WindowStyle Hidden -PassThru -Wait -ArgumentList @('-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', $encoded)
     Note ("Removed what needs an administrator (exit {0})" -f $p.ExitCode)
     return $true
   } catch {
