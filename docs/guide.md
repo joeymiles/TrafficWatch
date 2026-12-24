@@ -20,7 +20,7 @@ Get the file for your computer from the [Releases page](https://github.com/joeym
 2. Leave **Show places on the globe** on if you want the map. It downloads about 60 MB of free map data.
 3. Choose **Install**, then **Finish**.
 
-Windows may say that it protected your PC, because it does not know this file yet. Check that you got the file from the page above, then choose **More info** and **Run anyway**.
+Windows may say that it protected your PC. That is because the file has no paid signature that tells Windows who made it. Check that you got the file from the page above, then choose **More info** and **Run anyway**. On some Windows 11 computers a feature named Smart App Control blocks such files and offers no way past it. Traffic Watch cannot be installed there for now.
 
 ### Mac
 
