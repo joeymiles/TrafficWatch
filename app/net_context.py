@@ -8,6 +8,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import socket
 import subprocess
 try:
     from ps51_env import clean_ps51_env
@@ -20,6 +21,8 @@ except Exception:  # pragma: no cover
 import threading
 import time
 from typing import Any
+
+import psutil
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 DATA_DIR = os.path.normpath(os.path.join(ROOT, "..", "data"))
@@ -37,6 +40,10 @@ _last_fp: str | None = None
 _trust: dict[str, str] = {}  # name_hash -> trusted|untrusted
 _initialized = False
 _POLL_MIN = 15.0
+_FULL_LOOK_SEC = 300.0  # sooner when a link or address changes
+_busy = False
+_changed_waiting = False
+_last_links: tuple | None = None
 _last_poll = 0.0
 
 
@@ -83,6 +90,8 @@ def set_trust(name_hash: str, state: str) -> dict[str, Any]:
     with _lock:
         _trust[h] = st
         _save_trust()
+        if _last.get("primary_hash") == h:
+            _last.update(trust=st, untrusted=st == "untrusted")  # show it at once
     return {"ok": True, "name_hash": h, "state": st}
 
 
@@ -263,6 +272,11 @@ def poll(*, force: bool = False) -> tuple[dict[str, Any], bool]:
         if not force and _last and (now - _last_poll) < _POLL_MIN:
             return dict(_last), False
     raw = _poll_windows()
+    if os.name == "nt" and not raw.get("ok"):
+        # A slow or failed look is not a network change; keep the last good one.
+        with _lock:
+            _last_poll = now
+            return dict(_last) or _ui_view(raw), False
     ui = _ui_view(raw)
     fp = _fingerprint(raw)
     changed = False
@@ -275,6 +289,54 @@ def poll(*, force: bool = False) -> tuple[dict[str, Any], bool]:
     ui["changed"] = changed
     ui["fp"] = fp
     return dict(ui), changed
+
+
+def _links() -> tuple:
+    """Cheap picture of the network links: a change here means it is worth a full look."""
+    try:
+        up = psutil.net_if_stats()
+        return tuple(sorted(
+            (nic, a.address)
+            for nic, addrs in psutil.net_if_addrs().items()
+            if nic in up and up[nic].isup
+            for a in addrs
+            if a.family == socket.AF_INET
+        ))
+    except (OSError, psutil.Error):
+        return ()
+
+
+def _look() -> None:
+    global _busy, _changed_waiting
+    try:
+        _, changed = poll(force=True)
+        with _lock:
+            _changed_waiting = _changed_waiting or changed
+    except Exception as exc:
+        print(f"  Net context: check failed: {type(exc).__name__}", flush=True)
+    finally:
+        with _lock:
+            _busy = False
+
+
+def poll_soon() -> tuple[dict[str, Any], bool]:
+    """Last known context, at once. A full look starts PowerShell, so it runs aside."""
+    global _busy, _changed_waiting, _last_links
+    init()
+    links = _links()
+    now = time.time()
+    with _lock:
+        due = links != _last_links or now - _last_poll >= _FULL_LOOK_SEC
+        start = due and not _busy and now - _last_poll >= _POLL_MIN
+        if start:
+            _busy = True
+            _last_links = links
+        changed, _changed_waiting = _changed_waiting, False
+        ctx = dict(_last or {})
+    if start:
+        threading.Thread(target=_look, name="tw-net-context", daemon=True).start()
+    ctx["changed"] = changed
+    return ctx, changed
 
 
 def current() -> dict[str, Any]:
@@ -309,7 +371,7 @@ def _machine_alert_row(signals: list[dict[str, Any]]) -> dict[str, Any]:
 
 def attach_context(rows: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     """Attach net_context to snapshot; emit net_context_change on switch."""
-    ctx, changed = poll()
+    ctx, changed = poll_soon()
     if changed:
         ssid_h = ctx.get("wifi_ssid_hash") or ""
         # Privacy: never put plain SSID into alert/event detail (hash only, same as net_trust)

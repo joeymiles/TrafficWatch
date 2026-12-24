@@ -26,8 +26,8 @@ _initialized = False
 
 def _connect() -> sqlite3.Connection:
     global _conn
-    os.makedirs(DATA_DIR, exist_ok=True)
     if _conn is None:
+        os.makedirs(DATA_DIR, exist_ok=True)
         c = sqlite3.connect(DB_PATH, check_same_thread=False, timeout=5.0)
         c.row_factory = sqlite3.Row
         c.execute("PRAGMA journal_mode=WAL")
