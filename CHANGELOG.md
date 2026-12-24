@@ -4,7 +4,7 @@
 
 - A setup file for Windows. It needs no Python and no administrator password, and installs for the person who runs it. Remove Traffic Watch from Windows Settings or with **Settings > Uninstall...**: that also clears its firewall blocks and their timers, and asks before it deletes the history.
 - An installed copy keeps its history and settings in the user's data folder, apart from the program, so an update cannot touch them. A copy run from its own folder still keeps them in `data/`.
-- The globe credits DB-IP for the map data.
+- The map data downloads in the background, so the window opens at once. If you skipped it, the globe now offers it. The globe credits DB-IP for the map data.
 
 ## 1.7.2
 

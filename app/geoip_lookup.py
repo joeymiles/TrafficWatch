@@ -10,6 +10,7 @@ import os
 import json
 import shutil
 import tempfile
+import threading
 import time
 import urllib.request
 from datetime import datetime, timezone
@@ -166,19 +167,57 @@ def open_reader() -> tuple[bool, str]:
         import geoip2.database
 
         if not MMDB_PATH.exists():
-            if not geo_download_allowed():
-                _reader_error = "MMDB missing; download skipped"
-                return False, _reader_error
-            ok, msg = download_dbip_lite()
-            if not ok:
-                _reader_error = msg
-                return False, msg
+            _reader_error = "MMDB missing"
+            return False, _reader_error
         _reader = geoip2.database.Reader(str(MMDB_PATH))
         _reader_error = None
         return True, "opened"
     except Exception as e:
         _reader_error = str(e)
         return False, str(e)
+
+
+_download: threading.Thread | None = None
+_download_failed = False
+_download_lock = threading.Lock()
+
+
+def map_state() -> str:
+    """ready, downloading, failed or missing: what the page says about the map data."""
+    if _reader is not None:
+        return "ready"
+    if _download is not None and _download.is_alive():
+        return "downloading"
+    return "failed" if _download_failed else "missing"
+
+
+def start_download() -> None:
+    """Fetch the map data in the background, because it can take minutes."""
+    global _download
+
+    def work() -> None:
+        global _download_failed
+        ok, msg = download_dbip_lite()
+        if ok:
+            ok, msg = open_reader()
+        _download_failed = not ok
+        if ok:
+            # Addresses seen before the map data came were remembered as unknown.
+            for ip in [ip for ip, hit in list(_cache.items()) if hit.get("source") == "miss"]:
+                _cache.pop(ip, None)
+        print(f"  GeoIP: {'ready' if ok else msg}", flush=True)
+
+    with _download_lock:
+        if map_state() not in ("ready", "downloading"):
+            _download = threading.Thread(target=work, name="tw-map-data", daemon=True)
+            _download.start()
+
+
+def accept_download() -> None:
+    """The user asked for the map data, so an earlier no is over."""
+    GEO_SKIP_PATH.unlink(missing_ok=True)
+    set_allow_download(True)
+    start_download()
 
 
 def _from_mmdb(ip: str) -> dict[str, Any] | None:
@@ -617,12 +656,17 @@ def detect_public_home() -> dict[str, Any]:
 def init_geo(detect_home: bool = False, allow_download: bool = True) -> dict[str, Any]:
     """Load MMDB. Public IP lookup is opt-in (detect_home=False by default).
 
-    allow_download=False or data/geo.skip must run BEFORE any MMDB download.
+    allow_download=False or data/geo.skip stops the MMDB download. Only the Windows
+    setup and the start scripts ask about it; elsewhere the page does (accept_download).
     Soft-missing MMDB is OK (list works, fewer arcs).
     """
     set_allow_download(allow_download)
     load_disk_cache()
     ok, msg = open_reader()
+    asked_before_start = os.name == "nt" or not paths.INSTALLED
+    if not ok and asked_before_start and geo_download_allowed():
+        start_download()
+        msg = "downloading"
     ip_ok, ip_msg = open_ipinfo_reader()
     home = detect_public_home() if detect_home else approximate_home()
     return {

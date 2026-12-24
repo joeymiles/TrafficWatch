@@ -84,8 +84,8 @@ def ping() -> dict | None:
 
 def ours() -> list[dict]:
     text = powershell(
-        "@(Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -like '*\\Programs\\TrafficWatch\\*' -or "
-        "$_.CommandLine -like '*AppData\\Local\\TrafficWatch\\webview*' } | "
+        "@(Get-CimInstance Win32_Process | Where-Object { $_.ProcessId -ne $PID -and ($_.ExecutablePath -like '*\\Programs\\TrafficWatch\\*' -or "
+        "$_.CommandLine -like '*AppData\\Local\\TrafficWatch\\webview*') } | "
         "Select-Object Name, ProcessId, ExecutablePath) | ConvertTo-Json -Compress")
     found = json.loads(text or "[]")
     return found if isinstance(found, list) else [found]
@@ -172,8 +172,14 @@ def main() -> None:
     check("removal clears the AI app files", not AI_FILES.exists())
     check("removal keeps the history unless asked", (DATA / "history.sqlite").is_file())
 
-    install(setup, "")
+    install(setup, "map")
+    check("choosing the map data allows its download", not (DATA / "geo.skip").exists())
     open_app()
+    for _ in range(240):
+        if (DATA / "dbip-city-lite.mmdb").is_file():
+            break
+        time.sleep(1)
+    check("the map data arrives while the window is open", (DATA / "dbip-city-lite.mmdb").is_file())
     uninstall("/DELETEDATA=1")
     check("removal deletes the history when asked", not DATA.exists())
     check("nothing is left", not APP.exists() and not AI_FILES.exists() and not ours() and not listed())

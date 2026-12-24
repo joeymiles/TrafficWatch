@@ -477,6 +477,7 @@ def build_lite_snapshot() -> dict[str, Any]:
         "phase": "lite",
         "admin_limited": admin_limited,
         "system": limits.current(admin_limited),
+        "map_data": geoip_lookup.map_state(),
         "count": len(rows),
         "connections": rows,
         "home": home,
@@ -626,6 +627,7 @@ def build_snapshot() -> dict[str, Any]:
         "ts": time.time(),
         "admin_limited": admin_limited,
         "system": limits.current(admin_limited),
+        "map_data": geoip_lookup.map_state(),
         "count": len(rows),
         "connections": rows,
         "overview": overview,
@@ -1534,6 +1536,14 @@ def api_prefs_save():
     if isinstance(change.get("sysmon"), bool):
         sysmon.use(change["sysmon"])
     return jsonify({"ok": True, "prefs": prefs.save(**change)})
+
+
+@app.route("/api/map-data", methods=["POST"])
+@require_mutate_auth
+def api_map_data():
+    """The user pressed Download on the globe."""
+    geoip_lookup.accept_download()
+    return jsonify({"ok": True, "state": geoip_lookup.map_state()})
 
 
 # --- AI apps (ai_access.py). Reading needs the app's own key; answering a

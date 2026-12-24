@@ -66,3 +66,40 @@ def test_the_installed_cleanup_refuses_a_folder_that_is_not_installed(tw):
         capture_output=True, text=True, timeout=120)
     assert done.returncode == 1
     assert "Refusing to uninstall" in done.stdout
+
+
+@pytest.fixture
+def geo(tw, monkeypatch, tmp_path):
+    import geoip_lookup
+
+    for name, value in {"_reader": None, "_download": None, "_download_failed": False, "_allow_download": True, "_cache": {},
+                        "DATA_DIR": tmp_path, "GEO_SKIP_PATH": tmp_path / "geo.skip",
+                        "MMDB_PATH": tmp_path / "map.mmdb"}.items():
+        monkeypatch.setattr(geoip_lookup, name, value)
+    return geoip_lookup
+
+
+def test_map_data_downloads_only_after_a_yes(geo, monkeypatch):
+    asked = []
+    monkeypatch.setattr(geo, "download_dbip_lite", lambda: (asked.append(1), (False, "no network"))[1])
+    geo.GEO_SKIP_PATH.write_text("skipped")
+    geo.init_geo()
+    assert not asked and geo.map_state() == "missing"
+    geo.accept_download()
+    geo._download.join(5)
+    assert asked and geo.map_state() == "failed"
+    assert not geo.GEO_SKIP_PATH.exists()
+
+
+def test_map_data_that_arrives_later_fills_in_earlier_addresses(geo, monkeypatch):
+    def arrive():
+        monkeypatch.setattr(geo, "_reader", object())
+        return True, "ok"
+
+    monkeypatch.setattr(geo, "download_dbip_lite", lambda: (True, "ok"))
+    monkeypatch.setattr(geo, "open_reader", arrive)
+    geo._cache.update({"203.0.113.9": {"source": "miss"}, "10.0.0.1": {"source": "private"}})
+    geo.start_download()
+    geo._download.join(5)
+    assert geo.map_state() == "ready"
+    assert list(geo._cache) == ["10.0.0.1"]
