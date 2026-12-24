@@ -52,12 +52,14 @@ def add_python() -> None:
     # no environment variable, can add code to Traffic Watch.
     short = "".join(PYTHON.split(".")[:2])
     (folder / f"python{short}._pth").write_text(f"python{short}.zip\n.\nLib\\site-packages\n..\\app\n", encoding="ascii")
-    subprocess.run(
-        [sys.executable, "-m", "pip", "install", "--quiet", "--disable-pip-version-check", "--no-compile",
-         "--require-hashes", "--no-deps", "--only-binary", ":all:", "--no-binary", "proxy-tools",
-         "--target", str(folder / "Lib" / "site-packages"), "-r", str(HERE / "requirements-windows.txt")],
-        check=True,
-    )
+    # proxy-tools only exists as source. Build it with a checked setuptools, in an environment of its own.
+    subprocess.run([sys.executable, "-m", "venv", str(WORK / "venv")], check=True)
+    pip = [str(WORK / "venv" / "Scripts" / "python.exe"), "-m", "pip", "install", "--quiet",
+           "--disable-pip-version-check", "--require-hashes", "--no-deps", "--only-binary", ":all:"]
+    subprocess.run([*pip, "-r", str(HERE / "requirements-build.txt")], check=True)
+    subprocess.run([*pip, "--no-binary", "proxy-tools", "--no-build-isolation", "--no-compile",
+                    "--target", str(folder / "Lib" / "site-packages"),
+                    "-r", str(HERE / "requirements-windows.txt")], check=True)
     shutil.rmtree(folder / "Lib" / "site-packages" / "bin", ignore_errors=True)
 
 
