@@ -1,6 +1,7 @@
 """The same threats on Windows, macOS and Linux, and what each system says about them (Phase 6)."""
 from __future__ import annotations
 
+import hashlib
 import os
 import shutil
 import socket
@@ -215,6 +216,8 @@ def test_only_services_of_the_system_vouch_for_a_name(tw):
     fake = line.format("/user.slice/user-1000.slice/user@1000.service/app.slice/avahi-daemon.service")
     names = lambda text: [v["service"] for v in u.parse_ss(text).values()]  # noqa: E731
     assert names(real) == ["avahi-daemon"] and names(fake) == [None] and names(real + real) == [None]
+    for below in ("evil.scope/avahi-daemon.service", "evil.service/avahi-daemon.service"):
+        assert names(line.format("/system.slice/" + below)) != ["avahi-daemon"]
     if not WINDOWS:
         row = {"process": "avahi-daemon", "local_ip": "0.0.0.0", "exe": None}
         assert not signals._skip_new_listener(row, None, 4444)
@@ -240,6 +243,10 @@ def test_swapping_the_file_does_not_hide_a_program(tw, monkeypatch):
             on_disk = unix_sign.check(path, 20)
             assert on_disk["signed"] is MAC
             assert signals.is_unsigned(signals._of_running(child.pid, path, on_disk))
+            if not MAC:
+                shown = signals._hash_of_running(child.pid, path)["sha256"]
+                assert shown == hashlib.sha256(Path(f"/proc/{child.pid}/exe").read_bytes()).hexdigest()
+                assert shown != hashlib.sha256(Path(path).read_bytes()).hexdigest()
             os.unlink(path)
             assert MAC or signals.is_unsigned(signals._of_running(child.pid, path, {"status": "missing"}))
     finally:
@@ -253,8 +260,8 @@ def test_swapping_the_file_does_not_hide_a_program(tw, monkeypatch):
 def test_genuine_running_program_stays_signed(tw):
     import unix_sign
 
-    on_disk = {"signed": True}
-    assert unix_sign.mac_running(1, "/sbin/launchd", on_disk) is on_disk
+    running = unix_sign.mac_running(1, "/sbin/launchd")
+    assert running["signed"] is True and running["publisher"] == "Apple"
     assert unix_sign.check("/sbin/launchd", 20)["publisher"] == "Apple"
 
 

@@ -170,10 +170,12 @@ def anyone_can_write(path: str) -> bool:
     while True:
         try:
             st = os.stat(folder)
-            if st.st_uid != 0 or st.st_mode & 0o002:
+            if st.st_uid != 0 or st.st_mode & 0o002 or (st.st_mode & 0o020 and st.st_gid != 0):
                 return True
-        except OSError:
+        except FileNotFoundError:
             pass
+        except OSError:
+            return True
         if folder in ("/", ""):
             return False
         folder = os.path.dirname(folder)

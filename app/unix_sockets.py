@@ -175,10 +175,9 @@ def _service(line: str) -> str | None:
     m = _UNIT.search(line)
     if not m or not m[1].startswith("/system.slice/"):
         return None
-    for part in reversed(m[1].split("/")):
-        if part.endswith(".service") and not part.startswith("user@"):
-            return part[: -len(".service")].split("@")[0] or None
-    return None
+    # systemd itself makes the first part that is not a slice. A program can add its own below it.
+    unit = next((part for part in m[1].split("/")[1:] if not part.endswith(".slice")), "")
+    return unit[: -len(".service")].split("@")[0] or None if unit.endswith(".service") else None
 
 
 def key(proto: str, local: Any, remote: Any) -> tuple:
