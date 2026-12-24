@@ -384,6 +384,7 @@
     const listBody = document.getElementById("list-body");
     if (listBody) listBody.style.display = open ? "" : "none";
     if (listTabs) listTabs.style.display = open ? "" : "none";
+    showBoxesInUse();
     requestAnimationFrame(() => {
       requestAnimationFrame(() => {
         try { window.dispatchEvent(new Event("resize")); } catch (_) {}
@@ -740,6 +741,12 @@
     return next;
   }
 
+  /** Which checkboxes do something for this direction. The others are gray and ignored. */
+  function boxesInUse(dir) {
+    const outgoing = dir !== "inbound" && dir !== "listen";
+    return { established: outgoing, hidePrivate: outgoing, mapped: dir !== "listen" };
+  }
+
   function passes(c) {
     const procQ = (fProcess.value || "").trim().toLowerCase();
     const countryQ = (fCountry.value || "").trim().toLowerCase();
@@ -760,21 +767,20 @@
         String(c.local_port || "").includes(p);
       if (!match) return false;
     }
-    // Direction filter; Inbound/Listening auto-ignore Hide private + Established
     const dirMode = dirFilter || "all";
-    const relaxPrivateEst = dirMode === "inbound" || dirMode === "listen";
+    const use = boxesInUse(dirMode);
     if (dirMode === "outbound" && c.direction !== "outbound") return false;
     if (dirMode === "inbound" && c.direction !== "inbound") return false;
     if (dirMode === "listen" && c.direction !== "listen" && (c.status || "").toUpperCase() !== "LISTEN") return false;
 
-    const useEstablished = fEstablished.checked && !relaxPrivateEst;
-    const useHidePrivate = fHidePrivate.checked && !relaxPrivateEst;
+    const useEstablished = fEstablished.checked && use.established;
+    const useHidePrivate = fHidePrivate.checked && use.hidePrivate;
     if (useEstablished) {
       const st = (c.status || "").toUpperCase();
       if (c.proto === "TCP" && st !== "ESTABLISHED") return false;
       if (c.proto === "UDP" && !c.remote_ip) return false;
     }
-    if (fMapped.checked && (c.lat == null || c.lon == null)) return false;
+    if (fMapped.checked && use.mapped && (c.lat == null || c.lon == null)) return false;
     if (useHidePrivate && c.private_remote) return false;
     if (useHidePrivate && c.direction === "listen") return false;
     return true;
@@ -852,6 +858,33 @@
       const on = btn.getAttribute("data-dir") === dirFilter;
       btn.classList.toggle("active", on);
     });
+    showBoxesInUse();
+  }
+
+  /** Gray out a checkbox that changes nothing on screen now, and say why on hover. */
+  function showBoxesInUse() {
+    const use = boxesInUse(dirFilter);
+    const listClosed = !!mainLayout && mainLayout.classList.contains("sidebar-collapsed");
+    [[fEstablished, use.established], [fMapped, use.mapped, true], [fHidePrivate, use.hidePrivate, true]].forEach(([box, used, listOnly]) => {
+      const why = !used ? "No effect on " + (dirFilter === "listen" ? "Listen" : "In") + ". "
+        : listOnly && listClosed ? "Only changes the list, which is closed now. " : "";
+      const label = box.closest("label");
+      label.dataset.about = label.dataset.about || label.title;
+      box.disabled = !!why;
+      label.classList.toggle("off", !!why);
+      label.title = why + label.dataset.about;
+    });
+  }
+
+  /** One short line when In or Listen leaves the globe without lines. */
+  function globeNote(filtered, mapped) {
+    if (!latest.length || (dirFilter !== "inbound" && dirFilter !== "listen")) return "";
+    if (dirFilter === "listen") return "Listening programs are waiting for a connection, so there is no line to draw. They are in the list.";
+    const here = (c) => !focusProc || c.process === focusProc;
+    if (mapped.some(here)) return "";
+    if (!latest.some((c) => c.direction === "inbound")) return "No one is connecting in right now.";
+    if (!filtered.some(here)) return "No incoming connection matches your filters.";
+    return "Incoming connections have no known place on the map. They are in the list.";
   }
 
   function loadHomeFromLS() {
@@ -1448,9 +1481,8 @@
         filterHint.innerHTML = `<span>No listening sockets in this snapshot.</span>`;
       } else {
         filterHint.innerHTML = `<span>Listening rows exist but other filters hid them.</span>
-          <button type="button" class="btn btn-xs" id="filter-hint-fix">Clear Mapped / search</button>`;
+          <button type="button" class="btn btn-xs" id="filter-hint-fix">Clear search</button>`;
         filterHint.querySelector("#filter-hint-fix")?.addEventListener("click", () => {
-          fMapped.checked = false;
           fProcess.value = "";
           fCountry.value = "";
           fPort.value = "";
@@ -1564,9 +1596,12 @@
     for (const c of mapped) c._key = rowKey(c);
     withMap((M) => {
       if (M.setProcessFilter) M.setProcessFilter(focusProc);
-      M.upsert(mapped);
+      M.upsert(mapped, passes);
       M.setSelected(selectedKey);
     });
+    const note = document.getElementById("globe-note");
+    note.textContent = globeNote(filtered, mapped);
+    note.classList.toggle("hidden", !note.textContent);
 
     if (topTalkers && topTalkers.length) {
       chipTalkers.textContent =
