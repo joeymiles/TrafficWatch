@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.4
+
+- The arrow on the collapsed Live connections panel no longer covers the first letter.
+
 ## 1.3.3
 
 - Every launch opens on **All** connections. The Listen filter used to be remembered, and it has nothing to draw, so the globe opened empty.

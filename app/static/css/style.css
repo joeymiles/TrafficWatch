@@ -451,7 +451,7 @@ body::before {
   isolation: isolate;
 }
 /* Collapsed rail: full-height hit target. Avoid writing-mode on the <button>
-   (Edge/WebView2 often breaks re-expand hit-testing). Rotate an inner label only. */
+   (Edge/WebView2 often breaks re-expand hit-testing). Turn the inner label only. */
 .layout.sidebar-collapsed .accordion-toggle {
   writing-mode: horizontal-tb;
   flex-direction: column;
@@ -477,16 +477,14 @@ body::before {
 }
 .layout.sidebar-collapsed .accordion-toggle h2 {
   display: block;
-  /* transform rotate — not writing-mode — so the button box stays normal */
-  writing-mode: horizontal-tb;
-  transform: rotate(90deg);
-  transform-origin: center center;
+  /* Vertical text takes up its real height, so the arrow above never overlaps it */
+  writing-mode: vertical-rl;
   white-space: nowrap;
   font-size: 0.78rem;
   letter-spacing: 0.06em;
   color: var(--muted);
   flex: 0 0 auto;
-  margin: 3.2rem 0 0 0;
+  margin: 0;
   pointer-events: none;
   user-select: none;
 }
@@ -1851,7 +1849,7 @@ tbody tr .proc-wrap { display: flex; align-items: flex-start; justify-content: s
 
 /* #357 follow-up 2: Joey screenshot review */
 /* Collapsed rail: Michroma is wide, so the rotated title needs a smaller size to fit. */
-.layout.sidebar-collapsed .accordion-toggle h2 { font-size: 0.5rem; letter-spacing: 0.12em; margin-top: 2.6rem; }
+.layout.sidebar-collapsed .accordion-toggle h2 { font-size: 0.5rem; letter-spacing: 0.12em; }
 /* Inspect: align the Risk label with the other labels; keep long values inside their box with Copy at the right. */
 .inspect-trust-label { min-width: 7.5rem; margin-right: 0.75rem; }
 .copy-field { flex-wrap: nowrap; align-items: flex-start; }
