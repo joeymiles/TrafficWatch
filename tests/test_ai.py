@@ -257,6 +257,12 @@ def test_older_ipv6_alerts_hide_the_address(ai):
     assert ai_view.alert(a)["remote"] == "2607:f8b0::1"
     a["payload"].pop("at_home")
     assert "2607" not in json.dumps(ai_view.alert(a, full=True))
+    # Seeing it again does not bring the address back.
+    alerts.process([row(remote_ip="2607:f8b0::1", intel=LISTED)], time.time())
+    alerts._alerts[a["id"]]["payload"].pop("at_home")
+    alerts.process([row(remote_ip="2607:f8b0::1", intel=LISTED)], time.time() + 5)
+    assert "2607" not in json.dumps(ai_view.alert(alerts.get(a["id"]), full=True))
+    alerts.forget_all()
 
 
 def test_public_addresses_are_shown(ai):

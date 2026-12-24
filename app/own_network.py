@@ -22,7 +22,9 @@ def current() -> list[Any]:
                 try:
                     ip = ipaddress.ip_address(str(a.address).split("%")[0])
                     size = 64 if ip.version == 6 else (a.netmask or 32)
-                    _seen[ipaddress.ip_network(f"{ip}/{size}", strict=False)] = None
+                    net = ipaddress.ip_network(f"{ip}/{size}", strict=False)
+                    _seen.pop(net, None)  # to the end, so the oldest one is dropped first
+                    _seen[net] = None
                 except ValueError:
                     continue
         while len(_seen) > MAX_SEEN:
