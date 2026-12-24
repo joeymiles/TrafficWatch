@@ -146,8 +146,8 @@ def test_rare_and_many_lookups_need_no_windows(tw):
     import program_names
 
     chrome = "chrome.exe" if WINDOWS else "Google Chrome Helper" if MAC else "chrome"
-    assert program_names.is_browser({"process": chrome})
-    assert not program_names.is_browser({"process": "updater"})
+    assert program_names.is_browser({"process": chrome, "exe": "/opt/x/" + chrome})
+    assert not program_names.is_browser({"process": "updater", "exe": "/opt/x/updater"})
 
 
 def test_remote_control_tool_is_known_by_its_name_here(tw):
@@ -222,7 +222,55 @@ def test_only_services_of_the_system_vouch_for_a_name(tw):
         row = {"process": "avahi-daemon", "local_ip": "0.0.0.0", "exe": None}
         assert not signals._skip_new_listener(row, None, 4444)
         assert signals._skip_new_listener({**row, "system_service": True}, None, 4444)
+        signed = {"signed": True, "publisher": "Apple" if MAC else "avahi-daemon package"}
+        genuine = {**row, "exe": "/usr/sbin/avahi-daemon"}
+        assert signals._skip_new_listener(genuine, 77, 4444, signed)
+        assert not signals._skip_new_listener(genuine, 77, 4444, {"signed": False})
+        assert not signals._skip_new_listener({**row, "exe": "/usr/bin/python3.12"}, 77, 4444, signed)
+        if MAC:
+            assert not signals._skip_new_listener(genuine, 77, 4444, {**signed, "publisher": "Some Maker"})
         assert not signals._skip_new_listener({**row, "process": "svchost.exe"}, 77, 4444)
+
+
+@pytest.mark.skipif(not LINUX, reason="only Linux lets a program rename itself like this")
+def test_a_script_that_calls_itself_after_a_system_program_is_noticed(tw, monkeypatch):
+    import connections
+    import signals
+
+    script = (
+        "import ctypes,socket,sys,time\n"
+        "ctypes.CDLL(None).prctl(15, b'cupsd', 0, 0, 0)\n"
+        "s=socket.socket(); s.bind(('0.0.0.0',0)); s.listen(); print('up',flush=True); time.sleep(60)\n"
+    )
+    child = subprocess.Popen(["/usr/bin/python3", "-c", script], stdout=subprocess.PIPE)
+    try:
+        assert child.stdout.readline().strip() == b"up"
+        rows, _ = connections.collect_connections(include_udp=True)
+        mine = next(r for r in rows if r["pid"] == child.pid)
+        assert mine["process"] == "cupsd"
+        monkeypatch.setattr(signals, "get_authenticode", lambda path, enqueue=True: {
+            "signed": True, "status": "Valid", "publisher": "python3 package", "kind": "package"})
+        monkeypatch.setattr(signals, "_listeners_primed", True)
+        monkeypatch.setattr(signals, "_known_listeners", set())
+        monkeypatch.setattr(signals, "_LOCAL_EPHEMERAL_MIN", 65536)
+        assert "new_listener" in _signs(signals.attach_signals([mine])[0])
+    finally:
+        child.kill()
+        child.wait()
+
+
+@unix_only
+def test_a_borrowed_browser_name_buys_nothing(tw):
+    import doh_detect
+    import program_names
+
+    name = "firefox" if LINUX else "Google Chrome Helper"
+    row = {"process": name, "exe": "/usr/bin/python3.12", "remote_ip": "1.1.1.1", "remote_port": 443}
+    assert not program_names.is_browser(row) and not program_names.is_browser({**row, "exe": None})
+    assert doh_detect.attach_doh_signals([dict(row)])[0].get("doh_flag")
+    assert not doh_detect.attach_doh_signals([{**row, "exe": "/opt/x/" + name}])[0].get("doh_flag")
+    # A name cannot hide a tool either.
+    assert program_names.is_any({"process": "cupsd", "exe": "/usr/bin/bash"}, program_names.BORROWED_TOOLS)
 
 
 @unix_only

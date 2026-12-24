@@ -88,8 +88,6 @@ _ALLOW_SUFFIXES = (
     "teams.microsoft.com",
 )
 
-_BROWSER_NAMES = program_names.BROWSERS
-
 _LABEL_RE = re.compile(r"^[a-z0-9\-]+$", re.I)
 _HEXISH_RE = re.compile(r"^[a-f0-9]{12,}$", re.I)
 # IP-encoding / CDN hyphen-digit labels (ec2-54-12-34-56, a23-45-67-89, r4---sn-...)
@@ -337,8 +335,7 @@ def _burst_pids(rows: list[dict[str, Any]]) -> dict[int, list[str]]:
         pid = r.get("pid")
         if pid is None:
             continue
-        pname = (r.get("process") or "").lower()
-        if pname in _BROWSER_NAMES:
+        if program_names.is_browser(r):
             browser_pids.add(int(pid))
             continue
         for n in r.get("dns_queries") or []:
@@ -411,10 +408,9 @@ def attach_dns_signals(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
         # dns_burst
         pid = r.get("pid")
-        pname = (r.get("process") or "").lower()
         if (
             pid is not None
-            and pname not in _BROWSER_NAMES
+            and not program_names.is_browser(r)
             and "dns_burst" not in existing
             and int(pid) in burst
         ):
