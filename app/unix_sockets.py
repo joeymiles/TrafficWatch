@@ -73,15 +73,18 @@ _MAC_ROW = re.compile(
     r"^(?P<proto>(?:tcp|udp)(?P<ver>46|4|6))\s+\d+\s+\d+\s+(?P<local>\S+)\s+(?P<remote>\S+)\s+"
     r"(?:(?P<state>[A-Z][A-Z_0-9]+)\s+)?(?P<rx>\d+)\s+(?P<tx>\d+)\s+\d+\s+\d+\s+"
     # A program can pick a name that breaks the line. Its connection must still show.
-    r"(?:(?P<name>.*?):(?P<pid>\d+)\s+[0-9a-f]{5}\s)?"
+    r"(?:(?P<name>.*):(?P<pid>\d+)\s+[0-9a-f]{5}\s)?"
 )
 _MAC_STATES = {
     "SYN_RCVD": "SYN_RECV", "SYN_RECEIVED": "SYN_RECV", "FIN_WAIT_1": "FIN_WAIT1", "FIN_WAIT_2": "FIN_WAIT2",
     "CLOSED": "CLOSE", "ESTAB": "ESTABLISHED",
 }
-_TOP_PROGRAM = re.compile(r"^[\d:.]+,(?P<name>.*)\.(?P<pid>\d+),,,")
+# A program picks its own name, so a name can look like the start of a line or hold a line
+# break. The whole line has to fit, and the last number in front of the columns is the real one.
+_TOP_TIME = r"^\d\d:\d\d:\d\d\.\d{6},"
+_TOP_PROGRAM = re.compile(_TOP_TIME + r"(?P<name>.*)\.(?P<pid>\d+),,,(?:\d+,){5},{11}$")
 _TOP_ROW = re.compile(
-    r"^[\d:.]+,(?P<proto>tcp|udp|quic)(?P<ver>46|4|6) (?P<local>[^,]*?)<->(?P<remote>[^,]*),"
+    _TOP_TIME + r"(?P<proto>tcp|udp|quic)(?P<ver>46|4|6) (?P<local>[^,]*?)<->(?P<remote>[^,]*),"
     r"[^,]*,(?P<state>[^,]*),(?P<rx>\d*),(?P<tx>\d*),"
 )
 
@@ -168,9 +171,9 @@ def _linux_address(text: str) -> Address | None:
 
 
 def _service(line: str) -> str | None:
-    """snapd for .../system.slice/snapd.service. Only services: a login session says nothing."""
+    """snapd for /system.slice/snapd.service. Any user can name services of their own, elsewhere."""
     m = _UNIT.search(line)
-    if not m:
+    if not m or not m[1].startswith("/system.slice/"):
         return None
     for part in reversed(m[1].split("/")):
         if part.endswith(".service") and not part.startswith("user@"):
@@ -193,8 +196,9 @@ def parse_ss(text: str) -> dict[tuple, dict[str, Any]]:
             continue
         used = {k: int(v) for k, v in _USED.findall(line)}
         counted = p[0] == "tcp" and remote is not None
-        out[key(p[0], local, remote)] = {
-            "service": _service(line),
+        at = key(p[0], local, remote)
+        out[at] = {
+            "service": _service(line) if at not in out else None,  # listed twice: do not guess
             "received": used.get("received", 0) if counted else None,
             "sent": used.get("sent", used.get("acked", 0)) if counted else None,
         }

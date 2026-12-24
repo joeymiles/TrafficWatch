@@ -135,7 +135,7 @@ _SUSPICIOUS_PATH_RES = [
     re.compile(r"(?i)\\appdata\\roaming\\[^\\]+\\[^\\]+\.exe$"),
     re.compile(r"(?i)\\appdata\\local\\[^\\]+\\[^\\]+\.exe$"),
     # macOS and Linux: folders that any program may write to, or that downloads land in
-    re.compile(r"^(/private)?(/var)?/tmp/(?!\.mount_[^/]+/)"),  # .mount_ is a running AppImage
+    re.compile(r"^(/private)?(/var)?/tmp/"),
     re.compile(r"^/dev/shm/|^/run/user/\d+/(?!doc/)"),
     re.compile(r"^(/private)?/var/folders/[^/]+/[^/]+/[TC]/"),
     re.compile(r"^/(Users|home)/[^/]+/Downloads/|^/Users/Shared/|^/root/Downloads/"),
@@ -210,13 +210,13 @@ def _skip_new_listener(r: dict[str, Any], pid, lport, auth: dict[str, Any] | Non
     pname = (r.get("process") or r.get("name") or "").strip().lower()
     bare = pname[:-4] if pname.endswith(".exe") else pname
     sys_bares = {x[:-4] if x.endswith(".exe") else x for x in _SYSTEM_LISTENER_NAMES}
-    if pname in _SYSTEM_LISTENER_NAMES or bare in sys_bares or bare + ".exe" in _SYSTEM_LISTENER_NAMES:
+    if unix_sockets.WINDOWS and (pname in _SYSTEM_LISTENER_NAMES or bare in sys_bares or bare + ".exe" in _SYSTEM_LISTENER_NAMES):
         return True
     if not unix_sockets.WINDOWS and pname in program_names.SYSTEM_LISTENERS:
-        # Anyone can use such a name, so a file that can be checked has to be genuine.
-        if not r.get("exe") or (auth or {}).get("signed") is True:
+        # Anyone can use such a name, so the file has to be genuine, or systemd has to vouch for it.
+        if (auth or {}).get("signed") is True or r.get("system_service") is True:
             return True
-    if bare == "svchost" or pname in ("svchost.exe", "svchost"):
+    if unix_sockets.WINDOWS and bare == "svchost" or unix_sockets.WINDOWS and pname in ("svchost.exe", "svchost"):
         return True
     try:
         port_i = int(lport) if lport is not None else -1
@@ -696,8 +696,34 @@ def _suspicious_path(path: str | None) -> bool:
         return False
     for rx in _SUSPICIOUS_PATH_RES:
         if rx.search(path):
-            return True
+            return not _running_appimage(path)
     return False
+
+
+def _running_appimage(path: str) -> bool:
+    """An AppImage mounts itself in /tmp while it runs. A folder with such a name is not enough."""
+    m = re.match(r"^/tmp/\.mount_[^/\s\\]+", path)
+    if not m or not unix_sockets.LINUX:
+        return False
+    try:
+        with open("/proc/self/mounts", encoding="utf-8", errors="replace") as f:
+            return any(p[1] == m[0] and p[2].startswith("fuse") for p in map(str.split, f) if len(p) > 2)
+    except OSError:
+        return False
+
+
+def _of_running(pid: int, exe: str, auth: dict[str, Any] | None) -> dict[str, Any] | None:
+    """Who made the program that runs, when its file is no longer the one it started from."""
+    if unix_sockets.MAC:
+        return unix_sign.mac_running(pid, exe, auth) if auth and auth.get("signed") is True else auth
+    if not proc_table.replaced(pid):
+        return auth
+    out = {"signed": None, "status": "unknown", "publisher": None, "issuer": None, "expired": None,
+           "path": exe, "kind": "package", "error": "its file was replaced while it was running"}
+    if proc_table.anyone_can_write(exe):
+        # An update by the package manager, or a container, does not look like this.
+        out.update(signed=False, status="NotSigned", error="its file was removed or replaced while it was running")
+    return out
 
 
 def _parent_name(pid: int | None) -> str | None:
@@ -879,12 +905,7 @@ def attach_signals(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
         pid = r.get("pid")
         exe = exe_by_pid.get(pid) if pid else None
         if exe:
-            auth = auth_by_path.get(exe)
-            if proc_table.replaced(pid):
-                # The file has changed since the program started, so it says nothing about the program.
-                auth = {"signed": None, "status": "unknown", "publisher": None, "issuer": None,
-                        "expired": None, "path": exe, "kind": "package",
-                        "error": "its file was replaced while it was running"}
+            auth = _of_running(pid, exe, auth_by_path.get(exe))
         else:
             # System / access-denied / no path: never fake "unverified"
             pname = (r.get("process") or r.get("name") or "").strip().lower()
@@ -1183,9 +1204,10 @@ def attach_signals(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
         # Tier 0: SHA-256 + new_binary_network / hash_changed_same_publisher
         sha_info = None
-        if tw_exe_hash and exe and not proc_table.replaced(pid):
+        swapped = proc_table.replaced(pid)
+        if tw_exe_hash and exe:
             try:
-                sha_info = tw_exe_hash.get_hash(exe)
+                sha_info = tw_exe_hash.get_hash(f"/proc/{pid}/exe" if swapped else exe)
             except Exception:
                 sha_info = None
         if sha_info:
@@ -1193,7 +1215,8 @@ def attach_signals(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
             r["exe_sha256_short"] = sha_info.get("short")
             pub = (auth or {}).get("publisher") if auth else None
             try:
-                changed = tw_exe_hash.note_path_hash(exe, sha_info.get("sha256"), pub)
+                # The old copy of an updated program is not a change of the file.
+                changed = None if swapped else tw_exe_hash.note_path_hash(exe, sha_info.get("sha256"), pub)
             except Exception:
                 changed = None
             has_net = bool(r.get("remote_ip")) and not r.get("private_remote")
@@ -1388,6 +1411,8 @@ def enrich_process_detail(detail: dict[str, Any]) -> dict[str, Any]:
             if auth2 and not _auth_busy(auth2):
                 auth = auth2
                 break
+    if exe and detail.get("pid"):
+        auth = _of_running(int(detail["pid"]), exe, auth)
     detail["authenticode"] = auth
     detail["publisher_hint"] = publisher_hint(auth)
     if tw_exe_hash and exe:

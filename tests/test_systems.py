@@ -114,7 +114,7 @@ def test_program_without_a_maker_in_a_temporary_folder(al, intruder, monkeypatch
     call, _ = _seen(*intruder, monkeypatch)
     monkeypatch.setattr(signals, "_beacon_flagged_remotes", lambda current, now: {("8.8.4.4", 443)})
     call = signals.attach_signals([call])[0]
-    assert {"suspicious_path", "beacon"} <= _signs(call)
+    assert "beacon" in _signs(call) and _signs(call) & {"suspicious_path", "combined_threat"}
     import alerts
 
     assert alerts.signature(call["authenticode"]) == "unsigned"
@@ -191,6 +191,71 @@ def test_every_socket_of_this_computer_is_listed(tw, intruder):
     rows, limited = connections.collect_connections(include_udp=True)
     assert rows and not limited
     assert any(r["pid"] == intruder[0].pid for r in rows)
+
+
+def test_a_program_cannot_name_itself_after_another(tw):
+    import unix_sockets as u
+
+    row = "08:23:50.833101,tcp4 1.2.3.4:5<->17.1.2.3:443,en1,Established,7,8,0,0,0,,,,,,,,,,,,\n"
+    tail = ".4102,,,1,2,0,0,0,,,,,,,,,,,,\n"
+    for name in ("x\n08:23:50.833287,launchd.1,,,", "launchd.1,,,", "launchd.1,,,1,2"):
+        found = u.parse_nettop(f"08:23:50.833100,{name}{tail}{row}")
+        assert [s.pid for s in found] == [4102]
+    line = ("tcp4       0      0  1.2.3.4.5              17.1.2.3.443           ESTABLISHED         7            8  "
+            "131072  131768           launchd:1 00102 x:4102  00102 00000000 0000000000000000\n")
+    assert [s.pid for s in u.parse_netstat(line)] == [4102]
+
+
+def test_only_services_of_the_system_vouch_for_a_name(tw):
+    import signals
+    import unix_sockets as u
+
+    line = "udp UNCONN 0 0 0.0.0.0:5353 0.0.0.0:* ino:1 sk:1 cgroup:{} <->\n"
+    real = line.format("/system.slice/avahi-daemon.service")
+    fake = line.format("/user.slice/user-1000.slice/user@1000.service/app.slice/avahi-daemon.service")
+    names = lambda text: [v["service"] for v in u.parse_ss(text).values()]  # noqa: E731
+    assert names(real) == ["avahi-daemon"] and names(fake) == [None] and names(real + real) == [None]
+    if not WINDOWS:
+        row = {"process": "avahi-daemon", "local_ip": "0.0.0.0", "exe": None}
+        assert not signals._skip_new_listener(row, None, 4444)
+        assert signals._skip_new_listener({**row, "system_service": True}, None, 4444)
+        assert not signals._skip_new_listener({**row, "process": "svchost.exe"}, 77, 4444)
+
+
+@unix_only
+def test_swapping_the_file_does_not_hide_a_program(tw, monkeypatch):
+    import signals
+    import unix_sign
+
+    folder = Path("/tmp") / f"tw-swap-{os.getpid()}"
+    folder.mkdir()
+    child = None
+    try:
+        with socket.create_server(("127.0.0.1", 0)) as server:
+            child = subprocess.Popen([*_build(folder), str(server.getsockname()[1])], stdout=subprocess.PIPE)
+            child.stdout.readline()
+            path = str(folder / "updater")
+            os.unlink(path)
+            shutil.copy("/usr/bin/curl" if MAC else "/bin/bash", path)
+            on_disk = unix_sign.check(path, 20)
+            assert on_disk["signed"] is MAC
+            assert signals.is_unsigned(signals._of_running(child.pid, path, on_disk))
+            os.unlink(path)
+            assert MAC or signals.is_unsigned(signals._of_running(child.pid, path, {"status": "missing"}))
+    finally:
+        if child:
+            child.kill()
+            child.wait()
+        shutil.rmtree(folder, ignore_errors=True)
+
+
+@pytest.mark.skipif(not MAC, reason="macOS")
+def test_genuine_running_program_stays_signed(tw):
+    import unix_sign
+
+    on_disk = {"signed": True}
+    assert unix_sign.mac_running(1, "/sbin/launchd", on_disk) is on_disk
+    assert unix_sign.check("/sbin/launchd", 20)["publisher"] == "Apple"
 
 
 def test_linux_lookups(tw):
@@ -297,7 +362,7 @@ def test_program_whose_file_was_swapped_is_not_trusted(tw, tmp_path):
 @pytest.mark.parametrize("path, odd", [
     ("/tmp/updater", True), ("/private/tmp/x", True), ("/var/tmp/x", True), ("/dev/shm/x", True),
     ("/private/var/folders/ab/cd/T/x", True), ("/Users/a/Downloads/x", True), ("/home/a/Downloads/x", True),
-    ("/tmp/.mount_CursorAb/cursor", False), ("/usr/bin/curl", False), ("/Applications/A.app/Contents/MacOS/A", False),
+    ("/tmp/.mount_CursorAb/cursor", True), ("/usr/bin/curl", False), ("/Applications/A.app/Contents/MacOS/A", False),
     ("/opt/homebrew/bin/x", False), ("/home/a/.local/bin/x", False),
 ])
 def test_folders_that_anything_can_write_to(tw, path, odd):

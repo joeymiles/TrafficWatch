@@ -213,11 +213,12 @@ def collect_connections(include_udp: bool = True) -> tuple[list[dict[str, Any]],
             listed = getattr(c, "name", None)
             if listed and not unix_sockets.same_program(None if name == "?" else name, listed):
                 pid, name = None, listed  # it has closed, and only its name is left
+            service = False
             more = extra.get(unix_sockets.key(proto.lower(), (lip, lport), (rip, rport) if rip else None))
             if more:
                 received, sent = more["received"], more["sent"]
                 if pid is None and more["service"]:
-                    name = more["service"]
+                    name, service = more["service"], True
             key = (proto, lip, lport, rip, rport, pid, status)
             if key in seen:
                 continue
@@ -256,6 +257,7 @@ def collect_connections(include_udp: bool = True) -> tuple[list[dict[str, Any]],
                     "remote_port": rport,
                     "pid": pid,
                     "process": name,
+                    "system_service": service,
                     "direction": direction,
                     "direction_basis": direction_basis,
                     "private_remote": _is_private_or_local(rip or ""),

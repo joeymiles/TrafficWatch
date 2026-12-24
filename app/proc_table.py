@@ -164,6 +164,21 @@ def replaced(pid: int | None) -> bool:
     return (running.st_dev, running.st_ino) != (there.st_dev, there.st_ino)
 
 
+def anyone_can_write(path: str) -> bool:
+    """Is a folder on the way to this file open to someone other than the administrator?"""
+    folder = os.path.dirname(path)
+    while True:
+        try:
+            st = os.stat(folder)
+            if st.st_uid != 0 or st.st_mode & 0o002:
+                return True
+        except OSError:
+            pass
+        if folder in ("/", ""):
+            return False
+        folder = os.path.dirname(folder)
+
+
 def exe(pid: int | None) -> str | None:
     if not pid or pid < 0:
         return None
