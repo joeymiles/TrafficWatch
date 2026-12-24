@@ -409,6 +409,13 @@ def _can_block(p: dict[str, Any]) -> bool:
     return firewall.validate_ip(str(p.get("remote_ip") or ""))[0]
 
 
+def _shown(p: dict[str, Any]) -> str | None:
+    """Everything a router card is about. An answer counts only for the card that was on screen."""
+    if p.get("signal_id") != "router_changed":
+        return None
+    return "|".join(str(p.get(k) or "") for k in ("signal_digest", "signal_severity", "signal_detail"))
+
+
 def public_view(a: dict[str, Any]) -> dict[str, Any]:
     """What the window, and later an AI, sees for one alert."""
     title, why = describe(a["payload"])
@@ -422,6 +429,7 @@ def public_view(a: dict[str, Any]) -> dict[str, Any]:
         "summary": title,
         "why": why,
         "about": about(a["payload"]),
+        "shown": _shown(a["payload"]),
         "advice": ADVICE.get(str(a["payload"].get("signal_id"))),
         "first_seen": a["first_seen"],
         "last_seen": a["last_seen"],
@@ -867,8 +875,8 @@ def mark_known(aid: str, shown: Any = None) -> dict[str, Any] | None:
         if a and a["payload"].get("signal_id") == "router_changed":
             p = a["payload"]
             digest = p.get("signal_digest")
-            if digest != shown:
-                raise Changed  # only the router the user was shown
+            if _shown(p) != shown:
+                raise Changed
             if digest:
                 level = sign_level("router_changed", str(p.get("signal_severity") or ""), p)
                 p["known_digests"] = dict([*(p.get("known_digests") or {}).items(), (digest, level)][-10:])

@@ -1008,7 +1008,7 @@
   }
   async function answerAlert(action, id, shown) {
     let j = null;
-    try { j = await window.TWSimple.act(action, id, { digest: shown && shown.signal_digest }); } catch (_) {}
+    try { j = await window.TWSimple.act(action, id, { shown }); } catch (_) {}
     if (!j || !j.ok) {
       showToast("Not done", (j && j.error) || "Traffic Watch did not answer. Try again.", { key: "alert|" + Date.now() });
       return;
@@ -1280,7 +1280,7 @@
       });
       el.querySelector("[data-alert-ack]")?.addEventListener("click", (e) => {
         e.stopPropagation();
-        answerAlert("known", a.id, a.payload);
+        answerAlert("known", a.id, a.shown);
       });
       el.querySelector("[data-alert-mute]")?.addEventListener("click", (e) => {
         e.stopPropagation();
@@ -2970,7 +2970,7 @@
   });
   document.getElementById("alert-act-ack")?.addEventListener("click", () => {
     if (!currentAlert) return;
-    answerAlert("known", currentAlert.id, currentAlert.payload);
+    answerAlert("known", currentAlert.id, currentAlert.shown);
     closeAlertDetail();
   });
   document.getElementById("alert-act-mute")?.addEventListener("click", () => {

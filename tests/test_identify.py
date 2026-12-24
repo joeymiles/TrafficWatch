@@ -277,7 +277,7 @@ def test_a_trusted_network_is_remembered_after_a_restart(router, tmp_path):
 
 def test_a_stand_in_that_comes_back_is_reported_until_the_user_knows_it(router, al):  # noqa: F811
     def know(alert):
-        return al.mark_known(alert["id"], alert["payload"]["signal_digest"])
+        return al.mark_known(alert["id"], alert["shown"])
 
     def told():
         machine = {"process": "(system)", "exe": "(system)", "pid": 0, "direction": "system"}
@@ -314,15 +314,17 @@ def _machine(net, mac, taken=False):
 
 def test_knowing_a_router_covers_one_network_and_one_level(al, tw):  # noqa: F811
     a = al.process([_machine("home", OTHER)], T0)["alerts"][0]
-    al.mark_known(a["id"], a["payload"]["signal_digest"])
+    al.mark_known(a["id"], a["shown"])
     assert al.process([_machine("home", OTHER)], T0 + 9)["state"] == "clear"
     assert al.process([_machine("home", OTHER, taken=True)], T0 + 20)["state"] == "act"
+    with pytest.raises(al.Changed):
+        al.mark_known(a["id"], a["shown"])  # it got worse after the card was drawn
     a = al.open_alerts(T0 + 20)[0]
-    al.mark_known(a["id"], a["payload"]["signal_digest"])
+    al.mark_known(a["id"], a["shown"])
     assert al.process([_machine("home", OTHER, taken=True)], T0 + 30)["state"] == "clear"
     assert al.process([_machine("cafe", OTHER)], T0 + 40)["state"] != "clear"
     a = al.process([_machine(None, OTHER)], T0 + 50)["alerts"][0]
-    al.mark_known(a["id"], a["payload"].get("signal_digest"))
+    al.mark_known(a["id"], a["shown"])
     assert al.process([_machine(None, OTHER)], T0 + 60)["state"] != "clear"
 
 
