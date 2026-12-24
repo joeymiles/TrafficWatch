@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.3.0
+
+### Live DNS helper rewritten (Windows)
+- The helper that shows live DNS, direction and bytes is now a small compiled program instead of a PowerShell script, and uses far less processor.
+- It listens to Windows directly. It no longer turns on Windows event logs or connection auditing.
+- Direction is only called confirmed when the helper saw the connection open. Before, connections that were already open were called outgoing, and an incoming one could turn into outgoing.
+- DNS answers now include IPv6 addresses.
+- Only the running TrafficWatch can read from the helper, and Windows starts only the exact helper that came with this version.
+- Saying no to Windows, or a helper that cannot start, now gives a clear message at once.
+
 ## 1.2.0
 
 ### Clear alerts

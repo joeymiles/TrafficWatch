@@ -77,7 +77,7 @@ def test_changelog_covers_this_version(tw):
 
 
 @windows_only
-@pytest.mark.parametrize("script", ["start.ps1", "app/uninstall.ps1", "app/helper/tw_helper.ps1"])
+@pytest.mark.parametrize("script", ["start.ps1", "app/uninstall.ps1"])
 def test_windows_scripts_parse(script):
     path = REPO / script
     assert path.read_bytes().isascii()

@@ -110,7 +110,7 @@ def _bootstrap(no_geo_download: bool = False, snapshot: bool = True) -> None:
     try:
         import helper_ipc as _helper_ipc
         _helper_ipc.start_background()  # daemon reader only; never blocks boot
-        print("  Helper: pipe TrafficWatch-helper (connect in background; Status: Enable live DNS)")
+        print("  Helper: off (Settings: Enable live DNS)")
     except Exception as exc:
         print(f"  Helper: start skipped (continuing): {exc}")
     start_checks()
