@@ -107,8 +107,8 @@
     const d = (snap && snap.dns_log) || {};
     const h = d.helper || {};
     const live = !!d.live || (!!h.connected && !!h.dns);
-    const system = (snap && snap.system) || { name: "Windows", live_dns: true };
-    document.getElementById("btn-uninstall")?.classList.toggle("hidden", system.name !== "Windows");
+    const system = (snap && snap.system) || { name: "Windows", live_dns: true, uninstall: true };
+    document.getElementById("btn-uninstall")?.classList.toggle("hidden", !system.uninstall);
     document.getElementById("pref-sysmon")?.closest("label")?.classList.toggle("hidden", system.name !== "Windows");
     if (chipHelper) {
       const tcpOn = !!(h.tcp);
@@ -2478,7 +2478,7 @@
   document.getElementById("btn-uninstall")?.addEventListener("click", async () => {
     const yes = await twConfirm(
       "Uninstall TrafficWatch",
-      "Open the uninstaller? It asks for admin approval, lets you choose whether to delete your data, and closes TrafficWatch when it runs. Nothing is removed until you confirm there.",
+      "Open the uninstaller? It may ask for your permission, lets you choose whether to delete your data, and closes TrafficWatch when it runs. Nothing is removed until you confirm there.",
       "Open uninstaller"
     );
     if (!yes) return;

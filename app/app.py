@@ -794,18 +794,22 @@ def api_quit():
 @app.route("/api/uninstall", methods=["POST"])
 @require_mutate_auth
 def api_uninstall():
-    """Windows desktop only: launch app/uninstall.ps1 (it asks, elevates, warns before deleting data, and stops the app)."""
+    """Desktop only: start the uninstaller. It asks, gets permission, and stops the app."""
     if not _runtime.get("desktop"):
         return jsonify({"ok": False, "error": "uninstall only available in desktop mode"}), 403
-    if not sys.platform.startswith("win"):
-        return jsonify({"ok": False, "error": "uninstall script is Windows-only"}), 400
+    if os.name != "nt":
+        if not paths.INSTALLED:
+            return jsonify({"ok": False, "error": "this copy was not installed; quit it and delete its folder"}), 400
+        subprocess.Popen(paths.uninstall_command(), start_new_session=True, stdin=subprocess.DEVNULL,
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        return jsonify({"ok": True})
     script = os.path.join(os.path.dirname(os.path.abspath(__file__)), "uninstall.ps1")
     if not os.path.isfile(paths.UNINSTALLER if paths.INSTALLED else script):
         return jsonify({"ok": False, "error": "the uninstaller is missing"}), 500
     ps = os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "System32", "WindowsPowerShell", "v1.0", "powershell.exe")
     cmd = [ps, "-NoProfile", "-ExecutionPolicy", "Bypass", "-WindowStyle", "Hidden", "-File", script]
     if paths.INSTALLED:
-        cmd = [paths.UNINSTALLER]
+        cmd = paths.uninstall_command()
     try:
         subprocess.Popen(
             cmd,
