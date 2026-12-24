@@ -9,11 +9,12 @@ import base64
 
 CANCELLED = 223  # exit code when the user says no to Windows
 
-# Modules load only from the Windows folder, for the same reason.
+# Modules load only from the Windows folder, for the same reason. No command may
+# run before that is set: even Join-Path would look for its module first.
 PREAMBLE = r"""
 $ErrorActionPreference = 'Stop'
-$home51 = Join-Path ([Environment]::GetFolderPath('System')) 'WindowsPowerShell\v1.0'
-$env:PSModulePath = Join-Path $home51 'Modules'
+$home51 = [IO.Path]::Combine([Environment]::GetFolderPath('System'), 'WindowsPowerShell\v1.0')
+$env:PSModulePath = [IO.Path]::Combine($home51, 'Modules')
 """
 
 

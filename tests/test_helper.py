@@ -33,12 +33,36 @@ def test_the_app_starts_only_the_helper_it_was_made_with(ipc):
 
 
 def test_launch_script_takes_no_outside_text(ipc):
-    script = ipc._launch_script(1234, "S-1-5-21-1-2-3-1001")
+    script = ipc._launch_script(1234, "S-1-5-21-1-2-3-1001", "TrafficWatch-helper-ab12")
     assert "$parent = 1234\n" in script and "$sid = 'S-1-5-21-1-2-3-1001'\n" in script
     assert script.index("exit 3") < script.index("Add-Type")  # checked before it is compiled
     for bad in ("S-1-5'; calc", "Everyone", "S-1-5-21\n"):
         with pytest.raises(ValueError):
-            ipc._launch_script(1234, bad)
+            ipc._launch_script(1234, bad, "ok")
+    with pytest.raises(ValueError):
+        ipc._launch_script(1234, "", "x'; calc")
+
+
+def test_a_quote_in_the_folder_name_stays_data(ipc, monkeypatch):
+    # PowerShell also takes curly quotes as the end of quoted text.
+    for quote in "'\u2018\u2019\u201a\u201b":
+        monkeypatch.setattr(ipc, "HELPER_SRC", f"C:\\a{quote}; calc #\\tw_helper.cs")
+        assert "calc" not in ipc._launch_script(1, "", "ok")
+
+
+def test_nothing_runs_before_the_safe_module_path(tw):
+    import elevate
+
+    early = elevate.PREAMBLE.split("$env:PSModulePath")[0]
+    assert not re.search(r"\b[A-Z][a-z]+-[A-Z]", early)
+
+
+@windows_only
+def test_a_pipe_from_an_ordinary_program_is_not_believed(ipc, monkeypatch):
+    monkeypatch.setattr(ipc, "_made_by_administrator", lambda fd: False)
+    monkeypatch.setattr(ipc, "_pipe_path", os.devnull)
+    with pytest.raises(OSError):
+        ipc._open_pipe()
 
 
 @windows_only
@@ -69,7 +93,9 @@ def test_saying_no_to_windows_is_reported(ipc, monkeypatch):
 def _start(ipc):
     import elevate
 
-    encoded = elevate.encode(ipc._launch_script(os.getpid(), ipc._current_user_sid()))
+    pipe = "TrafficWatch-helper-test" + str(os.getpid())
+    ipc._pipe_path = "\\\\.\\pipe\\" + pipe
+    encoded = elevate.encode(ipc._launch_script(os.getpid(), ipc._current_user_sid(), pipe))
     return subprocess.Popen(["powershell.exe", *elevate.arguments(encoded)], stdin=subprocess.DEVNULL)
 
 
@@ -105,7 +131,7 @@ def test_helper_reports_names_directions_and_bytes(ipc):
 
         # Nobody else may listen in, even as the same user.
         other = subprocess.run(
-            [sys.executable, "-c", f"open(r'{ipc.PIPE_PATH}', 'r+b', buffering=0)"],
+            [sys.executable, "-c", f"open(r'{ipc._pipe_path}', 'r+b', buffering=0)"],
             capture_output=True, text=True, timeout=30,
         )
         assert other.returncode != 0
@@ -179,3 +205,4 @@ def test_helper_reports_names_directions_and_bytes(ipc):
         if helper.poll() is None:
             helper.kill()
         ipc._close_pipe()
+        ipc._pipe_path = ""
