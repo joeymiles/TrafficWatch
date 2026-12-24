@@ -1586,8 +1586,9 @@ def api_ai_suggest():
         return jsonify({"ok": False, "error": "The user does not let this app make suggestions. Tell the user yourself."}), 403
     d = request.get_json(silent=True) or {}
     try:
-        ai_access.record(who, "suggest")
-        ai_suggest.add(who, d.get("id"), d.get("action"), d.get("reason"))
+        action = d.get("action")
+        ai_access.record(who, f"suggest_{action}" if action in ai_suggest.ACTIONS else "suggest")
+        ai_suggest.add(who, d.get("id"), action, d.get("reason"))
     except ai_suggest.Refused as exc:
         return jsonify({"ok": False, "error": str(exc)}), 409
     except Exception as exc:
