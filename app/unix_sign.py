@@ -10,6 +10,7 @@ import hashlib
 import os
 import re
 import subprocess
+import time
 from typing import Any
 
 import unix_sockets
@@ -56,27 +57,64 @@ def _run(cmd: list[str], timeout: float) -> subprocess.CompletedProcess:
 def _mac(path: str, timeout: float) -> dict[str, Any]:
     # Only the program file itself: reading every file of a large app takes long.
     done = _run(["/usr/bin/codesign", "--verify", "--ignore-resources", f"-R={_KNOWN_MAKER}", "--", path], timeout)
+    return _mac_answer(done) or _result("Valid", _mac_maker(path, timeout))
+
+
+def _mac_answer(done: subprocess.CompletedProcess) -> dict[str, Any] | None:
+    """None: signed by a known maker."""
     if done.returncode == 0:
-        return _result("Valid", _mac_maker(path, timeout))
+        return None
     if done.returncode == 3:
         return _result("NotTrusted", error="signed, but not by a maker that Apple knows")
     if "not signed at all" in done.stderr:
         return _result("NotSigned")
     if "invalid signature" in done.stderr or "modified" in done.stderr:
         return _result("HashMismatch", error="changed after it was signed")
+    if done.returncode == 1 and not re.search(r"No such (file|process)|Permission denied|not permitted", done.stderr):
+        return _result("NotTrusted", error="macOS does not accept its signature")  # taken back by Apple, for example
     return _result("error", error=done.stderr.strip()[-200:] or "codesign failed")
 
 
+_running: dict[tuple, tuple[float, dict[str, Any] | None]] = {}
+
+
+def mac_running(pid: int, path: str, on_disk: dict[str, Any]) -> dict[str, Any]:
+    """The answer for the program itself. Its file may have been swapped for a genuine one."""
+    try:
+        st = os.stat(path)
+        at = (pid, path, st.st_ino, st.st_ctime_ns)
+    except OSError:
+        at = (pid, path, 0, 0)
+    now = time.monotonic()
+    hit = _running.get(at)
+    if hit is None or now - hit[0] > 60:
+        try:
+            done = _run(["/usr/bin/codesign", "--verify", "--ignore-resources", f"-R={_KNOWN_MAKER}", str(int(pid))], 5)
+            answer = _mac_answer(done)
+            if answer and answer["status"] == "error":
+                answer = _result("unknown", error="macOS did not answer for the running program")
+        except (OSError, subprocess.TimeoutExpired):
+            answer = _result("unknown", error="macOS did not answer for the running program")
+        if len(_running) > 2000:
+            _running.clear()
+        hit = _running[at] = (now, answer)
+    return {**hit[1], "path": path} if hit[1] else on_disk
+
+
 def _mac_maker(path: str, timeout: float) -> str | None:
+    apple = _run(["/usr/bin/codesign", "--verify", "--ignore-resources", "-R=anchor apple", "--", path], timeout)
+    if apple.returncode == 0:
+        return "Apple"
     text = _run(["/usr/bin/codesign", "-d", "--verbose=2", "--", path], timeout).stderr
-    first = re.search(r"^Authority=(.+)$", text, re.M)
-    name = first[1].strip() if first else ""
+    # The path and the program's own name come first and can hold anything, so read the last group.
+    groups = re.findall(r"(?:^Authority=.+\n)+", text, re.M)
+    name = groups[-1].split("\n")[0].partition("=")[2].strip() if groups else ""
     m = re.match(r"Developer ID Application: (.+?)(?: \([A-Z0-9]{10}\))?$", name)
     if m:
         return m[1]
     if name == "Apple Mac OS Application Signing":
         return "a Mac App Store developer"
-    return "Apple"
+    return None
 
 
 # --- Linux ----------------------------------------------------------------
