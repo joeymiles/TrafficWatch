@@ -187,7 +187,8 @@ def test_the_user_can_end_exactly_that_program(tw, window, one, program, monkeyp
     a = next(x for x in alerts.open_alerts() if x["payload"]["pid"] == program.pid)
     assert end(window, a, program.pid + 1).status_code == 409  # not what the user saw
     assert program.poll() is None
-    assert end(window, a, program.pid).get_json()["ok"]
+    done = end(window, a, program.pid).get_json()
+    assert done["ok"], done
     program.wait(timeout=10)
     assert alerts.get(a["id"])["state"] == "ack"
 

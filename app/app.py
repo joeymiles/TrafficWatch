@@ -1443,7 +1443,7 @@ def _end_for_alert(aid: str, shown_pid: Any):
         same = False
     if not same:
         return jsonify({"ok": False, "error": "That program is no longer running, or has started again. Check the details."}), 409
-    result = connections.kill_process(p["pid"], confirm_name=os.path.basename(p["exe"]))
+    result = connections.kill_process(p["pid"])  # the file is checked above; Linux names can differ from it
     if not result.get("ok"):
         return jsonify({"ok": False, "error": result.get("error")}), 403
     if not result.get("gone"):
