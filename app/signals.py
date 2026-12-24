@@ -213,9 +213,10 @@ def _skip_new_listener(r: dict[str, Any], pid, lport, auth: dict[str, Any] | Non
     sys_bares = {x[:-4] if x.endswith(".exe") else x for x in _SYSTEM_LISTENER_NAMES}
     if unix_sockets.WINDOWS and (pname in _SYSTEM_LISTENER_NAMES or bare in sys_bares or bare + ".exe" in _SYSTEM_LISTENER_NAMES):
         return True
-    if not unix_sockets.WINDOWS and pname in program_names.SYSTEM_LISTENERS:
-        # Anyone can use such a name, so the file has to be genuine, or systemd has to vouch for it.
-        if (auth or {}).get("signed") is True or r.get("system_service") is True:
+    if not unix_sockets.WINDOWS and program_names.trusted_name(r) in program_names.SYSTEM_LISTENERS:
+        # A file can have such a name too, so it has to be part of the system, or systemd vouches for it.
+        genuine = (auth or {}).get("signed") is True and (unix_sockets.LINUX or auth.get("publisher") == "Apple")
+        if genuine or (r.get("system_service") is True and not r.get("exe")):
             return True
     if unix_sockets.WINDOWS and bare == "svchost" or unix_sockets.WINDOWS and pname in ("svchost.exe", "svchost"):
         return True
@@ -1041,7 +1042,7 @@ def attach_signals(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
                 # office/script hosting a net client — best-effort
                 if (
                     # An office program that starts another part of itself is normal.
-                    pl in program_names.OFFICE and pname not in program_names.OFFICE
+                    pl in program_names.OFFICE and program_names.trusted_name(r) not in program_names.OFFICE
                     or pl in program_names.SCRIPT_HOSTS
                 ) or (
                     pl in {"powershell.exe", "pwsh.exe", "cmd.exe"}

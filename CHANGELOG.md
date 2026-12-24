@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.7.2
+
+- On Linux, a program could call itself after a system program or a browser, and some alerts then left it alone. Now its file has to match the name. On macOS, a system name also counts only when Apple signed the program.
+
 ## 1.7.0
 
 ### macOS and Linux

@@ -47,5 +47,27 @@ SYSTEM_LISTENERS = frozenset({
 })
 
 
+def trusted_name(row: dict[str, Any]) -> str:
+    """The name to use before a rule leaves a program alone. Empty when nothing vouches for one.
+
+    On Linux a running program can call itself anything, so its file has to say it. Without a
+    file, only systemd can: it names the services of the system.
+    """
+    if unix_sockets.WINDOWS:
+        return _low(row.get("process"))
+    if row.get("exe"):
+        return _low(str(row["exe"]).rsplit("/", 1)[-1])
+    return _low(row.get("process")) if row.get("system_service") is True else ""
+
+
+def is_any(row: dict[str, Any], names: frozenset[str]) -> bool:
+    """For rules that look closer at a program: its own name for itself is enough."""
+    return _low(row.get("process")) in names or trusted_name(row) in names
+
+
+def _low(name: Any) -> str:
+    return str(name or "").strip().lower()
+
+
 def is_browser(row: dict[str, Any]) -> bool:
-    return str(row.get("process") or "").strip().lower() in BROWSERS
+    return trusted_name(row) in BROWSERS
