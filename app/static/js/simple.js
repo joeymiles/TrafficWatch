@@ -293,11 +293,13 @@
     });
     if (ai.log.length) out.push(list);
     out.push(el("h2", "", "Connect an AI app"),
-      el("p", "muted", "Run the lines for your app in a terminal, or paste them into its settings. Then ask it: what is suspicious right now? A request appears here."));
+      el("p", "muted", "Run the lines for your app in a terminal, or paste them into its settings. For Grok Bot, paste the message into its chat. Then ask it: what is suspicious right now? A request appears here."));
     const q = (s) => '"' + s + '"';
     const lines = [
       ["Claude Code", "claude plugin marketplace add " + q(ai.folder) + "\nclaude plugin install trafficwatch@trafficwatch"],
       ["Codex and ChatGPT desktop", "codex mcp add trafficwatch -- " + q(ai.python) + " " + q(ai.script) + " mcp --name Codex"],
+      ["Grok Bot", "On my local computer, run this command and tell me what is suspicious:"
+        + "\n& " + q(ai.python) + " " + q(ai.script) + " status --name " + q("Grok Bot")],
       ["Other apps (MCP settings)", JSON.stringify({ mcpServers: { trafficwatch: { command: ai.python, args: [ai.script, "mcp", "--name", "My AI app"] } } }, null, 2)],
     ];
     lines.forEach(([name, text]) => out.push(el("h3", "", name), el("pre", "simple-code", text)));

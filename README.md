@@ -84,6 +84,8 @@ claude plugin marketplace add .
 claude plugin install trafficwatch@trafficwatch
 ```
 
+Grok Bot runs its MCP servers on its own cloud computer, which cannot reach this PC. It can run the command line here instead; the AI access page has a message to paste into its chat.
+
 Then use `/trafficwatch:status`, `/trafficwatch:alerts`, `/trafficwatch:open` or `/trafficwatch:uninstall`. In a terminal, `app/tw_ai.py status` gives the same answers. The key an app gets stops other apps and web pages from reading. It cannot stop a program that already runs as you.
 
 ### Uninstall (Windows)
