@@ -35,6 +35,7 @@ import dns_detect
 import alerts
 import firewall
 import notify
+import paths
 import prefs
 import geoip_lookup
 import baseline
@@ -77,7 +78,7 @@ TW_TOKEN_HEADER = "X-TW-Token"
 TW_TOKEN_QUERY = "tw_token"
 TW_SESSION_COOKIE = "TW_SESSION"
 
-_DATA_DIR = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data"))
+_DATA_DIR = paths.DATA_DIR
 _DESKTOP_SHOW_TOKEN_PATH = os.path.join(_DATA_DIR, "desktop_show_token.txt")
 
 # Server-side sessions and single-use tickets (in-memory, per process).
@@ -476,6 +477,7 @@ def build_lite_snapshot() -> dict[str, Any]:
         "phase": "lite",
         "admin_limited": admin_limited,
         "system": limits.current(admin_limited),
+        "map_data": geoip_lookup.map_state(),
         "count": len(rows),
         "connections": rows,
         "home": home,
@@ -625,6 +627,7 @@ def build_snapshot() -> dict[str, Any]:
         "ts": time.time(),
         "admin_limited": admin_limited,
         "system": limits.current(admin_limited),
+        "map_data": geoip_lookup.map_state(),
         "count": len(rows),
         "connections": rows,
         "overview": overview,
@@ -797,12 +800,15 @@ def api_uninstall():
     if not sys.platform.startswith("win"):
         return jsonify({"ok": False, "error": "uninstall script is Windows-only"}), 400
     script = os.path.join(os.path.dirname(os.path.abspath(__file__)), "uninstall.ps1")
-    if not os.path.isfile(script):
-        return jsonify({"ok": False, "error": "uninstall.ps1 missing"}), 500
+    if not os.path.isfile(paths.UNINSTALLER if paths.INSTALLED else script):
+        return jsonify({"ok": False, "error": "the uninstaller is missing"}), 500
     ps = os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "System32", "WindowsPowerShell", "v1.0", "powershell.exe")
+    cmd = [ps, "-NoProfile", "-ExecutionPolicy", "Bypass", "-WindowStyle", "Hidden", "-File", script]
+    if paths.INSTALLED:
+        cmd = [paths.UNINSTALLER]
     try:
         subprocess.Popen(
-            [ps, "-NoProfile", "-ExecutionPolicy", "Bypass", "-WindowStyle", "Hidden", "-File", script],
+            cmd,
             env=firewall.clean_ps51_env(),
             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0) | getattr(subprocess, "DETACHED_PROCESS", 0),
             close_fds=True,
@@ -1530,6 +1536,14 @@ def api_prefs_save():
     if isinstance(change.get("sysmon"), bool):
         sysmon.use(change["sysmon"])
     return jsonify({"ok": True, "prefs": prefs.save(**change)})
+
+
+@app.route("/api/map-data", methods=["POST"])
+@require_mutate_auth
+def api_map_data():
+    """The user pressed Download on the globe."""
+    geoip_lookup.accept_download()
+    return jsonify({"ok": True, "state": geoip_lookup.map_state()})
 
 
 # --- AI apps (ai_access.py). Reading needs the app's own key; answering a

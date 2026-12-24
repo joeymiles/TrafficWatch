@@ -876,6 +876,18 @@
     });
   }
 
+  /** Without the map data there are no lines on the globe, so say so and offer it. */
+  function renderMapData(state) {
+    const text = {
+      missing: "Places need free map data from DB-IP (about 60 MB).",
+      downloading: "Downloading the map data. Places show up when it is done.",
+      failed: "The map data could not be downloaded. Check your internet connection and try again.",
+    }[state] || "";
+    document.getElementById("map-data-text").textContent = text;
+    document.getElementById("map-data").classList.toggle("hidden", !text);
+    document.getElementById("map-data-get").classList.toggle("hidden", state === "downloading");
+  }
+
   /** One short line when In or Listen leaves the globe without lines. */
   function globeNote(filtered, mapped) {
     if (!latest.length || (dirFilter !== "inbound" && dirFilter !== "listen")) return "";
@@ -2453,6 +2465,16 @@
     homePanel.classList.add("hidden");
   });
 
+  document.getElementById("map-data-get").addEventListener("click", async () => {
+    renderMapData("downloading");
+    try {
+      const r = await twFetch("/api/map-data", { method: "POST" });
+      if (!r.ok) renderMapData("failed");
+    } catch (_) {
+      renderMapData("failed");
+    }
+  });
+
   document.getElementById("btn-uninstall")?.addEventListener("click", async () => {
     const yes = await twConfirm(
       "Uninstall TrafficWatch",
@@ -3104,6 +3126,7 @@
   function applySnapshot(snap) {
     latest = (snap && snap.connections) || [];
     topTalkers = (snap && snap.top_talkers) || [];
+    if (snap && snap.map_data) renderMapData(snap.map_data);
     if (snap && snap.home && !loadHomeFromLS()) withMap((M) => M.setHome(snap.home));
     if (snap && snap.rates) {
       statSysIn.textContent = fmtRate(snap.rates.system_in);
@@ -3184,10 +3207,6 @@
       socket.emit("set_home", lsHome);
     } else if (msg && msg.home) {
       withMap((M) => M.setHome(msg.home));
-    }
-    if (msg && msg.geo && !msg.geo.mmdb_ok) {
-      statStatus.textContent = "live · no geo db";
-      statStatus.classList.add("warn");
     }
   });
   socket.on("home", (h) => {

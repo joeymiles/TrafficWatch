@@ -26,6 +26,7 @@ from urllib.request import HTTPRedirectHandler, HTTPSHandler, Request, build_ope
 
 import certifi
 
+import paths
 import threat_names
 
 # --- VirusTotal stub (Phase B) ----------------------------------------------
@@ -33,7 +34,7 @@ import threat_names
 vt_enabled = False
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
-DATA_DIR = os.path.normpath(os.path.join(ROOT, "..", "data"))
+DATA_DIR = paths.DATA_DIR
 INTEL_DIR = os.path.join(DATA_DIR, "intel")
 ABUSECH_KEY_PATH = os.path.join(DATA_DIR, "abusech.key")
 ABUSECH_KEY_ENV = "ABUSECH_AUTH_KEY"

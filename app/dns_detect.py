@@ -16,6 +16,7 @@ import time
 from collections import defaultdict, deque
 from typing import Any
 
+import paths
 import program_names
 
 try:
@@ -106,7 +107,7 @@ _BURST_MIN_NEWISH = 5
 _ENTROPY_MIN_LEN = 14
 _ENTROPY_THRESHOLD = 3.8  # Shannon bits/char; not used alone
 
-_DATA_DIR = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data"))
+_DATA_DIR = paths.DATA_DIR
 _SEEN_PATH = os.path.join(_DATA_DIR, "dns_seen.json")
 _SEEN_CAP = 12000
 _SEEN_SAVE_EVERY = 40

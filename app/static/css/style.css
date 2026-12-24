@@ -313,6 +313,8 @@ body::before {
 #globe canvas { display: block; max-width: 100%; }
 .globe-note { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); z-index: 5; max-width: 90%; margin: 0; padding: 0.5rem 0.75rem; background: rgba(7, 11, 15, 0.88); border: 1px solid var(--border); border-radius: var(--radius); font-size: 0.85rem; text-align: center; pointer-events: none; }
 .globe-note.hidden { display: none; }
+.globe-map-data { top: 52px; pointer-events: auto; }
+.globe-credit { position: absolute; top: 12px; right: 12px; z-index: 5; color: var(--muted); font-size: 0.72rem; }
 .globe-fallback {
   padding: 2rem;
   color: var(--warn);

@@ -16,9 +16,10 @@ import threading
 import time
 from typing import Any
 
+import paths
 import unix_sockets
 
-PATH = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data", "blocks.json"))
+PATH = os.path.join(paths.DATA_DIR, "blocks.json")
 ANSWER_SEC = 180
 SESSION_KEYS = ("DISPLAY", "WAYLAND_DISPLAY", "XAUTHORITY", "XDG_RUNTIME_DIR", "DBUS_SESSION_BUS_ADDRESS", "HOME")
 _lock = threading.RLock()

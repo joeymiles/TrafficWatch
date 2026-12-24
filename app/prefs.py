@@ -5,7 +5,9 @@ import json
 import os
 import threading
 
-DATA_DIR = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data"))
+import paths
+
+DATA_DIR = paths.DATA_DIR
 PATH = os.path.join(DATA_DIR, "prefs.json")
 DEFAULTS = {
     "notify": True,  # system notifications for alerts that need the user

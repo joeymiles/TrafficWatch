@@ -24,11 +24,12 @@ from typing import Any
 
 import psutil
 
+import paths
 import unix_settings
 import unix_sockets
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
-DATA_DIR = os.path.normpath(os.path.join(ROOT, "..", "data"))
+DATA_DIR = paths.DATA_DIR
 TRUST_PATH = os.path.join(DATA_DIR, "net_trust.json")
 
 _VPN_HINTS = (

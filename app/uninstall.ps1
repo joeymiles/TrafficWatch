@@ -12,18 +12,29 @@
 # -DryRun: show what would happen, change nothing, no elevation.
 # -Quiet: no dialogs; deletes data and (non-git) folder with default options. For scripted/test use.
 # -NoElevate: do not relaunch as admin; admin-only steps are attempted and reported if they fail.
+#
+# A copy that came from the installer has its own uninstaller, which removes the program files.
+# It runs this script with -Installed for everything else:
+# -Installed: no dialogs. Exit code 0 = done, 3 = the user said no to Windows, 4 = something is left.
+#   Asks Windows for permission only when there is something that needs it. Data stays.
+# -DeleteData: with -Installed, also delete the data folder.
+# -StopOnly: with -Installed, only stop the running copy (before an update).
 
 param(
   [switch]$DryRun,
   [switch]$Quiet,
   [switch]$NoElevate,
-  [switch]$Elevated
+  [switch]$Elevated,
+  [switch]$Installed,
+  [switch]$DeleteData,
+  [switch]$StopOnly
 )
 
 $ErrorActionPreference = 'Stop'
 $AppDir = $PSScriptRoot
 $Root = Split-Path -Parent $AppDir
 $DataDir = Join-Path $Root 'data'
+if ($Installed) { $DataDir = Join-Path $env:LOCALAPPDATA 'TrafficWatch' }  # as in paths.py
 $VenvDir = Join-Path $Root '.venv'
 $LogFile = Join-Path $env:TEMP 'TrafficWatch-uninstall.txt'
 $script:Report = New-Object System.Collections.Generic.List[string]
@@ -42,7 +53,9 @@ function Test-Admin {
 
 function Assert-SafeRoot {
   # Refuse to touch anything unless this really is a TrafficWatch folder.
-  $ok = (Test-Path (Join-Path $Root 'start.ps1')) -and (Test-Path (Join-Path $AppDir 'desktop.py')) -and (Test-Path (Join-Path $AppDir 'helper_ipc.py'))
+  $mark = 'start.ps1'
+  if ($Installed) { $mark = 'app\installed' }
+  $ok = (Test-Path (Join-Path $Root $mark)) -and (Test-Path (Join-Path $AppDir 'desktop.py')) -and (Test-Path (Join-Path $AppDir 'helper_ipc.py'))
   $full = [System.IO.Path]::GetFullPath($Root).TrimEnd('\')
   $bad = @([System.IO.Path]::GetPathRoot($full).TrimEnd('\'), $env:USERPROFILE.TrimEnd('\'), $env:SystemRoot.TrimEnd('\'), [Environment]::GetFolderPath('Desktop').TrimEnd('\'))
   if (-not $ok -or ($bad -contains $full)) { throw "Refusing to uninstall: $Root does not look like a TrafficWatch folder." }
@@ -129,6 +142,7 @@ function Show-Options {
 function Stop-TrafficWatch {
   # Trailing backslash so a sibling folder like TrafficWatch-wt-x never matches.
   $rootLower = ($Root.TrimEnd('\') + '\').ToLowerInvariant()
+  $dataLower = ($DataDir.TrimEnd('\') + '\').ToLowerInvariant()
   $venvLower = ($VenvDir.TrimEnd('\') + '\').ToLowerInvariant()
   # start.ps1 launches "pythonw desktop.py" with a relative path, so the folder is often not in
   # the command line. Also match our .venv interpreter, and the pid the app recorded in data\app.pid.
@@ -142,11 +156,14 @@ function Stop-TrafficWatch {
       $exe = ([string]$_.ExecutablePath).ToLowerInvariant()
       $isOurScript = ($cl -match '(?i)(desktop\.py|app\.py|tw_helper\.ps1)') -or
         (($_.Name -eq 'msedgewebview2.exe') -and $cl.ToLowerInvariant().Contains($rootLower))
-      $_.ProcessId -ne $PID -and $isOurScript -and (
+      # An installed copy brings its own Python, which nothing else uses. AI apps start it too.
+      $ownPython = $Installed -and $exe.StartsWith($rootLower + 'python\')
+      $ownWindow = $Installed -and ($_.Name -eq 'msedgewebview2.exe') -and $cl.ToLowerInvariant().Contains($dataLower)
+      $_.ProcessId -ne $PID -and ($ownPython -or $ownWindow -or ($isOurScript -and (
         $cl.ToLowerInvariant().Contains($rootLower) -or
         $exe.StartsWith($venvLower) -or
         ($recordedPid -gt 0 -and [int]$_.ProcessId -eq $recordedPid -and $exe -match 'python')
-      )
+      )))
     })
   if (-not $procs.Count) { Note 'No running TrafficWatch processes from this folder.'; return }
   foreach ($p in $procs) {
@@ -197,6 +214,11 @@ function Remove-AiFiles {
   # Where AI apps find TrafficWatch, and their keys, which are useless without it.
   $dir = Join-Path $env:USERPROFILE '.trafficwatch'
   if (-not (Test-Path -LiteralPath $dir)) { return }
+  if ($Installed) {
+    # Another copy of TrafficWatch on this PC may have written them.
+    $script = [string](Get-Content -LiteralPath (Join-Path $dir 'script.txt') -Encoding UTF8 -ErrorAction SilentlyContinue | Select-Object -First 1)
+    if ($script -and -not $script.ToLowerInvariant().StartsWith(($Root.TrimEnd('\') + '\').ToLowerInvariant())) { return }
+  }
   Remove-Dir $dir 'AI app files'
   Note 'If you added the Claude Code plugin, remove it with: claude plugin uninstall trafficwatch@trafficwatch'
 }
@@ -318,9 +340,73 @@ function Remove-Dir([string]$Path, [string]$Label) {
   }
 }
 
+function Test-AdminWork {
+  # Is there anything that only an administrator can undo?
+  if (@(Get-NetFirewallRule -DisplayName 'TrafficWatch-block-*' -ErrorAction SilentlyContinue).Count) { return $true }
+  if (@(Get-ScheduledTask -TaskName 'TrafficWatch-unblock-*' -ErrorAction SilentlyContinue).Count) { return $true }
+  $baseline = Join-Path $DataDir 'system_baseline.json'
+  if (-not (Test-Path -LiteralPath $baseline)) { return $false }
+  $b = (Get-Content -Raw -LiteralPath $baseline) | ConvertFrom-Json
+  return [bool](($b.dns_client_operational -eq 'disabled') -or ($b.kernel_network_analytic -eq 'disabled') -or $b.auditpol_wfp_connection)
+}
+
+function Invoke-AdminWork {
+  # Returns $false when the user says no. The commands travel inside the request itself, because
+  # any program of this user could change a file while Windows is asking (see elevate.py).
+  $steps = @('Stop-LiveSession', 'Remove-FirewallRules', 'Remove-UnblockTasks', 'Restore-SystemSettings')
+  if (Test-Admin) {
+    foreach ($step in $steps) { try { & $step } catch { Note ("{0} failed: {1}" -f $step, $_.Exception.Message) } }
+    return $true
+  }
+  $code = "`$ErrorActionPreference = 'Stop'`n" +
+    "`$home51 = [IO.Path]::Combine([Environment]::GetFolderPath('System'), 'WindowsPowerShell\v1.0')`n" +
+    "`$env:PSModulePath = [IO.Path]::Combine(`$home51, 'Modules')`n" +
+    "`$env:PATH = [Environment]::GetFolderPath('System')`n" +
+    "`$DryRun = `$false`n" +
+    # As base64, because PowerShell also ends a quoted text at a curly quote, which a folder name may have.
+    "`$DataDir = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('" + [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($DataDir)) + "'))`n" +
+    "function Note([string]`$Text) {}`n"
+  foreach ($step in $steps) { $code += "function $step {" + (Get-Item "function:$step").Definition + "}`n" }
+  foreach ($step in $steps) { $code += "try { $step } catch {}`n" }
+  $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($code))
+  try {
+    $p = Start-Process -FilePath ([IO.Path]::Combine([Environment]::GetFolderPath('System'), 'WindowsPowerShell\v1.0\powershell.exe')) -Verb RunAs -WindowStyle Hidden -PassThru -Wait -ArgumentList @('-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', $encoded)
+    Note ("Removed what needs an administrator (exit {0})" -f $p.ExitCode)
+    return $true
+  } catch {
+    Note 'Windows did not get permission; nothing was removed.'
+    return $false
+  }
+}
+
+function Invoke-InstalledCleanup {
+  $code = 0
+  if (-not $StopOnly) {
+    if ((Test-AdminWork) -and -not (Invoke-AdminWork)) { return 3 }
+    if (@(Get-NetFirewallRule -DisplayName 'TrafficWatch-block-*' -ErrorAction SilentlyContinue).Count) {
+      Note 'Some firewall rules are still there.'
+      return 4
+    }
+  }
+  Stop-TrafficWatch
+  if (-not $StopOnly) {
+    Remove-AiFiles
+    if ($DeleteData) {
+      Remove-Dir $DataDir 'user data'
+      if (Test-Path -LiteralPath $DataDir) { $code = 4 }
+    }
+  }
+  return $code
+}
+
 # --- main ---
 try {
   Assert-SafeRoot
+  if ($Installed) {
+    $code = Invoke-InstalledCleanup | Select-Object -Last 1
+    [System.IO.File]::WriteAllLines($LogFile, $script:Report)
+    exit $code
+  }
   if (-not $DryRun -and -not $NoElevate -and -not (Test-Admin)) {
     # Firewall rules and audit policy need admin. Relaunch elevated (one UAC prompt).
     $args2 = "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$PSCommandPath`" -Elevated"
@@ -373,7 +459,7 @@ try {
   $script:Report.Add("ERROR: $msg")
   try { [System.IO.File]::WriteAllLines($LogFile, $script:Report) } catch {}
   Write-Host "ERROR: $msg"
-  if (-not $DryRun -and -not $Quiet) {
+  if (-not $DryRun -and -not $Quiet -and -not $Installed) {
     try {
       Add-Type -AssemblyName System.Windows.Forms
       [System.Windows.Forms.MessageBox]::Show("Uninstall stopped: $msg`r`nDetails: $LogFile", 'Uninstall TrafficWatch') | Out-Null
