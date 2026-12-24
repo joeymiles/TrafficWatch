@@ -22,7 +22,7 @@
     }
   }
 
-  // --- Phase C toasts (high severity; session-deduped) --------------------
+  // --- toasts (high severity; session-deduped) --------------------
   const toastHost = document.getElementById("tw-toasts");
   const seenToasts = new Set(); // this session
   try {
@@ -140,7 +140,7 @@
     if (dnsRecentBody) {
       dnsRecentBody.textContent = "";
       const frag = document.createDocumentFragment();
-      // ux44: group identical Live DNS rows (proc+name+result) with count
+      // group identical Live DNS rows (proc+name+result) with count
       const grouped = [];
       const gmap = new Map();
       for (const q of rows.slice().reverse()) {
@@ -194,7 +194,7 @@
       );
     }
     if (h.storm_trips > 0) {
-      // Helper paused packet-level capture because it was loading the CPU (#69).
+      // Helper paused packet-level capture because it was loading the CPU.
       showToast(
         "Capture paused to protect this PC",
         h.tcp_error || "Live packet capture was using too much CPU and was paused. Connections still update from the normal poll.",
@@ -324,7 +324,7 @@
   let selectedKey = null;
   let focusProc = null; // process name focused on globe, or null = all traffic
   let listPointerInside = false; // pause Live list DOM rebuild while hovering / Inspect open
-  let alertsPointerInside = false; // ux44: pause Alerts list rebuild under pointer / alert modal
+  let alertsPointerInside = false; // pause Alerts list rebuild under pointer / alert modal
   let displayRates = new Map(); // key -> {in, out} EMA on client too
   let splashDone = false;
   let openProcs = loadOpenProcs();
@@ -554,7 +554,7 @@
     } catch (_) {}
   }
 
-  // Map wiring: app.js is last (ux35); still listen for tw-map-ready + poll backup.
+  // Map wiring: app.js is last; still listen for tw-map-ready + poll backup.
   let mapWired = false;
   function wireMap() {
     if (mapWired || !mapOk()) return;
@@ -643,7 +643,7 @@
     setTimeout(function () { waitMap(n + 1); }, 50);
   })(0);
 
-  // Review 4: Settings menu (layout / globe / Home). Spin stays on globe legend.
+  // Settings menu (layout / globe / Home). Spin stays on globe legend.
   (function setupSettingsMenu() {
     const btn = document.getElementById("btn-settings");
     const pop = document.getElementById("settings-pop");
@@ -665,7 +665,7 @@
     });
   })();
 
-  // ux44: tipEl resolved at call time so early setActiveTab/hideTip is TDZ-safe
+  // tipEl resolved at call time so early setActiveTab/hideTip is TDZ-safe
   function tipElRef() {
     return document.getElementById("tw-tooltip");
   }
@@ -702,7 +702,7 @@
     return String(s).replace(/"/g, '\\"');
   }
 
-  // #357 segmented meters: 0..1 on a log scale, 1 KB/s -> 0, 10 MB/s -> 1.
+  // segmented meters: 0..1 on a log scale, 1 KB/s -> 0, 10 MB/s -> 1.
   function meterLevel(bytesPerSec) {
     const n = Number(bytesPerSec) || 0;
     if (n <= 1024) return 0;
@@ -904,7 +904,7 @@
       const raw = localStorage.getItem(LS_HOME);
       if (!raw) return null;
       const h = JSON.parse(raw);
-      // #68: a "saved" home that is exactly the US-center fallback was never a real
+      // a "saved" home that is exactly the US-center fallback was never a real
       // choice (the Home panel pre-filled it and Save wrote it back). Drop it so the
       // time-zone / detected home is used instead.
       if (h && Math.abs(h.lat - 39.8283) < 0.001 && Math.abs(h.lon + 98.5795) < 0.001) {
@@ -956,7 +956,7 @@
 
 
 
-  // --- Review 3 Step 2: risk 0–100 + trust/mute + alerts + banner ----------
+  // --- risk 0–100 + trust/mute + alerts + banner ----------
   function normExe(exe) {
     return String(exe || "").trim().toLowerCase();
   }
@@ -971,7 +971,7 @@
     if (!e) return "";
     const s = normSigner(signer);
     const h = normHash(hash);
-    // Tier 0: path + signer + hash when hash known; else path|signer (compat)
+    // path + signer + hash when hash known; else path|signer (compat)
     return h ? (e + "|" + s + "|" + h) : (e + "|" + s);
   }
   // Alerts, trusted programs and mutes live in the background service.
@@ -1073,7 +1073,7 @@
 
   function muteKeyFor(c) {
     if (!c) return "";
-    // ux44: exe identity + port class (NOT PID)
+    // exe identity + port class (NOT PID)
     const proc = String((c.exe || c.process) || "?").trim().toLowerCase();
     return "mute|" + proc + "|" + portClassKey(c);
   }
@@ -1145,7 +1145,7 @@
 
   function riskBadgeHtml(score) {
     const s = Math.max(0, Math.min(100, Number(score) || 0));
-    if (s <= 0) return ""; // Review 4: hide risk badge when score is 0
+    if (s <= 0) return ""; // hide risk badge when score is 0
     const cls = s >= 70 ? "risk-hot" : s >= 40 ? "risk-warm" : "risk-low";
     return `<span class="risk-badge ${cls}" title="Risk score 0-100">${s}</span>`;
   }
@@ -1168,7 +1168,7 @@
 
   function setActiveTab(tab) {
     activeTab = (tab === "alerts" || tab === "status") ? tab : "live";
-    hideTip(); // ux44: sticky hover tooltip off on tab change
+    hideTip(); // sticky hover tooltip off on tab change
     saveListTab(activeTab);
     if (tabLive) {
       tabLive.classList.toggle("active", activeTab === "live");
@@ -1230,7 +1230,7 @@
 
   function renderAlerts() {
     if (!alertsList) return;
-    hideTip(); // ux44: sticky tip off on alerts list rebuild
+    hideTip(); // sticky tip off on alerts list rebuild
     const alerts = visibleAlerts();
     // Banner + count use active+stale (unacked, unmuted) — no 0-1-0 flash
     if (alertCountEl) alertCountEl.textContent = String(alerts.length);
@@ -1550,7 +1550,7 @@
     connList.addEventListener("pointerenter", () => { listPointerInside = true; });
     connList.addEventListener("pointerleave", () => {
       listPointerInside = false;
-      hideTip(); // ux44: sticky tooltip off on list-container pointerleave
+      hideTip(); // sticky tooltip off on list-container pointerleave
     });
   }
   if (alertsList && !alertsList.dataset.twHoverWired) {
@@ -1834,7 +1834,7 @@
 
     const pauseLive = fromSnapshot && listDomRebuildPaused();
     if (connList && !pauseLive) {
-      hideTip(); // ux44: hide sticky tip on list rebuild
+      hideTip(); // hide sticky tip on list rebuild
       connList.innerHTML = "";
       connList.appendChild(frag);
     }
@@ -1975,7 +1975,7 @@
     if (cls === "bad") statStatus.classList.add("bad");
   }
 
-  // --- Threat intel modal (ux29): header opens view; Refresh lives inside ---
+  // --- Threat intel modal: header opens view; Refresh lives inside ---
   const intelModal = document.getElementById("intel-modal");
   const intelStatusStrip = document.getElementById("intel-status-strip");
   const intelHitsEl = document.getElementById("intel-hits");
@@ -2419,7 +2419,7 @@
       .then((r) => r.json())
       .then((j) => {
         if (j && j.ok && j.home) {
-          // #68: persist like a manual Save, so the globe re-centers here after restart,
+          // persist like a manual Save, so the globe re-centers here after restart,
           // and fill the panel so a following Save keeps the detected values.
           saveHomeLS(j.home);
           if (homeLat) homeLat.value = j.home.lat;
@@ -2551,7 +2551,7 @@
   function saveLayout(mode) {
     try { localStorage.setItem(LS_LAYOUT, mode); } catch (_) {}
   }
-  // ux43: never dispatch synthetic resize here - that re-entered applyLayout via the
+  // never dispatch synthetic resize here - that re-entered applyLayout via the
   // window resize listener and blew the stack (RangeError at forceGlobeResize kick).
   let _globeResizeBusy = false;
   function forceGlobeResize() {
@@ -2576,7 +2576,7 @@
     }
   }
 
-  // ux42 compact: short viewports get a real list-first height split (CSS) + resize
+  // short viewports get a real list-first height split (CSS) + resize
   function layoutCompactHeight() {
     try { return window.innerHeight <= 720; } catch (_) { return false; }
   }
@@ -2653,7 +2653,7 @@
   }
 
   function openAlertDetail(alert) {
-    hideTip(); // ux44
+    hideTip();
     if (!alert) return;
     currentAlert = alert;
     const p = alert.payload || {};
@@ -2739,7 +2739,7 @@
       inspectModal.classList.add("hidden");
       inspectModal.setAttribute("aria-hidden", "true");
     }
-    // ux44: clear revealed cmdline from hidden Inspect DOM on close
+    // clear revealed cmdline from hidden Inspect DOM on close
     if (inspectBody) inspectBody.innerHTML = "";
   }
   function closeKill() {
@@ -2754,7 +2754,7 @@
   async function openInspect(pid) {
     if (!pid) return;
     inspectPid = Number(pid);
-    hideTip(); // ux44
+    hideTip();
     if (inspectModal) {
       inspectModal.classList.remove("hidden");
       inspectModal.setAttribute("aria-hidden", "false");
@@ -2984,7 +2984,7 @@
       }
       closeKill();
       closeInspect();
-      // ux44: LIVE LINK shows link state, not last action message
+      // LIVE LINK shows link state, not last action message
       showToast(
         "Process",
         j.gone ? ("ended PID " + inspectPid) : ((j.action || "action") + " PID " + inspectPid + " (still running?)"),
@@ -3046,7 +3046,7 @@
       showToast("Nothing to inspect", "This alert is not tied to a running process.", { key: "alert-inspect-nopid|" + Date.now(), sev: "info", ttl: 5000 });
       return;
     }
-    // #78: the alert modal and Inspect share a z-index and the alert modal comes later
+    // the alert modal and Inspect share a z-index and the alert modal comes later
     // in the DOM, so Inspect opened hidden underneath it. Close the alert first.
     closeAlertDetail();
     openInspect(pid);
@@ -3227,7 +3227,7 @@
   });
 
 
-  // Phase C — firewall confirm + history chip --------------------------------
+  // firewall confirm + history chip --------------------------------
   let fwIp = null;
   let fwMode = "block"; // block | unblock | timed
   let fwMinutes = null;
@@ -3387,7 +3387,7 @@
       pid: inspectPid,
     });
   });
-  // Per-row Block removed (Review 3 Step 2) — Block only in Inspect
+  // Per-row Block removed — Block only in Inspect
 
 
   async function setNetTrust(state) {

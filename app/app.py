@@ -425,7 +425,7 @@ def enrich(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
             item["city"] = (geo or {}).get("city")
             item["lat"] = None
             item["lon"] = None
-        # Tier 0 ASN fields (empty when no IPinfo)
+        # ASN fields (empty when no IPinfo)
         item["asn"] = (geo or {}).get("asn")
         item["org"] = (geo or {}).get("org")
         item["hosting"] = (geo or {}).get("hosting")
@@ -523,11 +523,11 @@ def build_snapshot() -> dict[str, Any]:
         rows = dns_log.attach_dns_queries(rows)
     except Exception:
         pass
-    # Phase B: local intel match (hostname + dns_queries + IP) + heuristics
+    # local intel match (hostname + dns_queries + IP) + heuristics
     rows = intel.attach_intel(rows)
     rows = signals.attach_signals(rows)
     rows = sysmon.name_closed(rows)
-    # Review 3 Step 4: DNS rare/burst (best-effort; no-op if DNS log limited)
+    # DNS rare/burst (best-effort; no-op if DNS log limited)
     try:
         rows = dns_detect.attach_dns_signals(rows)
         # Re-score after DNS signals
@@ -535,12 +535,12 @@ def build_snapshot() -> dict[str, Any]:
         rows = tw_risk.attach_risk(rows)
     except Exception:
         pass
-    # Review 3 Step 3: per-program baseline after intel/signals/risk
+    # per-program baseline after intel/signals/risk
     try:
         rows = baseline.attach_baseline(rows)
     except Exception:
         pass
-    # Tier 0: DoH/DoT, network context, config drift, allow-memory prune
+    # DoH/DoT, network context, config drift, allow-memory prune
     try:
         rows = doh_detect.attach_doh_signals(rows)
     except Exception:
@@ -896,7 +896,7 @@ def _snapshot_for_request() -> dict[str, Any]:
 @app.route("/api/snapshot")
 @require_localhost
 def api_snapshot():
-    # ux39: never run full build_snapshot() on the request path (was ~10s).
+    # never run full build_snapshot() on the request path (was ~10s).
     snap = _snapshot_for_request()
     return jsonify(snap)
 
@@ -1178,7 +1178,7 @@ def api_process_detail(pid: int):
     rows = (snap or {}).get("connections") or []
     detail = connections.process_detail(pid, rows)
     detail = signals.enrich_process_detail(detail)
-    # Prefer aggregate process risk from live snapshot rows (Review 3 Step 2)
+    # Prefer aggregate process risk from live snapshot rows
     pid_risks = [
         int(c.get("risk") or 0)
         for c in rows
@@ -1250,7 +1250,7 @@ def intel_hits_from_snapshot(snap: dict[str, Any] | None, *, cap: int = 200) -> 
 
 
 def intel_status_payload() -> dict[str, Any]:
-    """Summary + current hits for Threat intel modal (ux29)."""
+    """Summary + current hits for Threat intel modal."""
     st = intel.status()
     lists_out: list[dict[str, Any]] = []
     for s in st.get("sources") or []:
@@ -1908,7 +1908,7 @@ def on_request_snapshot():
     if not _socket_host_ok() or not _socket_token_ok(None):
         return
     sid = getattr(request, "sid", None)
-    # ux39: emit cached/lite/warming only — never sync full build_snapshot()
+    # emit cached/lite/warming only — never sync full build_snapshot()
     socketio.emit("snapshot", _snapshot_for_request(), to=sid or "authed")
 
 
@@ -2028,14 +2028,14 @@ def main() -> None:
     _runtime["geo_meta"] = geo_meta
     print(f"  Home: {home.get('source') or 'assumed'} (location not logged)")
 
-    # Phase B: load intel cache + background refresh (must not block splash / first snapshot)
+    # load intel cache + background refresh (must not block splash / first snapshot)
     try:
         intel.start_background()
         print(f"  Intel: cache dir {intel.INTEL_DIR} (vt_enabled={intel.vt_enabled})")
     except Exception as exc:
         print(f"  Intel: start failed (continuing): {exc}")
 
-    # Phase C: SQLite history + DNS-Client log (best-effort background)
+    # SQLite history + DNS-Client log (best-effort background)
     try:
         history.init()
         print(f"  History: {history.DB_PATH}")
@@ -2063,7 +2063,7 @@ def main() -> None:
     except Exception as exc:
         print(f"  DNS log: start failed (continuing): {exc}", flush=True)
 
-    # Phase 2: do NOT block listening on full build_snapshot(). Serve lite first;
+    # Do NOT block listening on full build_snapshot(). Serve lite first;
     # enrichment (geo miss, DNS, intel, Authenticode, signals, baseline) rides
     # later full snapshots without stretching the 1.5s steady-state cadence.
     def _phase2_boot() -> None:
@@ -2090,7 +2090,7 @@ def main() -> None:
     print("  Browser pairing (one-time, expires ~5 min):")
     print(f"    {pair_url}")
     print("  POST /api/pair with the code sets an HttpOnly cookie; no token in JSON.")
-    print("  Phase 2: socketio starting immediately (lite snapshot in background)", flush=True)
+    print("  Socket.IO starting immediately (lite snapshot in background)", flush=True)
 
     if args.browser:
         threading.Timer(1.2, lambda: _open_app_window(pair_url)).start()

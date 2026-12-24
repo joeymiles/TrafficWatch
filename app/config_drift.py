@@ -1,4 +1,4 @@
-"""Config drift poll ~120s (Tier 0).
+"""Config drift poll ~120s.
 
 Tracks DNS servers, WinINET/WinHTTP proxy, hosts file hash, adapters,
 firewall profile on/off + rule count. Each change = alert before/after

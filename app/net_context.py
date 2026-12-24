@@ -1,4 +1,4 @@
-"""Network context (Tier 0): profile, SSID, interface, VPN, default route.
+"""Network context: profile, SSID, interface, VPN, default route.
 
 Store names HASHED (sha256); show plaintext only in UI.
 Owner marks Trusted/Untrusted (persist). Signal: net_context_change.

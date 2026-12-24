@@ -1,4 +1,4 @@
-"""Local detection heuristics + Authenticode (Phase B).
+"""Local detection heuristics + Authenticode.
 
 - macOS and Linux: who made a program comes from unix_sign.py, in the same shape
 - Authenticode / publisher via PowerShell -File authenticode.ps1 -Path <argv> (cached by path+mtime+size; never -Command interpolate)
@@ -6,7 +6,7 @@
   unusual ports, new listeners
 - VirusTotal stub lives in intel.vt_enabled (False)
 
-Phase C: first-seen / new-listener / beacon wire through history.py (SQLite) with in-memory cache in front.
+First-seen / new-listener / beacon wire through history.py (SQLite) with in-memory cache in front.
 """
 from __future__ import annotations
 
@@ -57,7 +57,7 @@ except Exception:  # pragma: no cover
     tw_risk = None  # type: ignore
 
 # --- VirusTotal stub reference (do not enable) ------------------------------
-# See intel.vt_enabled = False — "VT upload/query blocked until owner GO".
+# VirusTotal is off on purpose, see intel.vt_enabled.
 
 _auth_lock = threading.RLock()
 _auth_cache: dict[str, dict[str, Any]] = {}  # key path|mtime -> result
@@ -77,7 +77,7 @@ _prev_beacon_remotes: set[tuple[str, int]] = set()
 # listeners seen this session
 _known_listeners: set[tuple[str | None, int | None]] = set()
 _listeners_primed = False
-# Tier 0: rotating IPs in one ASN (proc -> asn -> ip -> last_seen_ts); time-windowed
+# rotating IPs in one ASN (proc -> asn -> ip -> last_seen_ts); time-windowed
 _asn_rot_hits: dict[str, dict[str, dict[str, float]]] = {}
 _asn_rot_ts: dict[str, float] = {}
 ASN_ROT_WINDOW_SEC = 600.0  # ~10 min (not lifetime)
@@ -88,7 +88,7 @@ _ASN_SOFT_PUBLISHERS = (
     "mozilla", "github", "cloudflare", "openai", "cursor",
 )
 
-# Beacon thresholds (also documented in NOTES.md):
+# Beacon thresholds:
 # - Observation = remote:port newly present vs previous poll (not "still connected")
 # - Need >= BEACON_MIN_INTERVALS intervals (BEACON_MIN_INTERVALS+1 appearances)
 # - Mean interval in [BEACON_MEAN_MIN, BEACON_MEAN_MAX] seconds
@@ -106,7 +106,7 @@ _WELL_KNOWN_ALLOW = {
     161, 162, 389, 443, 445, 465, 514, 587, 636, 993, 995, 1433, 1521, 3306,
     3389, 5432, 5900, 8080, 8443, 853, 1900, 5353, 5223, 5228, 8000, 8888,
     27017, 6379, 11211, 500, 4500, 1701, 1723, 1194, 51820,
-    # Common Windows service / discovery listeners (Review 4)
+    # Common Windows service / discovery listeners
     5040, 5355, 5357, 3702, 7680, 5985, 5986, 47001, 2869,
     # TrafficWatch / desk local helpers
     8765, 8766, 8767,
@@ -199,7 +199,7 @@ def _skip_new_listener(r: dict[str, Any], pid, lport, auth: dict[str, Any] | Non
 
     Valid-signed apps: skip loopback ephemeral listens (port >= 49152 on
     127.0.0.1/::1) so claude.exe/msedge local high ports do not flood.
-    All-interface ephemeral (0.0.0.0/::) is NOT skipped here (ux44); those
+    All-interface ephemeral (0.0.0.0/::) is NOT skipped here; those
     soft-coalesce via port_class ephemeral-any + lower severity instead.
     """
     try:
@@ -295,7 +295,7 @@ def set_auth_allowed(on: bool) -> None:
     global _auth_allowed
     _auth_allowed = bool(on)
     if _auth_allowed:
-        # ux46: do not block phase-2 / first poll_loop on PS self-test (up to 15s)
+        # do not block the first poll_loop on PS self-test (up to 15s)
         try:
             threading.Thread(
                 target=selftest_authenticode,
@@ -468,7 +468,7 @@ def selftest_authenticode(log=_flush_print) -> bool:
                 "WARNING: Get-AuthenticodeSignature unavailable or failed "
                 f"({err!s}). Signature checks may show unverified; "
                 "ensure PSModulePath is not polluting powershell.exe 5.1 "
-                "(ux45 clean_ps51_env)."
+                "(clean_ps51_env)."
             )
         except Exception:
             pass
@@ -796,7 +796,7 @@ def _unusual_port(
     as_listener: bool = False,
     local_ip: str | None = None,
 ) -> bool:
-    """Unusual remote/listen port heuristic (Review 4: exposure-aware listeners)."""
+    """Unusual remote/listen port heuristic (exposure-aware listeners)."""
     if port is None:
         return False
     if port in _WELL_KNOWN_ALLOW:
@@ -1106,7 +1106,7 @@ def attach_signals(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
                         port_i2 = int(lport) if lport is not None else -1
                     except (TypeError, ValueError):
                         port_i2 = -1
-                    # ux44: Valid-signed ephemeral all-interface -> soft class + prefer low sev
+                    # Valid-signed ephemeral all-interface -> soft class + prefer low sev
                     ephemeral_any = bool(
                         auth
                         and auth.get("signed") is True
@@ -1186,7 +1186,7 @@ def attach_signals(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
                         except Exception:
                             pass
 
-        # Review 3 inbound-visibility: public remote hitting us
+        # Public remote hitting us
         if (
             (r.get("direction") or "") == "inbound"
             and rip
@@ -1224,7 +1224,7 @@ def attach_signals(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
                 except Exception:
                     pass
 
-        # Tier 0: SHA-256 + new_binary_network / hash_changed_same_publisher
+        # SHA-256 + new_binary_network / hash_changed_same_publisher
         sha_info = None
         swapped = proc_table.replaced(pid)
         if tw_exe_hash and exe:
@@ -1277,7 +1277,7 @@ def attach_signals(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
                 exe, pub, sha_info.get("sha256")
             )
 
-        # Tier 0: many short connections to rotating IPs in one ASN (time window)
+        # many short connections to rotating IPs in one ASN (time window)
         geo = r.get("geo") if isinstance(r.get("geo"), dict) else {}
         asn = (geo or {}).get("asn")
         rip = r.get("remote_ip")
@@ -1319,7 +1319,7 @@ def attach_signals(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
                         }
                     )
 
-        # Tier 0 allow-memory note (age 30d)
+        # allow-memory note (age 30d)
         if tw_allow and rip and r.get("remote_port") is not None and not r.get("private_remote"):
             try:
                 tw_allow.note(
@@ -1334,7 +1334,7 @@ def attach_signals(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
             except Exception:
                 pass
 
-        # Tier 0 combination scoring: one combined alert instead of a pile
+        # combination scoring: one combined alert instead of a pile
         ids_now = {str(s.get("id")) for s in signals}
         newish = bool(ids_now & {"new_binary_network", "hash_changed_same_publisher", "new_process"})
         untrusted_id = bool(ids_now & {"unsigned", "suspicious_path"}) or (
@@ -1392,7 +1392,7 @@ def attach_signals(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
         live_pids = {r.get("pid") for r in rows if r.get("pid")}
         _seen_pids = {k: v for k, v in _seen_pids.items() if k in live_pids}
 
-    # Review 3 Step 2: deterministic 0–100 risk (see risk.py / NOTES.md)
+    # deterministic 0–100 risk (see risk.py)
     if tw_risk is not None:
         try:
             rows = tw_risk.attach_risk(rows)
@@ -1457,7 +1457,7 @@ def enrich_process_detail(detail: dict[str, Any]) -> dict[str, Any]:
         )
     if is_unsigned(auth):
         sigs.append({"id": "unsigned", "label": "unsigned", "severity": "low", "detail": authenticode_display(auth)["detail"]})
-    # ux44: suppress when Authenticode Valid (timestamped cert may be expired)
+    # suppress when Authenticode Valid (timestamped cert may be expired)
     if auth and auth.get("expired") and (auth.get("status") or "").lower() != "valid":
         sigs.append({"id": "sig_expired", "label": "sig expired", "severity": "medium", "detail": "Signer cert expired"})
     parent = None

@@ -1,6 +1,6 @@
 """Deterministic 0–100 risk scores for TrafficWatch connections / processes.
 
-Formula (documented in NOTES.md — Review 3 Step 2). Additive, capped at 100.
+Formula: additive, capped at 100.
 Weights are intentional and stable so sorting stays predictable across polls.
 """
 from __future__ import annotations
@@ -8,7 +8,7 @@ from __future__ import annotations
 from collections import defaultdict
 from typing import Any
 
-# --- Weights (tune carefully; keep NOTES.md in sync) ------------------------
+# --- Weights (tune carefully) ------------------------
 INTEL_HIGH = 70
 INTEL_MEDIUM = 55
 INTEL_OTHER = 40

@@ -1,4 +1,4 @@
-"""The same threats on Windows, macOS and Linux, and what each system says about them (Phase 6)."""
+"""The same threats on Windows, macOS and Linux, and what each system says about them."""
 from __future__ import annotations
 
 import hashlib

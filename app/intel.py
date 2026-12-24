@@ -1,4 +1,4 @@
-"""Threat-intel list cache + matcher (Phase B).
+"""Threat-intel list cache + matcher.
 
 Fetches well-known free IP/domain lists into data/intel/, matches remote
 endpoints, never crashes the app on network failure (falls back to cache).
@@ -9,7 +9,7 @@ two lists now use the documented abuse.ch APIs with the user's own free key,
 sent only in a request header to abuse.ch and never logged or returned.
 A list that stops updating is reported as old, and after EXPIRE_AFTER_SEC it no
 longer matches: addresses change hands, so old entries accuse the wrong party.
-VirusTotal: stub only — vt_enabled = False (no hash upload / query until owner GO).
+VirusTotal: stub only — vt_enabled = False (no hash upload or query).
 """
 from __future__ import annotations
 
@@ -29,8 +29,8 @@ import certifi
 import paths
 import threat_names
 
-# --- VirusTotal stub (Phase B) ----------------------------------------------
-# VT upload/query blocked until owner GO. Do not set True or call VT APIs.
+# --- VirusTotal stub ----------------------------------------------
+# Off on purpose: nothing is uploaded to or asked of VirusTotal.
 vt_enabled = False
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
@@ -50,7 +50,7 @@ FETCH_TIMEOUT = 25
 USER_AGENT = "Mozilla/5.0"
 
 # Sources: free plain-text lists suitable for local matching.
-# License notes live in NOTES.md (Spamhaus DROP = spam blocking / personal local use).
+# Spamhaus DROP: for spam blocking and personal local use.
 SOURCES: list[dict[str, Any]] = [
     {
         "id": "feodo_ip",

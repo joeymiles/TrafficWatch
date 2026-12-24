@@ -7,7 +7,7 @@ Rates (documented for UI/NOTES):
   On Windows this is often missing — then per-process network rates are None
   (exfil_ish skips rather than using disk write_bytes).
 - Disk IO (io_counters write_bytes) may still be collected as proc_write_bytes but
-  is NOT used for bytes_out_rate / exfil (Review 4).
+  is NOT used for bytes_out_rate / exfil.
 - Per-row share: process network rate divided by live connection count when known.
 - Helper TCP (elevated): per-connection bytes_in/out + duration when Status -> Enable live DNS
   has started the helper; direction_basis becomes confirmed (connect/accept).
@@ -234,7 +234,7 @@ def collect_connections(include_udp: bool = True) -> tuple[list[dict[str, Any]],
                 listening=listening,
             )
 
-            # Tier 0: UDP/443 labelled QUIC; count as HTTPS-class for rules
+            # UDP/443 labelled QUIC; count as HTTPS-class for rules
             proto_label = proto
             https_class = False
             if proto == "UDP" and (rport == 443 or lport == 443):
@@ -490,7 +490,7 @@ def system_rates() -> dict[str, float | None]:
 def attach_rates(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Attach smoothed per-process NETWORK rates + per-connection share estimates.
 
-    Review 4: use Process.net_io_counters when present. Never feed disk write_bytes
+    use Process.net_io_counters when present. Never feed disk write_bytes
     into bytes_out_rate / exfil. If network counters missing (common on Windows),
     leave rates None (exfil_ish skips).
     """
