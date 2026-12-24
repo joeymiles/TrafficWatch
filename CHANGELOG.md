@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.2
+
+- Lines on the globe move again. Since 1.2.0 they stood still as short stubs, which made connections easy to miss.
+
 ## 1.3.1
 
 - The history file no longer grows by tens of megabytes a day. Upload speeds are saved once a minute per program instead of every two seconds, and older ones are thinned out once at the next start. Every reading is still checked for unusual uploads.

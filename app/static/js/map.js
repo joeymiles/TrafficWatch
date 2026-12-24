@@ -97,10 +97,19 @@ window.TWMap = (() => {
     if (frame || !globe || !shown || !windowVisible || document.hidden) return;
     frame = requestAnimationFrame(tick);
   }
+  function moveLines(seconds) {
+    // Pausing after every frame also stops the clock that globe.gl moves the dashes with.
+    for (const a of lastArcs) {
+      const line = a.__threeObj && a.__threeObj.children && a.__threeObj.children[0];
+      const dash = line && line.material && line.material.uniforms && line.material.uniforms.dashTranslate;
+      if (dash) dash.value = (dash.value + (line.__dashAnimateStep || 0) * seconds) % 1e6;
+    }
+  }
   function tick(now) {
     frame = 0;
     if (!shown || !windowVisible || document.hidden) return;
     if (now - lastFrame >= 1000 / FPS - 4) {
+      moveLines(Math.min(now - lastFrame, 200) / 1000);
       lastFrame = now;
       globe.resumeAnimation();
       globe.pauseAnimation();
