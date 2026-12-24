@@ -1897,3 +1897,5 @@ body.view-advanced .simple, body:not(.view-advanced) #app { display: none; }
 @media (max-width: 34rem) { .simple-programs li { grid-template-columns: 1fr; gap: 0.15rem; } }
 .check.hidden { display: none; }
 .alerts-handled .alert-actions { font-size: 0.75rem; }
+/* Technical notes belong to the Advanced view. */
+body:not(.view-advanced) .tw-toast.sev-info { display: none; }
