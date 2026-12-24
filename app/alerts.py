@@ -320,6 +320,11 @@ def _can_block(p: dict[str, Any]) -> bool:
     return firewall.validate_ip(str(p.get("remote_ip") or ""))[0]
 
 
+def can_end(p: dict[str, Any]) -> bool:
+    """There is one program behind this alert, and it is known well enough to check before ending it."""
+    return bool(p.get("exe") and p.get("process")) and isinstance(p.get("pid"), int) and p["pid"] > 4
+
+
 def public_view(a: dict[str, Any]) -> dict[str, Any]:
     """What the window, and later an AI, sees for one alert."""
     title, why = describe(a["payload"])
@@ -776,6 +781,11 @@ def mark_blocked(aid: str, ip: str, minutes: int | None) -> dict[str, Any] | Non
             return None
         a["payload"]["blocked_ip"] = ip
         return _decide(aid, state="ack", verdict="suspicious", verdict_by="user", quiet_until=until)
+
+
+def mark_ended(aid: str) -> dict[str, Any] | None:
+    """Handled by ending the program. If it comes back, the alert opens again."""
+    return _decide(aid, state="ack", verdict="suspicious", verdict_by="user", quiet_until=time.time() + 60)
 
 
 def reopen(aid: str) -> dict[str, Any] | None:
