@@ -10,7 +10,6 @@ params (never -Command with interpolated strings).
 """
 from __future__ import annotations
 
-import base64
 import ipaddress
 from datetime import datetime, timezone, timedelta
 import os
@@ -27,6 +26,8 @@ except Exception:  # pragma: no cover
 import threading
 import time
 from typing import Any
+
+import elevate
 
 RULE_PREFIX = "TrafficWatch-block-"
 
@@ -137,14 +138,9 @@ def _is_admin() -> bool:
         return False
 
 
-# Runs as administrator, so it is part of the program and never read from a
-# file: any program of this user could have changed a file while Windows was
-# asking for permission. It checks the address again and works out every name
-# itself. Modules load only from the Windows folder for the same reason.
+# Runs as administrator (see elevate.py). It checks the address again and works
+# out every name itself.
 _RULE_SCRIPT = r"""
-$ErrorActionPreference = 'Stop'
-$home51 = Join-Path ([Environment]::GetFolderPath('System')) 'WindowsPowerShell\v1.0'
-$env:PSModulePath = Join-Path $home51 'Modules'
 $addr = $null
 if ($RemoteAddress -match '%' -or -not [System.Net.IPAddress]::TryParse($RemoteAddress, [ref]$addr)) { throw 'invalid address' }
 $ip = $addr.ToString()
@@ -190,7 +186,7 @@ def _rule_command(action: str, ip: str, minutes: int = 0, outbound_only: bool = 
         f"$Action = '{'clear' if action == 'clear' else 'apply'}'; $RemoteAddress = '{ip}'; "
         f"$Minutes = {int(minutes)}; $OutboundOnly = ${bool(outbound_only)}\n"
     )
-    return base64.b64encode((head + _RULE_SCRIPT).encode("utf-16-le")).decode("ascii")
+    return elevate.encode(head + elevate.PREAMBLE + _RULE_SCRIPT)
 
 
 def _change(action: str, ip: str, minutes: int = 0, outbound_only: bool = False) -> dict[str, Any]:
@@ -198,19 +194,8 @@ def _change(action: str, ip: str, minutes: int = 0, outbound_only: bool = False)
 
     Only the small rule script runs as administrator, never the app.
     """
-    args = ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-EncodedCommand",
-            _rule_command(action, ip, minutes, outbound_only)]
-    if _is_admin():
-        cmd = ["powershell.exe", *args]
-    else:
-        quoted = ",".join(f"'{a}'" for a in args)
-        cmd = ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", (
-            "$ErrorActionPreference='Stop'; try { $p = Start-Process -FilePath "
-            "(Join-Path ([Environment]::GetFolderPath('System')) 'WindowsPowerShell\\v1.0\\powershell.exe') "
-            f"-Verb RunAs -WindowStyle Hidden -Wait -PassThru -ArgumentList {quoted}; exit $p.ExitCode }} "
-            "catch { if ($_.Exception.InnerException.NativeErrorCode -eq 1223 -or "
-            "$_.Exception.NativeErrorCode -eq 1223) { exit 223 }; [Console]::Error.WriteLine($_.Exception.Message); exit 1 }"
-        )]
+    encoded = _rule_command(action, ip, minutes, outbound_only)
+    cmd = ["powershell.exe", *elevate.arguments(encoded)] if _is_admin() else elevate.command(encoded)
     try:
         done = subprocess.run(
             cmd, capture_output=True, text=True, timeout=180, env=clean_ps51_env(),
@@ -218,7 +203,7 @@ def _change(action: str, ip: str, minutes: int = 0, outbound_only: bool = False)
         )
     except subprocess.TimeoutExpired:
         return {"ok": False, "error": "Windows did not get an answer in time. Nothing was changed."}
-    if done.returncode == 223:
+    if done.returncode == elevate.CANCELLED:
         return {"ok": False, "cancelled": True, "error": "You said no to the Windows permission request, so nothing was changed."}
     if done.returncode != 0:
         return {"ok": False, "error": (done.stderr or "Windows could not change the firewall.").strip()[:240]}

@@ -2,17 +2,18 @@
 
 The Flask/pywebview process must NEVER host ETW. This module:
   - shows a one-time consent MessageBox
-  - starts helper\\tw_helper.ps1 via UAC (Start-Process -Verb RunAs -File)
+  - starts helper\\tw_helper.cs via UAC (see _launch_script)
   - reads JSON lines into bounded rings (DNS + TCP)
   - degrades (never crashes) if the helper is missing
 
-Pipe: TrafficWatch-helper  DACL: current user + SYSTEM (set by helper).
+Pipe: TrafficWatch-helper. The helper lets in only this process.
 Timed opens only (_open_pipe_timed / WaitNamedPipe) -- never block Flask/UAC.
 """
 from __future__ import annotations
 
 import json
 import os
+import re
 import subprocess
 try:
     from ps51_env import clean_ps51_env
@@ -27,25 +28,26 @@ import time
 from collections import deque
 from typing import Any
 
+import elevate
+
 ROOT = os.path.dirname(os.path.abspath(__file__))
-HELPER_PS1 = os.path.join(ROOT, "helper", "tw_helper.ps1")
+HELPER_SRC = os.path.join(ROOT, "helper", "tw_helper.cs")
+# SHA-256 of tw_helper.cs with LF line ends. Windows only compiles that exact text.
+HELPER_SHA256 = "AE850BD5D513EF3D54CD215B2E29A772A8C70B1D913BB97F4C1C5A1E1CF4BA82"
 PIPE_NAME = "TrafficWatch-helper"
 PIPE_PATH = r"\\.\pipe\TrafficWatch-helper"
 
 CONSENT_TITLE = "TrafficWatch - Enable live DNS + TCP?"
 CONSENT_TEXT = (
-    "Live DNS and TCP direction/bytes need a one-time admin helper so "
-    "TrafficWatch can read Windows DNS Client and TCP network events (ETW) "
-    "in real time, attach process names to queries, and confirm "
-    "outbound/inbound with per-connection byte totals.\n\n"
-    "The helper runs elevated and talks only over a private named pipe "
-    "(current user + SYSTEM). It returns parsed fields only "
-    "(DNS name/status/results/PID; TCP open/bytes/close with "
-    "direction, 4-tuple, bytes_in/out, duration). It never sends payloads "
-    "or raw ETW.\n\n"
-    "Windows will prompt for administrator consent (UAC).\n\n"
-    "Yes = start the helper now (DNS + TCP).\n"
-    "No = keep the 20-second DNS poll and port-guess direction (no live bytes)."
+    "This starts a small helper as administrator, so TrafficWatch can see in "
+    "real time which program looks up which name, whether a connection is "
+    "outgoing or incoming, and how many bytes it moves.\n\n"
+    "The helper listens to Windows network events (ETW). It never sees the "
+    "contents of your traffic, changes no Windows settings, and talks only to "
+    "TrafficWatch on this PC. It stops when TrafficWatch stops.\n\n"
+    "Windows will ask for permission next.\n\n"
+    "Yes = start the helper now.\n"
+    "No = keep the 20-second DNS poll, without live details."
 )
 
 RING_MAX = 200
@@ -224,6 +226,46 @@ def _ps_single(s: str) -> str:
     return "'" + (s or "").replace("'", "''") + "'"
 
 
+def _launch_script(parent_pid: int, sid: str) -> str:
+    """What runs as administrator: check the helper's text, compile it, run it.
+
+    The file is read once, and the text that was checked is the text that is
+    compiled. The compiler works in a folder only administrators can write to.
+    """
+    if sid and not re.fullmatch(r"S-1-[0-9-]+", sid):
+        raise ValueError("not a user id")
+    return elevate.PREAMBLE + (
+        f"$src = {_ps_single(HELPER_SRC)}\n"
+        f"$want = '{HELPER_SHA256}'\n"
+        f"$parent = {int(parent_pid)}\n"
+        f"$sid = '{sid}'\n"
+    ) + r"""
+$text = [IO.File]::ReadAllText($src).Replace("`r", '')
+$sha = [Security.Cryptography.SHA256]::Create()
+$got = [BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($text))).Replace('-', '')
+if ($got -ne $want) { exit 3 }
+$work = Join-Path ([Environment]::GetFolderPath('Windows')) ('Temp\TrafficWatch-' + [Guid]::NewGuid().ToString('N'))
+$acl = New-Object Security.AccessControl.DirectorySecurity
+$acl.SetSecurityDescriptorSddlForm('O:BAG:BAD:P(A;OICI;FA;;;BA)(A;OICI;FA;;;SY)')
+[void][IO.Directory]::CreateDirectory($work, $acl)
+$env:TEMP = $work
+$env:TMP = $work
+$env:LIB = ''
+try { Add-Type -TypeDefinition $text -Language CSharp -ReferencedAssemblies System.Core }
+catch { exit 4 }
+finally { Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue }
+exit [TrafficWatch.Helper]::Run($parent, $sid)
+"""
+
+
+_LAUNCH_ERRORS = {
+    3: "The helper file is not the one that came with this TrafficWatch version, so it was not started. Reinstall TrafficWatch.",
+    4: "Windows could not prepare the helper.",
+    5: "Windows did not give the helper administrator rights.",
+    6: "Windows would not start live network events.",
+}
+
+
 def _message_box_yes_no(text: str, title: str) -> str:
     """Return 'yes', 'no', or 'error'. ASCII MessageBox; never raises."""
     if os.name != "nt":
@@ -351,8 +393,7 @@ def _ingest_line(raw: str) -> None:
             _state["tcp_limited"] = bool(obj.get("tcp_limited", not obj.get("tcp")))
             if obj.get("tcp_source"):
                 _state["tcp_source"] = str(obj.get("tcp_source"))
-            if obj.get("tcp_error"):
-                _state["tcp_error"] = str(obj.get("tcp_error"))[:300]
+            _state["tcp_error"] = str(obj.get("tcp_error") or "")[:300] or None
             if obj.get("storm_trips") is not None:
                 try:
                     _state["storm_trips"] = int(obj.get("storm_trips") or 0)
@@ -439,8 +480,8 @@ def try_connect(timeout: float = 1.5) -> bool:
     with _lock:
         if _state["connected"] and _fp is not None:
             return True
-    if not os.path.isfile(HELPER_PS1):
-        _set_error("helper script missing")
+    if not os.path.isfile(HELPER_SRC):
+        _set_error("helper file missing")
         return False
     try:
         wait_s = min(max(0.05, float(timeout)), 1.5)
@@ -475,8 +516,8 @@ def start_with_consent() -> dict[str, Any]:
         return {"ok": False, "error": "Windows only"}
     if try_connect(timeout=0.6):
         return {"ok": True, "already": True, "connected": True, "pipe": PIPE_NAME}
-    if not os.path.isfile(HELPER_PS1):
-        return {"ok": False, "error": "helper script missing"}
+    if not os.path.isfile(HELPER_SRC):
+        return {"ok": False, "error": "helper file missing"}
 
     choice = _message_box_yes_no(CONSENT_TEXT, CONSENT_TITLE)
     if choice != "yes":
@@ -488,57 +529,31 @@ def start_with_consent() -> dict[str, Any]:
             "error": "User declined live DNS+TCP helper; using 20s poll",
         }
 
-    sid = _current_user_sid()
-    args = [
-        "-NoProfile",
-        "-ExecutionPolicy",
-        "Bypass",
-        "-WindowStyle",
-        "Hidden",
-        "-File",
-        HELPER_PS1,
-        "-ParentPid",
-        str(os.getpid()),
-    ]
-    if sid:
-        args += ["-ClientSid", sid]
-    ps = (
-        "Start-Process -FilePath powershell.exe -Verb RunAs -WindowStyle Hidden "
-        "-ArgumentList " + ",".join(_ps_single(a) for a in args)
-    )
     try:
-        completed = subprocess.run(
-            ["powershell.exe", "-NoProfile", "-Command", ps],
-            capture_output=True,
-            text=True,
-            timeout=120,
+        encoded = elevate.encode(_launch_script(os.getpid(), _current_user_sid()))
+        asking = subprocess.Popen(
+            elevate.command(encoded, wait_ms=30000),
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
             env=clean_ps51_env(),
             creationflags=_CREATE_NO_WINDOW,
         )
-    except subprocess.TimeoutExpired:
-        return {"ok": False, "error": "UAC prompt timed out"}
     except Exception as e:
         return {"ok": False, "error": str(e)[:160]}
 
-    err = ((completed.stderr or "") + " " + (completed.stdout or "")).strip()
-    low = err.lower()
-    if completed.returncode != 0:
-        if "canceled" in low or "cancelled" in low or "1223" in low:
-            return {"ok": False, "cancelled": True, "error": "UAC cancelled"}
-        return {"ok": False, "error": (err or f"exit {completed.returncode}")[:200]}
-
-    deadline = time.time() + 12.0
+    # Ends when the helper answers, fails or was refused, or nobody answered Windows.
+    deadline = time.time() + 150.0
     while time.time() < deadline:
-        if try_connect(timeout=1.0):
+        if try_connect(timeout=0.5):
             return {"ok": True, "launched": True, "connected": True, "pipe": PIPE_NAME}
-        time.sleep(0.4)
-    return {
-        "ok": True,
-        "launched": True,
-        "connected": False,
-        "error": "helper started; pipe not up yet",
-        "pipe": PIPE_NAME,
-    }
+        code = asking.poll()
+        if code == elevate.CANCELLED:
+            return {"ok": False, "cancelled": True, "error": "You said no to the Windows permission request."}
+        if code is not None:
+            return {"ok": False, "error": _LAUNCH_ERRORS.get(code, f"The helper did not start (code {code}).")}
+        time.sleep(0.3)
+    return {"ok": False, "error": "Windows did not get an answer in time."}
 
 
 def start_background() -> None:

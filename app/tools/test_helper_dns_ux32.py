@@ -9,10 +9,10 @@ if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 
 
-def test_ascii_helper_ps1() -> None:
-    path = os.path.join(ROOT, "helper", "tw_helper.ps1")
+def test_ascii_helper() -> None:
+    path = os.path.join(ROOT, "helper", "tw_helper.cs")
     raw = open(path, "rb").read()
-    assert raw, "tw_helper.ps1 empty"
+    assert raw, "tw_helper.cs empty"
     bad = [i for i, b in enumerate(raw) if b > 127]
     assert not bad, f"non-ASCII at offsets {bad[:8]}"
     for needle, label in (
@@ -35,7 +35,7 @@ def test_consent_and_pipe_constants() -> None:
     import helper_ipc
 
     assert helper_ipc.PIPE_NAME == "TrafficWatch-helper"
-    assert "one-time admin helper" in helper_ipc.CONSENT_TEXT
+    assert "small helper as administrator" in helper_ipc.CONSENT_TEXT
     assert "ETW" in helper_ipc.CONSENT_TEXT
     assert "20-second DNS poll" in helper_ipc.CONSENT_TEXT
     st = helper_ipc.status()
@@ -92,7 +92,7 @@ def test_ingest_dns_fields() -> None:
 
 
 def main() -> int:
-    test_ascii_helper_ps1()
+    test_ascii_helper()
     test_consent_and_pipe_constants()
     test_ingest_dns_fields()
     print("ALL SMOKE OK")
