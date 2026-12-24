@@ -8,7 +8,6 @@ Someone has to be logged in on the Mac, because the app opens its window.
 from __future__ import annotations
 
 import json
-import os
 import shutil
 import subprocess
 import sys
