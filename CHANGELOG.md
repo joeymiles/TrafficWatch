@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.5.0
+
+### An AI app can be told, and can suggest
+- `/trafficwatch:watch` in Claude Code, or `app/tw_ai.py watch` for other AI apps, tells an open session when something needs a look now. OpenClaw can be woken through its local webhook.
+- An AI app you allowed can put a suggestion on an alert: block the address for an hour, end the program, or that it looks expected. The card shows who suggests it and why, in its own words.
+- Nothing happens unless you choose it in the window. Ending a program asks once more, and checks that it is still the same program.
+- You can dismiss a suggestion, and stop suggestions from any app under **AI access**. Each one is in the log.
+
 ## 1.4.0
 
 ### Ask an AI app about your traffic
@@ -10,6 +18,10 @@
 - Text chosen by programs and websites is shortened and labelled, so an AI is less likely to follow it.
 - Claude Code plugin with `/trafficwatch:status`, `/trafficwatch:alerts`, `/trafficwatch:open` and `/trafficwatch:uninstall`.
 - The same answers are available in a terminal with `app/tw_ai.py`.
+
+## 1.3.4
+
+- The arrow on the collapsed Live connections panel no longer covers the first letter.
 
 ## 1.3.3
 
