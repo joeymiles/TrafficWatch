@@ -10,6 +10,7 @@ Phase C: first-seen / new-listener / beacon wire through history.py (SQLite) wit
 """
 from __future__ import annotations
 
+import hashlib
 import os
 import re
 import statistics
@@ -712,10 +713,30 @@ def _running_appimage(path: str) -> bool:
         return False
 
 
+def _hash_of_running(pid: int | None, exe: str) -> dict[str, Any] | None:
+    """The hash of what runs. When its file is no longer the same one, read the program itself."""
+    if not proc_table.replaced(pid):
+        return tw_exe_hash.get_hash(exe)
+    try:
+        with open(f"/proc/{pid}/exe", "rb") as f:
+            st = os.fstat(f.fileno())
+            key = (st.st_dev, st.st_ino, st.st_ctime_ns, st.st_size)
+            if key not in _swapped_hashes:
+                if len(_swapped_hashes) > 200:
+                    _swapped_hashes.clear()
+                _swapped_hashes[key] = hashlib.file_digest(f, "sha256").hexdigest()
+    except OSError:
+        return None
+    return {"sha256": _swapped_hashes[key], "short": _swapped_hashes[key][:12]}
+
+
+_swapped_hashes: dict[tuple, str] = {}
+
+
 def _of_running(pid: int, exe: str, auth: dict[str, Any] | None) -> dict[str, Any] | None:
     """Who made the program that runs, when its file is no longer the one it started from."""
     if unix_sockets.MAC:
-        return unix_sign.mac_running(pid, exe, auth) if auth and auth.get("signed") is True else auth
+        return unix_sign.mac_running(pid, exe) if auth and auth.get("signed") is True else auth
     if not proc_table.replaced(pid):
         return auth
     out = {"signed": None, "status": "unknown", "publisher": None, "issuer": None, "expired": None,
@@ -1207,7 +1228,7 @@ def attach_signals(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
         swapped = proc_table.replaced(pid)
         if tw_exe_hash and exe:
             try:
-                sha_info = tw_exe_hash.get_hash(f"/proc/{pid}/exe" if swapped else exe)
+                sha_info = _hash_of_running(pid, exe)
             except Exception:
                 sha_info = None
         if sha_info:
@@ -1417,7 +1438,7 @@ def enrich_process_detail(detail: dict[str, Any]) -> dict[str, Any]:
     detail["publisher_hint"] = publisher_hint(auth)
     if tw_exe_hash and exe:
         try:
-            hi = tw_exe_hash.get_hash(exe)
+            hi = _hash_of_running(detail.get("pid"), exe)
             if hi:
                 detail["exe_sha256"] = hi.get("sha256")
                 detail["exe_sha256_short"] = hi.get("short")

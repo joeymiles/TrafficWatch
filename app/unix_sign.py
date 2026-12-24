@@ -56,29 +56,30 @@ def _run(cmd: list[str], timeout: float) -> subprocess.CompletedProcess:
 
 def _mac(path: str, timeout: float) -> dict[str, Any]:
     # Only the program file itself: reading every file of a large app takes long.
-    done = _run(["/usr/bin/codesign", "--verify", "--ignore-resources", f"-R={_KNOWN_MAKER}", "--", path], timeout)
-    return _mac_answer(done) or _result("Valid", _mac_maker(path, timeout))
+    return _mac_ask(path, timeout)
 
 
-def _mac_answer(done: subprocess.CompletedProcess) -> dict[str, Any] | None:
-    """None: signed by a known maker."""
+def _mac_ask(what: str, timeout: float) -> dict[str, Any]:
+    """what: the full path of a file, or the number of a running program."""
+    done = _run(["/usr/bin/codesign", "--verify", "--ignore-resources", f"-R={_KNOWN_MAKER}", "--", what], timeout)
+    said = done.stderr.replace(what, "")  # a path can hold any words
     if done.returncode == 0:
-        return None
+        return _result("Valid", _mac_maker(what, timeout))
     if done.returncode == 3:
         return _result("NotTrusted", error="signed, but not by a maker that Apple knows")
-    if "not signed at all" in done.stderr:
+    if "not signed at all" in said:
         return _result("NotSigned")
-    if "invalid signature" in done.stderr or "modified" in done.stderr:
+    if "invalid signature" in said or "modified" in said:
         return _result("HashMismatch", error="changed after it was signed")
-    if done.returncode == 1 and not re.search(r"No such (file|process)|Permission denied|not permitted", done.stderr):
+    if done.returncode == 1 and not re.search(r"No such (file|process)|Permission denied|not permitted", said):
         return _result("NotTrusted", error="macOS does not accept its signature")  # taken back by Apple, for example
-    return _result("error", error=done.stderr.strip()[-200:] or "codesign failed")
+    return _result("error", error=said.strip()[-200:] or "codesign failed")
 
 
-_running: dict[tuple, tuple[float, dict[str, Any] | None]] = {}
+_running: dict[tuple, tuple[float, dict[str, Any]]] = {}
 
 
-def mac_running(pid: int, path: str, on_disk: dict[str, Any]) -> dict[str, Any]:
+def mac_running(pid: int, path: str) -> dict[str, Any]:
     """The answer for the program itself. Its file may have been swapped for a genuine one."""
     try:
         st = os.stat(path)
@@ -89,23 +90,22 @@ def mac_running(pid: int, path: str, on_disk: dict[str, Any]) -> dict[str, Any]:
     hit = _running.get(at)
     if hit is None or now - hit[0] > 60:
         try:
-            done = _run(["/usr/bin/codesign", "--verify", "--ignore-resources", f"-R={_KNOWN_MAKER}", str(int(pid))], 5)
-            answer = _mac_answer(done)
-            if answer and answer["status"] == "error":
+            answer = _mac_ask(str(int(pid)), 5)
+            if answer["status"] == "error":
                 answer = _result("unknown", error="macOS did not answer for the running program")
         except (OSError, subprocess.TimeoutExpired):
             answer = _result("unknown", error="macOS did not answer for the running program")
         if len(_running) > 2000:
             _running.clear()
         hit = _running[at] = (now, answer)
-    return {**hit[1], "path": path} if hit[1] else on_disk
+    return {**hit[1], "path": path}
 
 
-def _mac_maker(path: str, timeout: float) -> str | None:
-    apple = _run(["/usr/bin/codesign", "--verify", "--ignore-resources", "-R=anchor apple", "--", path], timeout)
+def _mac_maker(what: str, timeout: float) -> str | None:
+    apple = _run(["/usr/bin/codesign", "--verify", "--ignore-resources", "-R=anchor apple", "--", what], timeout)
     if apple.returncode == 0:
         return "Apple"
-    text = _run(["/usr/bin/codesign", "-d", "--verbose=2", "--", path], timeout).stderr
+    text = _run(["/usr/bin/codesign", "-d", "--verbose=2", "--", what], timeout).stderr
     # The path and the program's own name come first and can hold anything, so read the last group.
     groups = re.findall(r"(?:^Authority=.+\n)+", text, re.M)
     name = groups[-1].split("\n")[0].partition("=")[2].strip() if groups else ""
