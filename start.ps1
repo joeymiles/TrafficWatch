@@ -241,7 +241,7 @@ try {
   } elseif (Test-Path $geoSkip) {
     $noGeo = $true
   } else {
-    $geoMsg = "Optional: download the free DB-IP City Lite map database (personal / non-commercial use) into data\ so remotes can pin on the globe. OK to download on first start? No = launch without the download (list still works; fewer arcs)."
+    $geoMsg = "Optional: download the free DB-IP City Lite map database (from db-ip.com, CC BY 4.0) into data\ so remotes can pin on the globe. OK to download on first start? No = launch without the download (list still works; fewer arcs)."
     if (Ask-YesNo -Text $geoMsg -Title "TrafficWatch - GeoIP map data?") {
       $noGeo = $false
     } else {

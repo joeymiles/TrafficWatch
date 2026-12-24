@@ -30,6 +30,10 @@ claude plugin install trafficwatch@trafficwatch
 | `/trafficwatch:open` | Opens TrafficWatch |
 | `/trafficwatch:uninstall` | Starts the uninstaller |
 
+## Claude Desktop
+
+Open TrafficWatch once. Then download `TrafficWatch-....mcpb` from the [Releases page](https://github.com/joeymiles/TrafficWatch/releases), open it, and choose **Install**.
+
 ## Codex and other MCP apps
 
 Copy the lines for your app from **AI access** and run them in a terminal, or paste them into the app's settings.

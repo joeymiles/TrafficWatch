@@ -153,7 +153,7 @@ if [ -f "$GEO_MMDB" ]; then
 elif [ -f "$GEO_SKIP" ]; then
   NO_GEO=1
 else
-  if ask_yes "Optional: download the free DB-IP City Lite map database (personal / non-commercial use) into data/ so remotes can pin on the globe. OK to download on first start? No = launch without the download (list still works; fewer arcs)."; then
+  if ask_yes "Optional: download the free DB-IP City Lite map database (from db-ip.com, CC BY 4.0) into data/ so remotes can pin on the globe. OK to download on first start? No = launch without the download (list still works; fewer arcs)."; then
     NO_GEO=0
   else
     printf 'skipped\n' > "$GEO_SKIP"

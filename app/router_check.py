@@ -11,7 +11,8 @@ back, and alerts.py stays quiet only about one the user said they know.
 
 It only reads what the system already knows. Nothing is sent to the network.
 Sign: router_changed. Since macOS 27, a Mac tells hardware addresses only to
-programs signed by Apple, so the check does not work there (see limits.py).
+signed programs, so there the check works in the signed app and not in a copy
+that runs from source (see limits.py).
 """
 from __future__ import annotations
 

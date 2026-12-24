@@ -17,11 +17,23 @@ Local-first, metadata first: paranoid on purpose, pragmatic about it. I wanted a
 - Listens on `127.0.0.1` only, so nothing else on your network can reach it
 - Reads connection details and program names, never the contents of your traffic
 - Hides tokens and long secrets in command lines by default
-- Keeps its history, settings and keys in `data/` on your computer
+- Keeps its history, settings and keys in a folder of your own on this computer
 
-## Quick start
+## Install
 
-You need Python 3.11 or newer. The first start asks before it downloads Python packages and the free map data ([IP Geolocation by DB-IP](https://db-ip.com)).
+Get the file for your computer from the [Releases page](https://github.com/joeymiles/TrafficWatch/releases). You do not need Python.
+
+| | File | Needs |
+|---|---|---|
+| Windows | `TrafficWatch-...-setup.exe` | Windows 10 or 11, 64-bit |
+| Mac | `TrafficWatch-...-mac.dmg` | a Mac with Apple silicon |
+| Linux | `traffic-watch_..._amd64.deb` | Ubuntu 24.04 or newer, or Debian 12 or newer |
+
+The [user guide](docs/guide.md) goes through installing, daily use and removing it, step by step. The places on the globe come from free map data, which TrafficWatch downloads if you say yes: [IP Geolocation by DB-IP](https://db-ip.com).
+
+## Run from source
+
+You need Python 3.11 or newer. The first start asks before it downloads Python packages and the map data. A copy that runs from source keeps its history, settings and log in `data/`, next to the code.
 
 **Windows 10/11**, in the TrafficWatch folder:
 
@@ -49,7 +61,7 @@ On Linux, the desktop window needs a system package. Without it, TrafficWatch op
 
 On Windows, closing the window keeps TrafficWatch watching from its icon near the clock. Quit from that icon. On Linux and macOS, closing the window quits.
 
-To remove it on Windows, use **Settings > Uninstall...**, which also clears its firewall blocks and asks before it deletes your data. On Linux and macOS, quit it, then delete its folder and `~/.trafficwatch`.
+To remove a copy that runs from source on Windows, use **Settings > Uninstall...**, which also clears its firewall blocks and asks before it deletes your data. On Linux and macOS, quit it, then delete its folder and `~/.trafficwatch`.
 
 ## Use it with your AI agent
 
@@ -69,6 +81,8 @@ claude plugin install trafficwatch@trafficwatch
 ```
 
 Then ask with `/trafficwatch:status`, or use `/trafficwatch:watch` to have your open session told when something needs a look.
+
+**Claude Desktop:** download `TrafficWatch-....mcpb` from the [Releases page](https://github.com/joeymiles/TrafficWatch/releases) and open it.
 
 **Codex and other MCP apps:** copy the lines for your app from **Advanced > Settings > AI access**.
 
@@ -99,8 +113,8 @@ Where a system does not allow a check, the app says so under **See what is conne
 | Block an address | Windows Firewall | pf, until a restart | nftables, until a restart (needs `nftables` and `pkexec`) |
 | Live address lookups | yes | no | where systemd-resolved does them, without the program's name |
 | Changed DNS, proxy, hosts file or firewall | yes | yes | yes |
-| Another device posing as the router | yes | no, macOS hides the router's hardware address | yes |
+| Another device posing as the router | yes | in the signed app | yes |
 
 Traffic Watch itself never runs as administrator. The system asks for your password for each block, and once for live DNS on Linux.
 
-On macOS 27, the system's connection list answers only programs signed by Apple, so Traffic Watch reads the same facts from Apple's `nettop` tool. A future macOS could change that; the app then falls back to your own programs and says so.
+macOS 27 gives its connection list and the identity of your router only to signed programs. The Mac app from the Releases page is signed and sees both. A copy that runs from source reads its connections from Apple's `nettop` tool instead, and cannot warn when another device takes the router's place.
