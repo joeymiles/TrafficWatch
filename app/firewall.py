@@ -1,4 +1,4 @@
-"""One-click firewall block for TrafficWatch (Phase C).
+"""One-click firewall block for TrafficWatch.
 
 macOS and Linux: see unix_firewall.py. The rest of this text is about Windows.
 
@@ -328,7 +328,7 @@ def cleanup_expired_rules() -> dict[str, Any]:
 def start_expiry_timer(interval_sec: float = 60.0) -> None:
     """Startup + periodic cleanup of timed firewall rules (survives crash via desc expiry).
 
-    ux39: do NOT run cleanup_expired_rules() on the caller/listen path (~1.7s PS).
+    do NOT run cleanup_expired_rules() on the caller/listen path (~1.7s PS).
     Start the tw-fw-expiry thread first; first cleanup runs at the top of _loop().
     """
     global _cleanup_started

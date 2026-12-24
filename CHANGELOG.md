@@ -133,7 +133,7 @@
 ## 1.1.0
 
 ### Security
-- Other programs on the same computer can no longer get a TrafficWatch login without a one-time ticket or pairing code (TW-AUTH-001).
+- Other programs on the same computer can no longer get a TrafficWatch login without a one-time ticket or pairing code.
 - TrafficWatch checks that it is talking to another copy of itself before it sends its "show the window" token.
 - Raised packages with known security problems to fixed versions. Existing installs are asked once per start until they update.
 

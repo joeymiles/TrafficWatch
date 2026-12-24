@@ -1,11 +1,10 @@
-"""Shared TrafficWatch TEST-PORT gate (Claude + Prototype).
+"""Shared TrafficWatch TEST-PORT gate.
 
 Not product code. Do not import from app.py / desktop.py / signals.py.
 
-Why (ux46, 2026-09-14): Claude's pre-launch check treated HTTP 401 from
-/api/health as "port free". Unauthenticated /api/health is 401 by design, so
-a live TW looked idle. Windows then allowed a second bind; pair POST hit the
-other server. Prototype's verify tail was the occupant.
+Why: a check once treated HTTP 401 from /api/health as "port free". Unauthenticated /api/health is 401 by design, so
+a live TW looked idle. Windows then allowed a second bind, and requests went
+to the other server.
 
 Rules (all three, every launch):
   1. ANY HTTP answer from the test port (200/301/401/403/404/5xx/...) = in use.

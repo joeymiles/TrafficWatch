@@ -1,4 +1,4 @@
-"""Unit-smoke for Tier 1 phase-1 helper IPC + dns_log fields. No UAC."""
+"""Quick checks for the helper IPC + dns_log fields. No UAC."""
 from __future__ import annotations
 
 import os

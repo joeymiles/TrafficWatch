@@ -1,4 +1,4 @@
-"""Per-program allow memory with aging (Tier 0).
+"""Per-program allow memory with aging.
 
 Entries: (proc identity, ASN/host, port) expire after 30 days unused.
 Used to soften first-seen noise when a destination was recently allowed.

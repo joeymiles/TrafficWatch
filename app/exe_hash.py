@@ -1,4 +1,4 @@
-"""SHA-256 of executables, cached by path+mtime+size (Tier 0).
+"""SHA-256 of executables, cached by path+mtime+size.
 
 Never uploads hashes. Cache lives under data/ (sqlite). Signals:
   - new_binary_network: hash never seen with network access

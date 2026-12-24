@@ -1,4 +1,4 @@
-"""Per-program ~7-day baseline + conservative departure / exfil-ish signals (Review 3 Step 3).
+"""Per-program ~7-day baseline + conservative departure / exfil-ish signals.
 
 Uses history.sqlite (WAL) via history.py. Observes destinations + process-level
 upload rates (psutil Process.io_counters EMA — NOT per-TCP bytes). ASN is weak
@@ -25,8 +25,8 @@ try:
 except Exception:  # pragma: no cover
     tw_risk = None  # type: ignore
 
-# --- Learning / alert thresholds (documented in NOTES.md) -------------------
-LEARNING_MIN_AGE_SEC = 7 * 86400.0  # ~7 days (Review 4)
+# --- Learning / alert thresholds -------------------
+LEARNING_MIN_AGE_SEC = 7 * 86400.0  # ~7 days
 LEARNING_MIN_SAMPLES = 400  # floor; ready requires BOTH age AND samples
 UPLOAD_WINDOW_SEC = 7 * 86400.0  # median over ~7 days of samples
 UPLOAD_RETENTION_SEC = 21 * 86400.0
@@ -296,10 +296,10 @@ def _observe_dests(pk: str, row: dict[str, Any], now: float, ready: bool) -> lis
         elif kind == "ip24":
             if prior_ip24 < DEST_MIN_KNOWN:
                 continue
-            # Review 4: skip /24 departures for browsers / well-known CDN hostnames
+            # skip /24 departures for browsers / well-known CDN hostnames
             if _is_browser_or_cdn(row):
                 continue
-            # Tier 0: prefer ASN depart over /24 — if ASN known on this row, skip /24-only
+            # prefer ASN depart over /24 — if ASN known on this row, skip /24-only
             if _asn_value(row.get("geo") if isinstance(row.get("geo"), dict) else None):
                 continue
             # Prefer country/ASN; only fire /24 when another new class also present this pass
@@ -392,7 +392,7 @@ def attach_baseline(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
         if not pk:
             continue
         by_pk[pk].append(r)
-        # Prefer network outbound EMA only (Review 4: never disk write_bytes)
+        # Prefer network outbound EMA only (never disk write_bytes)
         src = (r.get("rate_source") or "")
         # Prefer helper TCP per-connection outbound when present (true network bytes).
         # Skip disk-mixed process_io_ema. If helper down / no network counters: br=None
@@ -460,7 +460,7 @@ def attach_baseline(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
                     "state": state,
                     "proc_key": pk,
                     "sample_count": int(meta["sample_count"]),
-                    "asn_weak": False,  # Tier 0: IPinfo Lite when token present
+                    "asn_weak": False,  # IPinfo Lite when token present
                 }
                 if not ready:
                     # Soft marker only — not an alert
@@ -584,8 +584,8 @@ def summary() -> dict[str, Any]:
     return {
         "ok": True,
         "state": state,
-        "asn_weak": False,  # Tier 0: IPinfo Lite when token present
-        "asn_note": "Tier 0: ASN from IPinfo Lite when token/MMDB present; else country + /24. Prefer ASN depart over /24.",
+        "asn_weak": False,  # IPinfo Lite when token present
+        "asn_note": "ASN from IPinfo Lite when token/MMDB present; else country + /24. Prefer ASN depart over /24.",
         "upload_note": "Upload baseline prefers helper TCP outbound when live helper is on; else process/NIC network EMA; skips exfil_ish if only disk write_bytes.",
         "thresholds": {
             "learning_min_age_sec": LEARNING_MIN_AGE_SEC,

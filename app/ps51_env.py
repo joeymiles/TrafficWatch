@@ -1,4 +1,4 @@
-"""Windows PowerShell 5.1 spawn environment hygiene (ux45).
+"""Windows PowerShell 5.1 spawn environment hygiene.
 
 When TrafficWatch is launched from pwsh (PowerShell 7+), child powershell.exe
 (5.1) inherits PSModulePath that points at PS7 module paths. That breaks loading
