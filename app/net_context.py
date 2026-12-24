@@ -47,6 +47,7 @@ _changed_waiting = False
 _look_links: tuple | None = None  # links when the running look started
 _seen_links: tuple | None = None  # links at the last look that worked
 _last_poll = 0.0
+_looked_at = 0.0  # when the last look that worked began
 
 
 def _hash_name(name: str | None) -> str:
@@ -267,7 +268,7 @@ def _ui_view(raw: dict[str, Any]) -> dict[str, Any]:
 
 def poll(*, force: bool = False) -> tuple[dict[str, Any], bool]:
     """Return (ui_context, changed). Throttled."""
-    global _last, _last_fp, _last_poll, _failed
+    global _last, _last_fp, _last_poll, _failed, _looked_at
     init()
     now = time.time()
     with _lock:
@@ -288,6 +289,7 @@ def poll(*, force: bool = False) -> tuple[dict[str, Any], bool]:
             changed = True
         _last_fp = fp
         _last = ui
+        _looked_at = now
         _failed = False
         _last_poll = now
     ui["changed"] = changed
@@ -340,6 +342,7 @@ def poll_soon() -> tuple[dict[str, Any], bool]:
             _look_links = links
         changed, _changed_waiting = _changed_waiting, False
         ctx = dict(_last or {})
+        ctx["looked_at"] = _looked_at
         if moved and _seen_links is not None:
             # Never vouch for a network that has not been looked at yet.
             ctx.update(trust=None, stale=True)
@@ -379,6 +382,16 @@ def _machine_alert_row(signals: list[dict[str, Any]]) -> dict[str, Any]:
         "lon": None,
     }
 
+
+def machine_row(rows: list[dict[str, Any]]) -> dict[str, Any]:
+    """The row that carries signs about the computer itself, added when missing."""
+    for r in rows:
+        if r.get("exe") == "(system)" and r.get("pid") == 0 and r.get("direction") == "system":
+            return r
+    rows.append(_machine_alert_row([]))
+    return rows[-1]
+
+
 def attach_context(rows: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     """Attach net_context to snapshot; emit net_context_change on switch."""
     ctx, changed = poll_soon()
@@ -396,14 +409,7 @@ def attach_context(rows: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], di
             ),
         }
         # Machine-level carrier — not under unrelated app connection rows
-        carrier = None
-        for r in rows:
-            if r.get("exe") == "(system)" and r.get("pid") == 0 and r.get("direction") == "system":
-                carrier = r
-                break
-        if carrier is None:
-            carrier = _machine_alert_row([])
-            rows.append(carrier)
+        carrier = machine_row(rows)
         existing = list(carrier.get("signals") or [])
         if not any(s.get("id") == "net_context_change" for s in existing):
             existing.append(sig)
