@@ -1899,6 +1899,8 @@ body.view-advanced .simple, body:not(.view-advanced) #app { display: none; }
 .simple-done { display: flex; align-items: center; justify-content: space-between; gap: 1rem; background: var(--panel2); border-radius: 10px; padding: 0.7rem 1rem; }
 .simple-page-head { display: flex; align-items: center; gap: 1rem; }
 .simple-page-head h1 { font-size: 1.4rem; font-weight: 600; }
+.simple-limits { margin: 0; padding-left: 1.2rem; }
+.simple-limits li { padding: 0.3rem 0; overflow-wrap: anywhere; }
 .simple-programs { list-style: none; margin: 0; padding: 0; }
 .simple-programs li { display: grid; grid-template-columns: 1fr 1fr 1.3fr; gap: 1rem; padding: 0.65rem 0; border-bottom: 1px solid var(--border); overflow-wrap: anywhere; }
 .alerts-handled { padding: 0.6rem; }

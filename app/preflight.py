@@ -84,7 +84,8 @@ def print_import_hint(name: str) -> None:
 
 
 def print_linux_gui_hint() -> None:
-    print(_LINUX_GUI.rstrip(), file=sys.stderr)
+    if sys.platform != "darwin":
+        print(_LINUX_GUI.rstrip(), file=sys.stderr)
 
 
 def ensure_imports(mode: str = "server") -> None:
@@ -97,9 +98,11 @@ def ensure_imports(mode: str = "server") -> None:
 
 
 def linux_webview_ok() -> bool:
-    """True when pywebview can load a GTK or Qt backend."""
+    """True when pywebview can load a GTK or Qt backend. macOS has its own."""
     if _missing(("webview",)):
         return False
+    if sys.platform == "darwin":
+        return not _missing(("WebKit",))
     for name in ("gi", "qtpy"):
         try:
             importlib.import_module(name)

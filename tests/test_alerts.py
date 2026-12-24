@@ -348,7 +348,7 @@ def test_answer_and_undo_through_the_window(client, al):
 def test_block_uses_the_alerts_own_address(client, al, monkeypatch):
     import firewall
 
-    monkeypatch.setattr(al.os, "name", "nt")
+    monkeypatch.setattr("firewall.unavailable", lambda: "")
     asked = []
     monkeypatch.setattr(firewall, "block_ip", lambda ip, minutes=None: asked.append((ip, minutes)) or {"ok": True})
     aid = al.process([row(intel=LISTED)], al.time.time())["alerts"][0]["id"]
@@ -362,7 +362,7 @@ def test_block_uses_the_alerts_own_address(client, al, monkeypatch):
 def test_undo_lifts_the_block_that_was_made(client, al, monkeypatch):
     import firewall
 
-    monkeypatch.setattr(al.os, "name", "nt")
+    monkeypatch.setattr("firewall.unavailable", lambda: "")
     lifted = []
     monkeypatch.setattr(firewall, "unblock_ip", lambda ip: lifted.append(ip) or {"ok": True})
     signs = [("beacon", "medium"), ("exfil_ish", "medium")]
@@ -383,7 +383,7 @@ def test_muted_alert_opens_again_when_it_gets_worse(al):
 def test_refused_permission_leaves_the_alert_open(client, al, monkeypatch):
     import firewall
 
-    monkeypatch.setattr(al.os, "name", "nt")
+    monkeypatch.setattr("firewall.unavailable", lambda: "")
     monkeypatch.setattr(firewall, "block_ip", lambda ip, minutes=None: {"ok": False, "cancelled": True, "error": "no"})
     aid = al.process([row(intel=LISTED)], al.time.time())["alerts"][0]["id"]
     assert client.post("/api/alerts/block", json={"id": aid, "ip": "8.8.4.4"}, headers=HOST).status_code == 409

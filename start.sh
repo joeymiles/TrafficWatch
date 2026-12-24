@@ -1,5 +1,5 @@
 #!/bin/sh
-# TrafficWatch Linux launcher (counterpart to start.ps1).
+# TrafficWatch launcher for Linux and macOS (counterpart to start.ps1).
 # ASCII only -- no em dashes or smart quotes.
 # First-run asks consent before pip, IPinfo signup, MMDB download, or browser fallback.
 # Healthy installs (venv + packages already present) launch without those prompts.
@@ -13,6 +13,9 @@ if [ ! -d "$APP" ]; then
   echo "ERROR: app/ folder missing - expected application code under app/" >&2
   exit 1
 fi
+
+MAC=0
+if [ "$(uname -s)" = Darwin ]; then MAC=1; fi
 
 echo "=== TrafficWatch ==="
 echo "Folder: $ROOT"
@@ -46,7 +49,11 @@ elif command -v python >/dev/null 2>&1; then
   PY3=python
 else
   echo "ERROR: TrafficWatch needs Python 3.11+ on PATH." >&2
-  echo "Install it with your package manager (e.g. sudo apt install python3 python3-venv python3-pip)." >&2
+  if [ "$MAC" -eq 1 ]; then
+    echo "Install it from https://www.python.org/downloads/ or with Homebrew (brew install python)." >&2
+  else
+    echo "Install it with your package manager (e.g. sudo apt install python3 python3-venv python3-pip)." >&2
+  fi
   echo "TrafficWatch will not download Python for you." >&2
   exit 1
 fi
@@ -107,7 +114,9 @@ if [ -s "$IPINFO_TOKEN_FILE" ]; then
 fi
 if [ "$have_ipinfo" -eq 0 ] && [ ! -f "$IPINFO_SKIP" ]; then
   if ask_yes "Optional: IPinfo Lite improves ASN/org labels on the globe (free Lite token; stop if a card is required). Set it up now? Yes opens https://ipinfo.io/signup so you can paste a token. Skip = ASN stays empty. Token is stored only in data/ipinfo.token on this PC. Never emailed."; then
-    if command -v xdg-open >/dev/null 2>&1; then
+    if [ "$MAC" -eq 1 ]; then
+      /usr/bin/open "https://ipinfo.io/signup" || true
+    elif command -v xdg-open >/dev/null 2>&1; then
       xdg-open "https://ipinfo.io/signup" >/dev/null 2>&1 || true
     elif command -v sensible-browser >/dev/null 2>&1; then
       sensible-browser "https://ipinfo.io/signup" >/dev/null 2>&1 || true
@@ -178,7 +187,7 @@ if [ "$NO_GEO" -eq 1 ]; then
 fi
 
 have_display=0
-if [ -n "${DISPLAY-}" ] || [ -n "${WAYLAND_DISPLAY-}" ]; then
+if [ "$MAC" -eq 1 ] || [ -n "${DISPLAY-}" ] || [ -n "${WAYLAND_DISPLAY-}" ]; then
   have_display=1
 fi
 
@@ -204,6 +213,10 @@ run_server() {
 }
 
 maybe_browser_fallback() {
+  if [ "$MAC" -eq 1 ]; then
+    echo "The desktop window did not load. Opening TrafficWatch in the browser instead."
+    run_browser
+  fi
   if ask_yes "Desktop window needs python3-gi + WebKitGTK (or Qt). pip pywebview alone is not enough. Debian/Ubuntu: sudo apt install python3-gi python3-gi-cairo gir1.2-gtk-3.0 gir1.2-webkit2-4.1. Fedora: sudo dnf install python3-gobject gtk3 webkit2gtk4.1. Open TrafficWatch in the system browser instead?"; then
     run_browser
   else

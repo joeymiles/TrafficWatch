@@ -10,13 +10,15 @@ A new address is never accepted here. It is reported again whenever it comes
 back, and alerts.py stays quiet only about one the user said they know.
 
 It only reads what the system already knows. Nothing is sent to the network.
-Works on Windows and Linux. Sign: router_changed.
+Sign: router_changed. Since macOS 27, a Mac tells hardware addresses only to
+programs signed by Apple, so the check does not work there (see limits.py).
 """
 from __future__ import annotations
 
 import hashlib
 import json
 import os
+import re
 import struct
 import sys
 import threading
@@ -24,6 +26,7 @@ import time
 from typing import Any, NamedTuple
 
 import net_context
+import unix_sockets
 
 DATA_DIR = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data"))
 PATH = os.path.join(DATA_DIR, "router.json")
@@ -119,12 +122,31 @@ def _linux() -> Router | None:
     ])
 
 
+def parse_arp(text: str) -> list[tuple[int | str, str, str | None]]:
+    """Lines like "? (192.168.1.1) at a4:5e:60:1:2:3 on en0 ifscope [ethernet]"."""
+    return [
+        (link, ip, _mac(bytes(int(x, 16) for x in mac.split(":"))))
+        for ip, mac, link in re.findall(r"\(([\d.]+)\) at ((?:[0-9a-f]{1,2}:){5}[0-9a-f]{1,2}) on (\S+)", text)
+    ]
+
+
+def _macos() -> Router | None:
+    route = unix_sockets.run(["/sbin/route", "-n", "get", "default"]) or ""
+    router = re.search(r"gateway: ([\d.]+)$", route, re.M)
+    link = re.search(r"interface: (\S+)", route)
+    if not router or not link:
+        return None
+    return _pick(link[1], router[1], parse_arp(unix_sockets.run(["/usr/sbin/arp", "-an"]) or ""))
+
+
 def look() -> Router | None:
     try:
         if sys.platform == "win32":
             return _windows()
         if sys.platform.startswith("linux"):
             return _linux()
+        if sys.platform == "darwin":
+            return _macos()
     except (OSError, ValueError, IndexError, struct.error):
         pass
     return None

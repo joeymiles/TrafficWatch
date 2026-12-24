@@ -16,6 +16,8 @@ import time
 from collections import defaultdict, deque
 from typing import Any
 
+import program_names
+
 try:
     import dns_log as tw_dns_log
 except Exception:  # pragma: no cover
@@ -85,10 +87,7 @@ _ALLOW_SUFFIXES = (
     "teams.microsoft.com",
 )
 
-_BROWSER_NAMES = frozenset({
-    "chrome.exe", "msedge.exe", "firefox.exe", "iexplore.exe",
-    "brave.exe", "opera.exe", "safari.exe", "chromium.exe",
-})
+_BROWSER_NAMES = program_names.BROWSERS
 
 _LABEL_RE = re.compile(r"^[a-z0-9\-]+$", re.I)
 _HEXISH_RE = re.compile(r"^[a-f0-9]{12,}$", re.I)
