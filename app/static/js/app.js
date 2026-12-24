@@ -1950,8 +1950,9 @@
   }
 
   // One plain sentence for a list that needs attention, or "" when it is fine.
-  function intelListNote(L) {
+  function intelListNote(L, refreshing) {
     const why = L.error ? " Last try: " + String(L.error).slice(0, 80) + "." : "";
+    if (refreshing && L.state !== "ok" && L.state !== "needs_key") return "Updating now...";
     if (L.state === "needs_key") return "Off until you add a free abuse.ch key below.";
     if (L.state === "expired") return "Over 30 days old, so it is not used for alerts." + why;
     if (L.state === "stale") return "Out of date. Still used, but it may miss new threats." + why;
@@ -1990,8 +1991,8 @@
       const j = await r.json();
       if (!r.ok) throw new Error(j.error || "Could not save the key.");
       intelKeyInput.value = "";
-      if (body.remove) await loadIntelStatus();
-      else await refreshIntelLists();
+      await loadIntelStatus();
+      if (!body.remove) await watchIntelRefresh(); // saving a key starts the download
     } catch (e) {
       intelKeyError.textContent = e.message;
       intelKeyError.classList.remove("hidden");
@@ -2046,7 +2047,7 @@
       '<ul class="intel-list-meta">' +
       lists
         .map((L) => {
-          const note = intelListNote(L);
+          const note = intelListNote(L, refreshing);
           const calm = L.state === "ok" && !L.error ? " calm" : "";
           const err = note ? '<span class="il-state' + calm + '">' + escapeHtml(note) + "</span>" : "";
           return (
@@ -2134,6 +2135,34 @@
     await loadIntelStatus();
   }
 
+  // Keep the page current until the download has really finished, then say how it went.
+  async function watchIntelRefresh() {
+    setStatLine("intel refreshing...", "warn");
+    let last = null;
+    for (let i = 0; i < 300; i++) {
+      await new Promise((res) => setTimeout(res, 1000));
+      try {
+        const s = await twFetch("/api/intel/status").then((x) => x.json());
+        if (!s || !s.ok) continue;
+        last = s;
+        renderIntelStatus(s);
+        if (!s.refreshing) break;
+      } catch (_) {}
+    }
+    const done = !!last && !last.refreshing;
+    const failed = ((last && last.lists) || []).filter((L) => L.error && L.state !== "needs_key");
+    const c = (last && last.counts) || {};
+    const n = (Number(c.ips) || 0) + (Number(c.cidrs) || 0) + (Number(c.domains) || 0);
+    setStatLine("intel lists ~" + n + " entries", "warn");
+    const title = !done ? "Intel still updating" : failed.length ? "Some lists did not update" : "Intel lists updated";
+    const body = !done
+      ? "Open Intel again in a few minutes."
+      : failed.length
+        ? failed.map((L) => L.name || L.id).join(", ")
+        : "~" + n + " entries in local cache";
+    showToast(title, body, { sev: failed.length ? "high" : "info", key: "intel-ok|" + Date.now(), ttl: 7000 });
+  }
+
   async function refreshIntelLists() {
     if (intelRefreshingUi) return;
     intelRefreshingUi = true;
@@ -2156,27 +2185,7 @@
           key: "intel-fail|" + Date.now(),
         });
       } else {
-        setStatLine("intel refreshing...", "warn");
-        await loadIntelStatus();
-        let n = 0;
-        for (let i = 0; i < 8; i++) {
-          await new Promise((res) => setTimeout(res, 700));
-          try {
-            const s = await twFetch("/api/intel/status").then((x) => x.json());
-            renderIntelStatus(s);
-            n =
-              (s.counts && s.counts.ips + s.counts.cidrs + s.counts.domains) ||
-              0;
-            if (!s.refreshing) break;
-          } catch (_) {}
-        }
-        setStatLine("intel lists ~" + n + " entries", "warn");
-        showToast("Intel lists updated", "~" + n + " entries in local cache", {
-          sev: "info",
-          key: "intel-ok|" + Date.now(),
-          ttl: 7000,
-        });
-        await loadIntelStatus();
+        await watchIntelRefresh();
       }
     } catch (_) {
       setStatLine("intel refresh failed", "bad");

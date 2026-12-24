@@ -261,3 +261,47 @@ def test_lists_live_in_the_data_folder_the_uninstaller_clears(tw):
     import intel as mod
 
     assert os.path.dirname(mod.INTEL_DIR) == tw._DATA_DIR
+
+
+def test_downloads_check_certificates_with_the_extra_roots(intel):
+    import ssl
+
+    ctx = intel._tls_context()
+    assert ctx.verify_mode == ssl.CERT_REQUIRED
+    assert ctx.check_hostname
+    names = [str(c["subject"]) for c in ctx.get_ca_certs()]
+    assert any("SwissSign" in n for n in names)
+
+
+def test_certificate_failure_gives_a_plain_reason(intel, monkeypatch):
+    import ssl
+    from urllib.error import URLError
+
+    def refuse(req):
+        raise URLError(ssl.SSLCertVerificationError(1, "unable to get local issuer certificate"))
+
+    monkeypatch.setattr(intel, "_open_keyed", refuse)
+    text, err = intel._fetch_keyed(_src(intel, "urlhaus_hosts"), KEY)
+    assert text is None
+    assert err == "could not verify the site's security certificate"
+
+
+def test_saved_key_clears_the_add_a_key_note_at_once(intel):
+    intel._rebuild_indexes()
+    assert _state(intel, "threatfox_ip") == "needs_key"
+    assert intel.save_abusech_key(KEY)
+    assert _state(intel, "threatfox_ip") == "missing"
+
+
+def test_key_saved_during_a_refresh_is_used(intel, monkeypatch):
+    used = []
+
+    def text(url, limit=0):
+        intel.save_abusech_key(KEY)
+        return None, "offline"
+
+    monkeypatch.setattr(intel, "_fetch_text", text)
+    monkeypatch.setattr(intel, "_fetch_keyed", lambda src, key: (used.append(src["id"]), (None, "offline"))[1])
+    monkeypatch.setattr(intel, "SOURCES", sorted(intel.SOURCES, key=lambda s: not s.get("needs_key")))
+    intel.refresh(force=True)
+    assert sorted(used) == ["threatfox_ip", "urlhaus_hosts"]
