@@ -32,6 +32,9 @@ _prev: dict[str, Any] | None = None
 _last_poll = 0.0
 _POLL_SEC = 120.0
 _busy = False
+_fails = 0
+_last_ok = 0.0
+_last_error: str | None = None
 _pending_alerts: list[dict[str, Any]] = []
 
 
@@ -200,9 +203,18 @@ def _diff(before: dict[str, Any], after: dict[str, Any]) -> list[dict[str, Any]]
     return changes
 
 
+def _saved() -> dict[str, Any] | None:
+    try:
+        with open(STATE_PATH, encoding="utf-8") as f:
+            old = json.load(f)
+        return old if isinstance(old, dict) else None
+    except (OSError, ValueError):
+        return None
+
+
 def poll(*, force: bool = False) -> list[dict[str, Any]]:
     """Return new drift alerts (may be empty). Throttled."""
-    global _prev, _last_poll
+    global _prev, _last_poll, _fails, _last_ok, _last_error
     now = time.time()
     with _lock:
         if not force and (now - _last_poll) < _POLL_SEC and _prev is not None:
@@ -211,9 +223,24 @@ def poll(*, force: bool = False) -> list[dict[str, Any]]:
             return out
         _last_poll = now
     snap = _snapshot_windows()
-    if os.name == "nt" and not snap.get("ok"):
-        return []  # a slow or failed look is not a settings change
     canon = _canon(snap)
+    failed = os.name == "nt" and not snap.get("ok")
+    with _lock:
+        if failed:
+            _fails += 1
+            _last_error = str(snap.get("error") or "no answer")[:160]
+            print(f"  Config drift: look failed ({_fails} in a row)", flush=True)
+        else:
+            _fails, _last_ok, _last_error = 0, now, None
+        base = _prev if _prev is not None else _saved()
+        if failed and base is None:
+            return []
+        # What could not be read is not a change. The hosts file is read
+        # directly, so it is still compared when PowerShell gives no answer.
+        for key in canon:
+            unread = canon[key] is None or (failed and key != "hosts_hash")
+            if unread and base and key in base:
+                canon[key] = base[key]
     alerts: list[dict[str, Any]] = []
     with _lock:
         if _prev is not None:
@@ -347,5 +374,8 @@ def status() -> dict[str, Any]:
             "ok": True,
             "has_baseline": _prev is not None,
             "last_poll": _last_poll,
+            "last_ok": _last_ok,
+            "failed_in_a_row": _fails,
+            "error": _last_error,
             "poll_sec": _POLL_SEC,
         }

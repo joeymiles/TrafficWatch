@@ -3,7 +3,7 @@
 On Windows, asking psutil about a protected process one at a time makes it
 re-read the whole process list each time. One Toolhelp snapshot gives every
 name and parent in a few milliseconds. Paths are kept while the same PID still
-has the same name and parent, and are read again every PATH_TTL_SEC.
+has the same name, parent and start time, and are read again every PATH_TTL_SEC.
 """
 from __future__ import annotations
 
@@ -17,7 +17,7 @@ PATH_TTL_SEC = 60.0
 
 _lock = threading.RLock()
 _table: dict[int, tuple[int, str]] = {}  # pid -> (parent pid, name)
-_paths: dict[int, tuple[tuple[int, str], float, str | None]] = {}
+_paths: dict[int, tuple[tuple, float, str | None]] = {}
 
 
 def _toolhelp() -> dict[int, tuple[int, str]]:
@@ -74,15 +74,40 @@ def refresh() -> None:
             table = {}
     with _lock:
         _table = table
-        for pid in [p for p, (ident, _, _) in _paths.items() if ident != _identity(p)]:
+        for pid in [p for p in _paths if table and p not in table]:
             del _paths[pid]
 
 
-def _identity(pid: int) -> tuple[int, str]:
+def _created(pid: int) -> int | None:
+    """Start time from one light call, so a reused PID never keeps the old path.
+
+    None when Windows refuses even that, which it does only for its own core programs.
+    """
+    import ctypes
+    from ctypes import wintypes
+
+    k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    k32.OpenProcess.restype = wintypes.HANDLE
+    k32.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+    k32.GetProcessTimes.argtypes = [wintypes.HANDLE] + [ctypes.POINTER(wintypes.FILETIME)] * 4
+    k32.CloseHandle.argtypes = [wintypes.HANDLE]
+    handle = k32.OpenProcess(0x1000, False, pid)  # PROCESS_QUERY_LIMITED_INFORMATION
+    if not handle:
+        return None
+    try:
+        t = [wintypes.FILETIME() for _ in range(4)]
+        if not k32.GetProcessTimes(handle, *(ctypes.byref(x) for x in t)):
+            return None
+        return (t[0].dwHighDateTime << 32) | t[0].dwLowDateTime
+    finally:
+        k32.CloseHandle(handle)
+
+
+def _identity(pid: int) -> tuple:
     """What must stay the same for a cached path to be trusted."""
     row = _table.get(pid)
     if row:
-        return row
+        return (*row, _created(pid))
     try:
         return int(psutil.Process(pid).create_time() * 1000), ""
     except (psutil.Error, OSError, ValueError, OverflowError):
@@ -121,7 +146,8 @@ def exe(pid: int | None) -> str | None:
     with _lock:
         ident = _identity(pid)
         hit = _paths.get(pid)
-        if hit and hit[0] == ident and now - hit[1] < PATH_TTL_SEC:
+        known = len(ident) < 3 or ident[2] is not None
+        if hit and known and hit[0] == ident and now - hit[1] < PATH_TTL_SEC:
             return hit[2]
         try:
             path = psutil.Process(pid).exe() or None

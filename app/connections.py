@@ -860,7 +860,11 @@ def process_detail(pid: int, connection_rows: list[dict[str, Any]] | None = None
 
 def kill_process(pid: int, *, force: bool = False, confirm_name: str | None = None) -> dict[str, Any]:
     """Terminate (graceful) or kill (force) a process with critical-process guards."""
-    name = _safe_proc_name(pid)
+    try:
+        # Always the live name here: the once-per-check list may already be out of date.
+        name = psutil.Process(pid).name()
+    except (psutil.Error, OSError, ValueError, OverflowError):
+        name = "?"
     blocked, reason = is_critical_process(pid, name)
     if blocked:
         return {"ok": False, "error": reason, "blocked": True, "pid": pid, "name": name}
