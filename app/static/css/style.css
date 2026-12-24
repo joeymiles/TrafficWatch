@@ -53,7 +53,7 @@
   --accent-glow: rgba(22, 197, 255, 0.45);
   --out: var(--cyan);
   --in: var(--purple);
-  --listen: var(--blue);
+  --listen: #8c9bab;
   --ok: var(--green);
   --highlight: var(--yellow);
   --warn: var(--orange);
@@ -354,8 +354,9 @@ body::before {
   margin-right: 0.35rem;
   vertical-align: middle;
 }
-.swatch.out { background: var(--out); box-shadow: var(--glow) var(--out); }
-.swatch.in { background: var(--in); box-shadow: var(--glow) var(--in); }
+.way { font-style: normal; font-size: 1.05rem; line-height: 1; vertical-align: middle; font-family: var(--body); letter-spacing: 0; margin-right: 0.35rem; }
+.way.out { color: var(--out); }
+.way.in { color: var(--in); }
 .swatch.listen { background: var(--listen); box-shadow: var(--glow) var(--listen); }
 .swatch.intel { background: var(--intel); box-shadow: var(--glow) var(--intel); }
 
