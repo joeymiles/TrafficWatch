@@ -12,6 +12,25 @@
 - TrafficWatch notices when the router on your network is suddenly a different device. It interrupts only if the new device was already on the network as something else, which is how a stand-in looks. Changing networks, sleep and VPNs do not count.
 - Optional: if you use Microsoft's Sysmon, TrafficWatch can read its log to name programs that closed before it could look. Off by default, under **Advanced > Settings**. It needs live DNS to be on, and never reads command lines.
 
+## 1.5.0
+
+### An AI app can be told, and can suggest
+- `/trafficwatch:watch` in Claude Code, or `app/tw_ai.py watch` for other AI apps, tells an open session when something needs a look now. OpenClaw can be woken through its local webhook.
+- An AI app you allowed can put a suggestion on an alert: block the address for an hour, end the program, or that it looks expected. The card shows who suggests it and why, in its own words.
+- Nothing happens unless you choose it in the window. Ending a program asks once more, and checks that it is still the same program.
+- You can dismiss a suggestion, and stop suggestions from any app under **AI access**. Each one is in the log.
+
+## 1.4.0
+
+### Ask an AI app about your traffic
+- Claude Code, Codex and other AI apps that support MCP can ask Traffic Watch what is suspicious right now, look into an alert, and list what is connected. They can only read.
+- Access is off until you allow each app in the Traffic Watch window. The request says why the answer is no until you decide, and shows a code so you know which app is asking.
+- Home location, Wi-Fi name, user folder names, command lines and the names of devices on your network are never shared.
+- **Advanced > Settings > AI access** shows who can read, what each app read, and stops access with one click.
+- Text chosen by programs and websites is shortened and labelled, so an AI is less likely to follow it.
+- Claude Code plugin with `/trafficwatch:status`, `/trafficwatch:alerts`, `/trafficwatch:open` and `/trafficwatch:uninstall`.
+- The same answers are available in a terminal with `app/tw_ai.py`.
+
 ## 1.3.3
 
 - Every launch opens on **All** connections. The Listen filter used to be remembered, and it has nothing to draw, so the globe opened empty.

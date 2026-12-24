@@ -77,6 +77,23 @@ Closing the window keeps TrafficWatch watching from its icon near the clock; qui
 
 On first start TrafficWatch offers a desktop shortcut (own icon, no console window). App log: `data/logs/trafficwatch.log` (capped, tokens and pair codes redacted); launch failures: `data/last-launch-error.txt`.
 
+### Ask an AI app (optional, off by default)
+
+Claude Code, Codex and other apps that support MCP can answer "what is suspicious right now?" from Traffic Watch. They get access only after you say yes to each one in the Traffic Watch window. They can put a suggestion on an alert, such as blocking an address for an hour, but nothing happens unless you choose it. Never shared: home location, Wi-Fi name, user folder names, command lines, and the names of devices on your network.
+
+The lines for your own copy are under **Advanced > Settings > AI access**, with the list of who can read and what they read. For Claude Code, from this folder:
+
+```
+claude plugin marketplace add .
+claude plugin install trafficwatch@trafficwatch
+```
+
+Grok Bot runs its MCP servers on its own cloud computer, which cannot reach this PC. It can run the command line here instead; the AI access page has a message to paste into its chat.
+
+To have an open session told when something needs a look, use `/trafficwatch:watch`. Other AI apps that can run a command in the background can use `app/tw_ai.py watch`, or `watch --once` if they notice only when a command ends. For OpenClaw, set `OPENCLAW_HOOK_TOKEN` to its hooks token and run `app/tw_ai.py watch --name OpenClaw --openclaw`. Your own system notification does not depend on any of this.
+
+Then use `/trafficwatch:status`, `/trafficwatch:alerts`, `/trafficwatch:open` or `/trafficwatch:uninstall`. In a terminal, `app/tw_ai.py status` gives the same answers. The key an app gets stops other apps and web pages from reading. It cannot stop a program that already runs as you.
+
 ### Uninstall (Windows)
 
 **Settings > Uninstall...** (or run `app\uninstall.ps1`; add `-DryRun` to preview). After one admin prompt it stops TrafficWatch, removes its firewall block rules and their timers, desktop shortcut and `.venv`, turns back off the Windows logging it enabled, and asks before deleting your data in `data/`. Python, Edge and WebView2 are never removed.

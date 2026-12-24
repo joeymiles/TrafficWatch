@@ -27,6 +27,9 @@ sys.path.insert(0, str(APP_DIR))
 for _name in ("ABUSECH_AUTH_KEY", "TRAFFICWATCH_PORT", "IPINFO_TOKEN", "IPINFO_LITE_TOKEN"):
     os.environ.pop(_name, None)
 
+# AI app files go in the user's home folder. Keep the real one out of reach.
+os.environ["HOME"] = os.environ["USERPROFILE"] = str(_SANDBOX)
+
 _LOCAL = {"127.0.0.1", "localhost", "::1"}
 _real_connect = socket.socket.connect
 

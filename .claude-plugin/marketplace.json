@@ -1,0 +1,12 @@
+{
+  "name": "trafficwatch",
+  "owner": { "name": "TrafficWatch" },
+  "description": "Traffic Watch, a local network connection monitor.",
+  "plugins": [
+    {
+      "name": "trafficwatch",
+      "source": "./plugin",
+      "description": "Ask Traffic Watch what is suspicious on this computer's network. Read only."
+    }
+  ]
+}
