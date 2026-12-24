@@ -768,8 +768,13 @@ def api_quit():
     if not _runtime.get("desktop"):
         return jsonify({"ok": False, "error": "quit only available in desktop mode"}), 403
 
+    quit_fn = _runtime.get("desktop_quit_fn")
+
     def _die():
         time.sleep(0.35)
+        if callable(quit_fn):  # also takes the icon near the clock away
+            quit_fn()
+            return
         _runtime["running"] = False
         try:
             socketio.stop()
