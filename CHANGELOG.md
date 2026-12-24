@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.1
+
+- The history file no longer grows by tens of megabytes a day. Upload speeds are saved once a minute per program instead of every two seconds, and older ones are thinned out once at the next start. Every reading is still checked for unusual uploads.
+- After a restart, the usual upload speed of a busy program is worked out from its newest readings, not its oldest.
+
 ## 1.3.0
 
 ### Live DNS helper rewritten (Windows)

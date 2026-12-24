@@ -28,6 +28,7 @@ LEARNING_MIN_AGE_SEC = 7 * 86400.0  # ~7 days (Review 4)
 LEARNING_MIN_SAMPLES = 400  # floor; ready requires BOTH age AND samples
 UPLOAD_WINDOW_SEC = 7 * 86400.0  # median over ~7 days of samples
 UPLOAD_RETENTION_SEC = 21 * 86400.0
+UPLOAD_SAMPLE_SEC = 60.0  # keep one sample a minute per program; every reading is still checked
 EXFIL_MULTIPLIER = 4.0  # >4x median outbound rate
 EXFIL_STREAK = 3  # consecutive polls above threshold
 EXFIL_ABS_FLOOR = 50_000.0  # bytes/sec — ignore tiny absolute rates
@@ -158,6 +159,11 @@ def init() -> None:
             "ORDER BY last_ts DESC LIMIT 30000"
         ):
             _dests[row["proc_key"]].add((row["dest_kind"], row["dest_value"]))
+        try:
+            _thin_old_uploads(c)
+        except Exception as exc:  # only housekeeping: try again at the next start
+            c.rollback()
+            print(f"  Baseline: old samples not thinned: {type(exc).__name__}", flush=True)
         # Recent upload samples (last 7d) for median
         cutoff = time.time() - UPLOAD_WINDOW_SEC
         for row in c.execute(
@@ -168,8 +174,21 @@ def init() -> None:
             pk = row["proc_key"]
             dq = _upload_recent.setdefault(pk, deque(maxlen=2000))
             # Insert oldest-first later; we DESC so appendleft
-            dq.appendleft((float(row["ts"]), float(row["bytes_out_rate"])))
+            if len(dq) < dq.maxlen:  # a full deque would drop its newest sample
+                dq.appendleft((float(row["ts"]), float(row["bytes_out_rate"])))
         _initialized = True
+
+
+def _thin_old_uploads(c: Any) -> None:
+    """Once: older versions saved a sample every two seconds. Keep one a minute."""
+    if c.execute("PRAGMA user_version").fetchone()[0] >= 1:
+        return
+    c.execute(
+        "DELETE FROM baseline_upload WHERE id NOT IN "
+        "(SELECT MIN(id) FROM baseline_upload GROUP BY proc_key, CAST(ts / 60 AS INTEGER))"
+    )
+    c.execute("PRAGMA user_version = 1")
+    c.commit()
 
 
 def _is_ready(meta: dict[str, Any], now: float) -> bool:
@@ -313,8 +332,11 @@ def _observe_upload(pk: str, rate: float | None, now: float, ready: bool) -> lis
         rate_f = 0.0
 
     dq = _upload_recent.setdefault(pk, deque(maxlen=2000))
-    dq.append((now, rate_f))
-    _pending_uploads.append((pk, now, rate_f))
+    # One real reading a minute, not an average: averages would move the median.
+    # abs(): after the clock is set back, do not wait for it to catch up.
+    if not dq or abs(now - dq[-1][0]) >= UPLOAD_SAMPLE_SEC:
+        dq.append((now, rate_f))
+        _pending_uploads.append((pk, now, rate_f))
 
     if not ready:
         _exfil_streak[pk] = 0
