@@ -268,7 +268,36 @@ def test_a_trusted_network_is_remembered_after_a_restart(router, tmp_path):
     router.mac = OTHER
     assert len(router.run(60)) == 1
     router.restart()
-    assert router.run(60) == []  # told once
+    assert len(router.run(60)) == 1  # one alert does not make it the known router
+    router.mac = HOME
+    assert router.run(60) == []  # the remembered one is back
+    router.mac = OTHER
+    assert len(router.run(60)) == 1
+
+
+def test_a_stand_in_that_comes_back_is_reported_until_the_user_knows_it(router, al):  # noqa: F811
+    def told():
+        machine = {"process": "(system)", "exe": "(system)", "pid": 0, "direction": "system"}
+        for sign in router.run(60):
+            al.process([{**machine, "signals": [sign]}], router.now)
+        return al.open_alerts(router.now)
+
+    third = "cc:cc:cc:cc:cc:03"
+    router.run(60)
+    router.mac = OTHER
+    first = told()
+    assert len(first) == 1
+    al.mark_known(first[0]["id"])
+    router.mac = HOME
+    assert told() == []
+    router.mac = OTHER
+    assert told() == []  # known now
+    router.mac = third
+    assert len(told()) == 1  # knowing one says nothing about the next
+    router.mac = HOME
+    told()
+    router.mac = OTHER
+    assert third[-8:] in told()[0]["payload"]["signal_detail"]
 
 
 def test_reading_the_router_works_on_this_system(tw):
