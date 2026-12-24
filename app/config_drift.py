@@ -1,4 +1,4 @@
-"""Config drift poll ~60s (Tier 0).
+"""Config drift poll ~120s (Tier 0).
 
 Tracks DNS servers, WinINET/WinHTTP proxy, hosts file hash, adapters,
 firewall profile on/off + rule count. Each change = alert before/after
@@ -30,7 +30,8 @@ HOSTS_PATH = r"C:\Windows\System32\drivers\etc\hosts"
 _lock = threading.RLock()
 _prev: dict[str, Any] | None = None
 _last_poll = 0.0
-_POLL_SEC = 60.0
+_POLL_SEC = 120.0
+_busy = False
 _pending_alerts: list[dict[str, Any]] = []
 
 
@@ -51,7 +52,7 @@ $o = [ordered]@{
   winhttp_proxy = $null
   wininet_proxy = $null
   fw_profiles = @()
-  fw_rule_count = $null
+  fw_rules = $null
 }
 try {
   foreach ($a in @(Get-DnsClientServerAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue)) {
@@ -95,7 +96,8 @@ try {
       enabled = [bool]$p.Enabled
     }
   }
-  $o.fw_rule_count = @(Get-NetFirewallRule -ErrorAction SilentlyContinue).Count
+  # Listing every rule with Get-NetFirewallRule takes many seconds of processor time.
+  $o.fw_rules = [int](Get-Item 'HKLM:\SYSTEM\CurrentControlSet\Services\SharedAccess\Parameters\FirewallPolicy\FirewallRules').ValueCount
 } catch {}
 $o | ConvertTo-Json -Compress -Depth 5
 """
@@ -105,7 +107,7 @@ $o | ConvertTo-Json -Compress -Depth 5
         "winhttp_proxy": None,
         "wininet_proxy": None,
         "fw_profiles": [],
-        "fw_rule_count": None,
+        "fw_rules": None,
         "hosts_hash": _hosts_hash(),
         "ok": False,
         "error": None,
@@ -130,7 +132,7 @@ $o | ConvertTo-Json -Compress -Depth 5
             data = json.loads(raw)
             if isinstance(data, dict):
                 for k in ("dns", "adapters", "winhttp_proxy", "wininet_proxy",
-                          "fw_profiles", "fw_rule_count"):
+                          "fw_profiles", "fw_rules"):
                     if k in data:
                         out[k] = data[k]
                 out["ok"] = True
@@ -167,7 +169,7 @@ def _canon(snap: dict[str, Any]) -> dict[str, Any]:
         "winhttp_proxy": snap.get("winhttp_proxy"),
         "wininet_proxy": snap.get("wininet_proxy"),
         "fw_profiles": fw,
-        "fw_rule_count": snap.get("fw_rule_count"),
+        "fw_rules": snap.get("fw_rules"),
         "hosts_hash": snap.get("hosts_hash"),
     }
 
@@ -175,7 +177,9 @@ def _canon(snap: dict[str, Any]) -> dict[str, Any]:
 def _diff(before: dict[str, Any], after: dict[str, Any]) -> list[dict[str, Any]]:
     changes = []
     for key in ("dns", "adapters", "winhttp_proxy", "wininet_proxy",
-                "fw_profiles", "fw_rule_count", "hosts_hash"):
+                "fw_profiles", "fw_rules", "hosts_hash"):
+        if key not in before:
+            continue  # saved by an older version that did not track it
         b = before.get(key)
         a = after.get(key)
         if b != a:
@@ -197,7 +201,7 @@ def _diff(before: dict[str, Any], after: dict[str, Any]) -> list[dict[str, Any]]
 
 
 def poll(*, force: bool = False) -> list[dict[str, Any]]:
-    """Return new drift alerts (may be empty). Throttled to ~60s."""
+    """Return new drift alerts (may be empty). Throttled."""
     global _prev, _last_poll
     now = time.time()
     with _lock:
@@ -207,6 +211,8 @@ def poll(*, force: bool = False) -> list[dict[str, Any]]:
             return out
         _last_poll = now
     snap = _snapshot_windows()
+    if os.name == "nt" and not snap.get("ok"):
+        return []  # a slow or failed look is not a settings change
     canon = _canon(snap)
     alerts: list[dict[str, Any]] = []
     with _lock:
@@ -258,6 +264,33 @@ def poll(*, force: bool = False) -> list[dict[str, Any]]:
         return out
 
 
+def _look() -> None:
+    global _busy
+    try:
+        found = poll(force=True)
+        with _lock:
+            _pending_alerts.extend(found)
+    except Exception as exc:
+        print(f"  Config drift: check failed: {type(exc).__name__}", flush=True)
+    finally:
+        with _lock:
+            _busy = False
+
+
+def poll_soon() -> list[dict[str, Any]]:
+    """Changes found so far. The look itself starts PowerShell, so it runs aside."""
+    global _busy
+    with _lock:
+        out = list(_pending_alerts)
+        _pending_alerts.clear()
+        start = not _busy and time.time() - _last_poll >= _POLL_SEC
+        if start:
+            _busy = True
+    if start:
+        threading.Thread(target=_look, name="tw-config-drift", daemon=True).start()
+    return out
+
+
 
 def _machine_alert_row(signals: list[dict[str, Any]]) -> dict[str, Any]:
     """Synthetic row so machine-wide signals do not attach to unrelated apps."""
@@ -280,7 +313,7 @@ def _machine_alert_row(signals: list[dict[str, Any]]) -> dict[str, Any]:
     }
 
 def attach_drift(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    alerts = poll()
+    alerts = poll_soon()
     if not alerts:
         return rows
     # Machine-level carrier for config_drift — not under unrelated app rows
