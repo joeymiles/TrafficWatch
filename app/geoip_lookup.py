@@ -411,7 +411,7 @@ def lookup(ip: str | None) -> dict[str, Any]:
         return {"ip": ip, "resolvable": False, "private": True, "source": "none"}
     if ip in _cache:
         hit = _cache[ip]
-        # Tier 0: upgrade cached rows missing ASN once IPinfo Lite is available
+        # upgrade cached rows missing ASN once IPinfo Lite is available
         if (
             not hit.get("private")
             and not hit.get("asn")
@@ -479,7 +479,7 @@ def lookup(ip: str | None) -> dict[str, Any]:
     else:
         result["private"] = False
 
-    # Tier 0: merge IPinfo Lite ASN/org when available (fields stay empty if no token/DB)
+    # merge IPinfo Lite ASN/org when available (fields stay empty if no token/DB)
     if not result.get("private"):
         if _ipinfo_reader is None:
             try:
@@ -506,7 +506,7 @@ def lookup(ip: str | None) -> dict[str, Any]:
     return result
 
 
-# Offline approximate home (#68): a well-known city for the PC's Windows time zone.
+# Offline approximate home: a well-known city for the PC's Windows time zone.
 # No network call and nothing personal: the time zone id is read locally and only a
 # public city center is used. Unknown zones keep the US-center fallback.
 _TZ_CITY = {

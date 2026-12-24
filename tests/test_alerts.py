@@ -1,4 +1,4 @@
-"""Alert levels, verdicts, notifications and the user's answers (Phase 2)."""
+"""Alert levels, verdicts, notifications and the user's answers."""
 from __future__ import annotations
 
 import base64

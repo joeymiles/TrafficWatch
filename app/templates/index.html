@@ -8,7 +8,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>TrafficWatch</title>
   <!--
-    Vendored local deps (Phase A — no runtime CDN):
+    Vendored local deps (no runtime CDN):
       - /static/vendor/globe.gl.min.js (globe.gl@2.33.2)
       - /static/vendor/socket.io.min.js (Socket.IO client 4.7.5)
       - /static/vendor/imgs/* earth textures (night + day blue-marble, local only)
@@ -193,7 +193,7 @@
                   <span class="muted" id="net-trust-label"></span>
                 </div>
                 <p class="muted" id="ipinfo-attr" style="margin-top:0.4rem;font-size:0.8rem">ASN data: IPinfo Lite (CC BY-SA 4.0) when token/MMDB present.</p>
-                <span class="chip status-chip" id="chip-baseline" title="Per-program baseline (Review 3 Step 3)">baseline: learning</span>
+                <span class="chip status-chip" id="chip-baseline" title="Per-program baseline">baseline: learning</span>
               </section>
               <section class="status-section" id="status-dns-section">
                 <h3 class="status-h">Live DNS</h3>
@@ -371,7 +371,7 @@
     </div>
   </div>
   <div id="tw-toasts" class="tw-toasts" aria-live="polite" aria-relevant="additions"></div>
-  <script src="/static/js/boot.js?v=ux48"></script>
+  <script src="/static/js/boot.js?v=49"></script>
   <script src="/static/vendor/globe.gl.min.js"></script>
   <script src="/static/js/map.js?v={{ version }}"></script>
   <script src="/static/vendor/socket.io.min.js"></script>

@@ -29,7 +29,7 @@
   font-display: swap;
 }
 
-/* Instrument-panel tokens (#357). Ground is near-black blue-gray, never pure black.
+/* Instrument-panel tokens. Ground is near-black blue-gray, never pure black.
    One accent per subsystem: out=cyan, in=purple, listen=blue, ok=green,
    highlight=yellow, warn=orange, danger/intel=red. */
 :root {
@@ -392,7 +392,7 @@ body::before {
   min-height: 2.6rem;
   overflow: visible;
 }
-/* Title toggle: do not paint over sibling pills (ux48). z-index only when collapsed. */
+/* Title toggle: do not paint over sibling pills. z-index only when collapsed. */
 .accordion-toggle {
   display: flex;
   justify-content: flex-start;
@@ -929,7 +929,7 @@ tbody tr .proc-wrap { display: flex; align-items: flex-start; justify-content: s
 }
 .layout.sidebar-collapsed .sidebar-resizer { display: none; }
 
-/* Phase B — intel / signals */
+/* intel / signals */
 .conn-row.intel-hit {
   background: rgba(255, 79, 85, 0.08);
   box-shadow: inset 3px 0 0 var(--intel);
@@ -988,7 +988,7 @@ tbody tr .proc-wrap { display: flex; align-items: flex-start; justify-content: s
 .tw-tooltip .tt-sig { color: var(--warn); font-size: 0.68rem; margin-top: 0.15rem; }
 
 
-/* Phase C — toasts + firewall */
+/* toasts + firewall */
 .tw-toasts {
   position: fixed;
   right: 1rem;
@@ -1107,7 +1107,7 @@ tbody tr .proc-wrap { display: flex; align-items: flex-start; justify-content: s
 #list-meta { margin-left: 0; color: var(--muted); font-size: 0.72rem; white-space: nowrap; }
 
 
-/* --- Review 3 Step 1: status banner + alerts + density --- */
+/* --- status banner + alerts + density --- */
 .status-banner {
   display: flex;
   align-items: center;
@@ -1300,7 +1300,7 @@ tbody tr .proc-wrap { display: flex; align-items: flex-start; justify-content: s
 .pub-hint { font-size: 0.58rem; margin-left: 0.15rem; }
 
 
-/* --- Review 3 Step 2: risk badges, trust/mute, list-first layout ----------- */
+/* --- risk badges, trust/mute, list-first layout ----------- */
 .risk-badge {
   display: inline-flex;
   align-items: center;
@@ -1405,8 +1405,7 @@ tbody tr .proc-wrap { display: flex; align-items: flex-start; justify-content: s
   height: 100%;
 }
 
-/* ux42: short viewport list-first = clearly smaller globe */
-/* ux42: short viewport list-first = clearly smaller globe */
+/* short viewport list-first = clearly smaller globe */
 @media (max-height: 720px) {
   .layout.layout-list:not(.sidebar-collapsed) {
     grid-template-columns: 1fr;
@@ -1443,10 +1442,10 @@ tbody tr .proc-wrap { display: flex; align-items: flex-start; justify-content: s
 .alert-main .risk-badge { margin-right: 0.1rem; }
 
 
-/* Review 3 Step 3 — baseline chip */
+/* baseline chip */
 #chip-baseline.baseline-learning { opacity: 0.85; }
 #chip-baseline.baseline-ready { border-color: rgba(69, 237, 115, 0.45); }
-/* Review 3 Step 4 + inbound-visibility */
+/* inbound visibility */
 .dir-filter {
   display: inline-flex;
   gap: 0.15rem;
@@ -1542,7 +1541,7 @@ tbody tr .proc-wrap { display: flex; align-items: flex-start; justify-content: s
 .footnote-inline { font-size: 0.72rem; }
 
 
-/* Review 4: Settings popover (layout / globe / Home). Spin stays on globe legend. */
+/* Settings popover (layout / globe / Home). Spin stays on globe legend. */
 .settings-wrap { position: relative; display: inline-flex; align-items: center; }
 .settings-pop {
   position: absolute;
@@ -1592,7 +1591,7 @@ tbody tr .proc-wrap { display: flex; align-items: flex-start; justify-content: s
 .risk-badge.risk-none { display: none; }
 
 
-/* Quiet craft motto (ux26) */
+/* Quiet craft motto */
 .tw-motto {
   margin: 0.4rem 0 0;
   font-size: 0.7rem;
@@ -1616,7 +1615,7 @@ tbody tr .proc-wrap { display: flex; align-items: flex-start; justify-content: s
 }
 
 
-/* Threat intel modal ux29 */
+/* Threat intel modal */
 .intel-card {
   width: min(720px, 94vw);
   max-width: 94vw;
@@ -1729,7 +1728,7 @@ tbody tr .proc-wrap { display: flex; align-items: flex-start; justify-content: s
 .intel-modal-foot { flex-wrap: wrap; justify-content: flex-end; }
 
 
-/* --- #357 chrome: live indicator glow, panel surfaces ---------------------- */
+/* --- chrome: live indicator glow, panel surfaces ---------------------- */
 .pill.status-pill::before,
 .chip.dns-live::before,
 .chip.helper-on::before {
@@ -1765,7 +1764,7 @@ tbody tr .proc-wrap { display: flex; align-items: flex-start; justify-content: s
 .btn, .proc-fold-btn, .globe-mode button, .dir-filter .dir-f { font-family: var(--body); letter-spacing: 0.02em; }
 
 
-/* --- #357 data surfaces: segmented LED meters ---------------------------- */
+/* --- data surfaces: segmented LED meters ---------------------------- */
 /* Level comes from --v (0..1) on the element; JS only sets the number. */
 .tw-meter {
   --v: 0;
@@ -1795,7 +1794,7 @@ tbody tr .proc-wrap { display: flex; align-items: flex-start; justify-content: s
 .alert-why { color: var(--warn); }
 
 
-/* --- #357 overlays and polish ------------------------------------------- */
+/* --- overlays and polish ------------------------------------------- */
 .modal { background: rgba(7, 11, 15, 0.7); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
 .modal-head, .modal-foot { border-color: var(--border); }
 .kill-card .modal-head h2 { color: var(--danger); }
@@ -1847,11 +1846,11 @@ tbody tr .proc-wrap { display: flex; align-items: flex-start; justify-content: s
   }
 }
 
-/* #357 follow-up from screenshot review */
+/* Small fixes */
 .map-legend .globe-spin { font-family: var(--body); font-size: 0.72rem; letter-spacing: 0.02em; text-transform: none; }
 .copy-value { overflow-wrap: anywhere; }
 
-/* #357 follow-up 2: Joey screenshot review */
+/* More small fixes */
 /* Collapsed rail: Michroma is wide, so the rotated title needs a smaller size to fit. */
 .layout.sidebar-collapsed .accordion-toggle h2 { font-size: 0.5rem; letter-spacing: 0.12em; }
 /* Inspect: align the Risk label with the other labels; keep long values inside their box with Copy at the right. */
@@ -1860,7 +1859,7 @@ tbody tr .proc-wrap { display: flex; align-items: flex-start; justify-content: s
 .copy-value { flex: 1 1 0; min-width: 0; overflow-wrap: anywhere; word-break: normal; }
 .copy-btn, .copy-field .btn-xs { flex: 0 0 auto; margin-top: 0.15rem; }
 
-/* #357 follow-up 3: value boxes are real boxes, not wrapped inline fragments */
+/* value boxes are real boxes, not wrapped inline fragments */
 .copy-value { display: inline-block; max-width: 100%; vertical-align: top; box-sizing: border-box; }
 .inspect-meta dd .copy-value { margin-bottom: 0.2rem; }
 

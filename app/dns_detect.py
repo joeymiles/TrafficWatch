@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""DNS detection heuristics (Review 3 Step 4 + Review 4 FP hardening).
+"""DNS detection heuristics.
 
 Uses dns_log.py recent queries: newly seen domains, high-entropy/DGA-ish labels,
 rare TLDs, bursty unique names attributed to one process via IP join.
@@ -28,7 +28,7 @@ try:
 except Exception:  # pragma: no cover
     tw_history = None  # type: ignore
 
-# Abuse-heavy TLDs only (Review 4: removed info/site/online/club/work/biz/website/space/fun)
+# Abuse-heavy TLDs only (removed info/site/online/club/work/biz/website/space/fun)
 _RARE_TLDS = frozenset({
     "xyz", "top", "tk", "ml", "ga", "cf", "gq", "pw", "cc", "buzz", "icu",
     "click", "link", "loan", "men", "date", "download", "stream", "gdn",
@@ -99,7 +99,7 @@ _IP_ENCODE_RE = re.compile(
 )
 _CONSONANT_RUN_RE = re.compile(r"[bcdfghjklmnpqrstvwxyz]{5,}", re.I)
 
-# Burst: raise threshold; exclude browsers (Review 4)
+# Burst: raise threshold; exclude browsers
 _BURST_WINDOW_SEC = 120.0
 _BURST_MIN_UNIQUE = 20
 _BURST_MIN_NEWISH = 5

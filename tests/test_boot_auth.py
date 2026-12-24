@@ -1,4 +1,4 @@
-"""TW-AUTH-001: nothing reachable without a session may hand out a login."""
+"""Nothing reachable without a session may hand out a login."""
 from __future__ import annotations
 
 import re

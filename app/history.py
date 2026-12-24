@@ -1,4 +1,4 @@
-"""SQLite history for first-seen / remotes / listeners (Phase C).
+"""SQLite history for first-seen / remotes / listeners.
 
 Persists across restarts. In-memory cache in front; batch writes so snapshot
 poll never blocks more than a tiny write. No personal home-street data.
@@ -92,7 +92,7 @@ def init() -> None:
             CREATE INDEX IF NOT EXISTS idx_events_ts ON events(ts);
             CREATE INDEX IF NOT EXISTS idx_remote_last ON seen_remote(last_ts);
 
-            -- Review 3 Step 3: per-program baseline (~7d window, 21d retention)
+            -- per-program baseline (~7d window, 21d retention)
             CREATE TABLE IF NOT EXISTS baseline_proc (
                 proc_key TEXT PRIMARY KEY,
                 first_ts REAL NOT NULL,
@@ -445,7 +445,7 @@ def summary() -> dict[str, Any]:
 
 
 def weekly_summary(days: float = 7.0) -> dict[str, Any]:
-    """Last N days rollup for Weekly summary UI (Review 3 Step 4).
+    """Last N days rollup for Weekly summary UI.
 
     Empty-state friendly when history is young (< 1h of data).
     """
@@ -495,7 +495,7 @@ def weekly_summary(days: float = 7.0) -> dict[str, Any]:
                 + events_by_kind.get("dns_burst", 0)
             )
             # Top processes by outbound (baseline_upload avg rate)
-            # Network-only epoch: review4 stopped feeding disk write_bytes (~2026-09-13 22:00 UTC)
+            # Older samples also counted bytes written to disk
             NETWORK_UPLOAD_EPOCH = 1757800800.0
             top_out = []
             try:
@@ -562,7 +562,7 @@ def weekly_summary(days: float = 7.0) -> dict[str, Any]:
         "top_processes_outbound": top_out,
         "new_listener_samples": listener_samples,
         "note": (
-            "Outbound rates from baseline_upload (network EMA / helper TCP; disk write_bytes not used after review4). "
+            "Outbound rates from baseline_upload (network EMA / helper TCP; disk write_bytes not used). "
             "Samples mostly from before the network-only epoch are labeled stale (disk-era). "
             "Intel/baseline event counts reflect recorded events only."
         ),

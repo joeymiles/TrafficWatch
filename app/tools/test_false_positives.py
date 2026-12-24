@@ -1,4 +1,4 @@
-# tools/test_review4_fp.py — Review 4 false-positive scratch tests
+# Regression: ordinary traffic that must not raise alerts.
 from __future__ import annotations
 
 import sys

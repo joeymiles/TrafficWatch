@@ -42,7 +42,7 @@ window.TWMap = (() => {
   let nightImage = null;
 
   function colorFor(dir, highlight, intelHit) {
-    // Instrument-panel tokens (#357): out cyan, in purple, listen gray, intel red, highlight yellow.
+    // Instrument-panel tokens: out cyan, in purple, listen gray, intel red, highlight yellow.
     if (highlight) return "#ffe016";
     if (intelHit) return "#ff4f55";
     if (dir === "inbound") return "#d248ff";
@@ -563,7 +563,7 @@ window.TWMap = (() => {
 
     defaultMaterial = globe.globeMaterial && globe.globeMaterial();
 
-    // GPU budget (#69): cap render resolution on high-DPI screens and stop rendering
+    // GPU budget: cap render resolution on high-DPI screens and stop rendering
     // entirely while the window is hidden/minimized, so the globe never loads the
     // GPU driver (seen as "System interrupts") when nobody is looking at it.
     try {
@@ -636,7 +636,7 @@ window.TWMap = (() => {
     const label = document.getElementById("home-label");
     if (label) label.textContent = `Home: ${home.label || "set in UI"}`;
     _paint();
-    // #68: the camera was only pointed once at init (the US-center fallback), so a
+    // the camera was only pointed once at init (the US-center fallback), so a
     // saved/detected home that arrived a moment later never moved the view. Center on
     // a real home when it first arrives or when its coordinates change, unless the
     // user has already dragged the globe this session.

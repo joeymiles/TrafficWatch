@@ -1,4 +1,4 @@
-"""Smarter identification: names, linked groups, remote-control tools, router and Sysmon (Phase 4)."""
+"""Smarter identification: names, linked groups, remote-control tools, router and Sysmon."""
 from __future__ import annotations
 
 import json
