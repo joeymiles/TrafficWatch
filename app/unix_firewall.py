@@ -71,6 +71,21 @@ def _linux_reason() -> str:
     return ""
 
 
+def _address(ip: str) -> ipaddress.IPv4Address | ipaddress.IPv6Address:
+    """Only a plain address may go into a script that runs as administrator. An IPv6
+    address can carry a "%" part with any text in it, which ipaddress accepts."""
+    if "%" in ip:
+        raise ValueError("not a plain address")
+    return ipaddress.ip_address(ip)
+
+
+def _is_plain(ip: str) -> bool:
+    try:
+        return bool(_address(ip))
+    except ValueError:
+        return False
+
+
 # --- Linux ----------------------------------------------------------------
 
 _NFT_BASE = """\
@@ -92,7 +107,7 @@ add rule inet trafficwatch input ip6 saddr @in6 drop
 
 def nft_script(action: str, ip: str, minutes: int = 0, outbound_only: bool = False) -> str:
     """All of it happens, or none of it."""
-    addr = ipaddress.ip_address(ip)
+    addr = _address(ip)
     lines = []
     for way in ("out", "in"):
         name = f"inet trafficwatch {way}{addr.version}"
@@ -122,7 +137,7 @@ def mac_script(action: str, ip: str, minutes: int = 0, outbound_only: bool = Fal
     Their label holds a random mark, so that the wait for an older block never ends
     a newer one, and the number to hand back to let the firewall turn off again.
     """
-    addr = str(ipaddress.ip_address(ip))
+    addr = str(_address(ip))
     place = "com.apple/250.TrafficWatch." + addr.replace(":", "_").replace(".", "_")
     every = "::/0" if ":" in addr else "0.0.0.0/0"
     clear = f"""\
@@ -168,15 +183,32 @@ on run argv
 end run"""
 
 
+def _ask_mac(script: str, text: str) -> subprocess.CompletedProcess:
+    if _is_root():
+        return _run(["/bin/sh", "-c", script])
+    done = _run(["/usr/bin/osascript", "-e", _ASK, script, text])
+    if done.returncode and "(-128)" in done.stderr:
+        raise Cancelled
+    return done
+
+
+def clear_all() -> bool:
+    """Ends every block on macOS, before the app is removed. False when the user says no.
+    On Linux the package takes its whole firewall table away."""
+    left = list(blocks())
+    if not left:
+        return True
+    parts = ["(\n" + mac_script("remove", ip) + ")\n" for ip in left]
+    try:
+        done = _ask_mac("".join(parts), "Traffic Watch wants to end its blocks, because you are removing it.")
+    except (Cancelled, subprocess.TimeoutExpired):
+        return False
+    return done.returncode == 0
+
+
 def _mac_change(action: str, ip: str, minutes: int, outbound_only: bool) -> None:
     script = mac_script(action, ip, minutes, outbound_only)
-    if _is_root():
-        done = _run(["/bin/sh", "-c", script])
-    else:
-        text = f"Traffic Watch wants to {'block' if action == 'apply' else 'stop blocking'} {ip}."
-        done = _run(["/usr/bin/osascript", "-e", _ASK, script, text])
-        if done.returncode and "(-128)" in done.stderr:
-            raise Cancelled
+    done = _ask_mac(script, f"Traffic Watch wants to {'block' if action == 'apply' else 'stop blocking'} {ip}.")
     if done.returncode:
         raise OSError(done.stderr.strip()[-200:] or "macOS could not change the firewall.")
 
@@ -228,7 +260,7 @@ def _load() -> dict[str, dict[str, Any]]:
     now = time.time()
     return {
         ip: b for ip, b in data["blocks"].items()
-        if isinstance(b, dict) and (b.get("until") is None or float(b["until"]) > now)
+        if _is_plain(ip) and isinstance(b, dict) and (b.get("until") is None or float(b["until"]) > now)
     }
 
 

@@ -6,6 +6,7 @@ import time
 from typing import Any
 
 import firewall
+import paths
 import router_check
 import unix_dns
 import unix_sockets
@@ -73,4 +74,5 @@ def _current(admin_limited: bool) -> dict[str, Any]:
         "asks": _ASKS[NAME],
         "live_dns": unix_sockets.WINDOWS or not unix_dns.unavailable(),
         "limits": found,
+        "uninstall": unix_sockets.WINDOWS or paths.INSTALLED,
     }
