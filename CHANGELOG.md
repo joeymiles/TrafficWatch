@@ -7,6 +7,10 @@
 - An installed copy keeps its history and settings in the user's data folder, apart from the program, so an update cannot touch them. A copy run from its own folder still keeps them in `data/`.
 - The map data downloads in the background, so the window opens at once. If you skipped it, the globe now offers it. The globe credits DB-IP for the map data.
 
+## 1.7.3
+
+- A program that is named like a browser, or like a system program that looks up addresses, no longer skips some checks when it has no known maker. A browser that nobody signed can now get an entry for its address lookups. These entries never interrupt you.
+
 ## 1.7.2
 
 - On Linux, a program could call itself after a system program or a browser, and some alerts then left it alone. Now its file has to match the name. On macOS, a system name also counts only when Apple signed the program.

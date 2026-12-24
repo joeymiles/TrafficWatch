@@ -423,7 +423,7 @@ def attach_dns_signals(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
                 signals.append({
                     "id": "dns_burst",
                     "label": "dns_burst",
-                    "severity": "medium",
+                    "severity": program_names.quiet_severity(r, program_names.BROWSERS),
                     "detail": (
                         f"Bursty unique DNS names from PID {pid} "
                         f"({len(blist)} distinct; e.g. {', '.join(blist[:3])})"
