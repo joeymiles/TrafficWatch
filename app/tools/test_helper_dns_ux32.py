@@ -37,7 +37,7 @@ def test_consent_and_pipe_constants() -> None:
     assert helper_ipc.PIPE_NAME == "TrafficWatch-helper"
     assert "one-time admin helper" in helper_ipc.CONSENT_TEXT
     assert "ETW" in helper_ipc.CONSENT_TEXT
-    assert "20-second poll" in helper_ipc.CONSENT_TEXT
+    assert "20-second DNS poll" in helper_ipc.CONSENT_TEXT
     st = helper_ipc.status()
     assert st["connected"] is False
     assert "dns_events_count" in st

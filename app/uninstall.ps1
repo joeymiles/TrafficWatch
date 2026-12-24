@@ -292,6 +292,8 @@ try {
     try { & $step } catch { Note ("{0} failed: {1}" -f $step, $_.Exception.Message) }
   }
   Remove-Dir $VenvDir 'Python environment (.venv)'
+  # Versions before 1.1.0 kept downloaded threat lists here.
+  Remove-Dir (Join-Path $Root 'app\data') 'old threat lists (app\data)'
   if ($opts.DeleteData) { Remove-Dir $DataDir 'user data (data\)' } else { Note 'Kept user data (data\).' }
   if ($opts.OpenApps) {
     Note 'Open Windows Settings > Apps (remove WebView2 there only if nothing else needs it).'

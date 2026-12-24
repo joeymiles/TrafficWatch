@@ -89,7 +89,7 @@ function Find-SystemPython {
       $exe = $c[0]
       $arg = @()
       if ($c.Count -gt 1) { $arg = $c[1..($c.Count-1)] }
-      $arg += @("-c", "import sys; raise SystemExit(0 if sys.version_info >= (3, 10) else 2)")
+      $arg += @("-c", "import sys; raise SystemExit(0 if sys.version_info >= (3, 11) else 2)")
       & $exe @arg 2>$null
       if ($LASTEXITCODE -eq 0) { return ,@($c) }
     } catch {}
@@ -127,18 +127,37 @@ try {
     }
   }
 
+  # Packages are present, but some may be older than app\requirements.txt asks for.
+  if ((-not $needVenv) -and (-not $needPip)) {
+    $outdated = $false
+    try {
+      & $py (Join-Path $AppRoot "preflight.py") --check-updates 2>$null | Out-Null
+      $outdated = ($LASTEXITCODE -eq 1)
+    } catch { $outdated = $false }
+    $upMsg = "Some of the packages TrafficWatch uses have newer versions with security fixes. OK to update them now? This uses the network once. No = open with the current versions and ask again next time."
+    if ($outdated -and (Ask-YesNo -Text $upMsg -Title "TrafficWatch - update packages?")) {
+      Write-Host "Updating packages (you agreed)..."
+      try {
+        & $py -m pip install -r (Join-Path $AppRoot "requirements.txt") -q
+        if ($LASTEXITCODE -ne 0) { throw "pip failed" }
+      } catch {
+        Write-Host "Update did not finish - opening with the current packages." -ForegroundColor Yellow
+      }
+    }
+  }
+
   if ($needVenv -or $needPip) {
     $sysPy = Find-SystemPython
     if (-not $sysPy) {
-      $msg = "TrafficWatch needs Python 3.10 or newer on PATH. Install it from https://www.python.org/downloads/ and check Add python.exe to PATH. TrafficWatch will not download Python for you."
+      $msg = "TrafficWatch needs Python 3.11 or newer on PATH. Install it from https://www.python.org/downloads/ and check Add python.exe to PATH. TrafficWatch will not download Python for you."
       Write-Host "ERROR: $msg" -ForegroundColor Red
       Write-LaunchError -Message $msg
       exit 1
     }
 
-    $pipMsg = "TrafficWatch needs Python packages (Flask, psutil, pywebview, and others listed in requirements.txt). OK to create a local .venv and run pip install -r requirements.txt? This uses the network once. No = the app will not start until packages are installed."
+    $pipMsg = "TrafficWatch needs Python packages (Flask, psutil, pywebview, and others listed in requirements.txt). OK to create a local .venv and run pip install -r app\requirements.txt? This uses the network once. No = the app will not start until packages are installed."
     if (-not (Ask-YesNo -Text $pipMsg -Title "TrafficWatch - install packages?")) {
-      $later = "Skipped package install. Later, in this folder: py -3 -m venv .venv   then   .venv\Scripts\pip install -r requirements.txt   then run start.ps1 again."
+      $later = "Skipped package install. Later, in this folder: py -3 -m venv .venv   then   .venv\Scripts\pip install -r app\requirements.txt   then run start.ps1 again."
       Write-Host $later -ForegroundColor Yellow
       Write-LaunchError -Message $later
       exit 1
@@ -156,7 +175,7 @@ try {
         if (Test-Path $py) { $created = $true }
       } catch { $created = $false }
       if (-not $created) {
-        throw "Could not create .venv. Is Python 3.10+ on PATH with the venv module?"
+        throw "Could not create .venv. Is Python 3.11+ on PATH with the venv module?"
       }
     }
     if (-not (Test-Path $py)) {
@@ -260,6 +279,23 @@ try {
     $listening = [bool](@($ipgp.GetActiveTcpListeners()) | Where-Object { $_.Port -eq $Port })
   } catch { $listening = $false }
   if ($listening) {
+    # Only TrafficWatch answers here with an instance_id. Anything else must not get our token.
+    $isTw = $false
+    try {
+      $ping = Invoke-RestMethod -Uri "http://127.0.0.1:$Port/api/boot-ping" -TimeoutSec 3
+      if ($ping.ok -and $ping.instance_id) { $isTw = $true }
+    } catch { $isTw = $false }
+    if (-not $isTw) {
+      $who = ""
+      try {
+        $owner = (Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction Stop | Select-Object -First 1).OwningProcess
+        $who = " ($((Get-Process -Id $owner -ErrorAction Stop).ProcessName), process $owner)"
+      } catch { $who = "" }
+      $msg = "TrafficWatch could not open because another program$who is using port $Port on this computer. Close that program, then open TrafficWatch again."
+      Write-Host $msg -ForegroundColor Yellow
+      Write-LaunchError -Message $msg
+      exit 1
+    }
     Write-Host "Port $Port already in use - trying to show existing TrafficWatch..." -ForegroundColor Yellow
     $shown = $false
     try {
@@ -280,6 +316,7 @@ try {
     exit 0
   }
 
+  $env:TRAFFICWATCH_PORT = "$Port"
   $desktopPy = Join-Path $AppRoot "desktop.py"
   if (-not (Test-Path $desktopPy)) {
     throw "desktop.py missing"

@@ -1666,6 +1666,22 @@ tbody tr .proc-wrap { display: flex; align-items: flex-start; justify-content: s
   border-radius: var(--radius);
 }
 .intel-list-meta .il-name { color: var(--text); font-weight: 500; min-width: 10rem; }
+.intel-list-meta .il-state { color: var(--warn); flex-basis: 100%; }
+.intel-list-meta .il-state.calm { color: var(--muted); }
+.intel-key .hidden { display: none; }
+.intel-key { margin: 0 0 0.9rem; font-size: 0.78rem; }
+.intel-key p { margin: 0 0 0.4rem; line-height: 1.4; }
+.intel-key-row { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.intel-key-row input {
+  flex: 1 1 12rem;
+  min-width: 0;
+  padding: 0.35rem 0.55rem;
+  background: var(--panel2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  color: var(--text);
+}
+.settings-version { margin: 0.5rem 0 0; font-size: 0.7rem; }
 .intel-hits-h {
   margin: 0.35rem 0 0.45rem;
   font-size: 0.78rem;
