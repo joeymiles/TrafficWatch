@@ -1,0 +1,5 @@
+{
+  "name": "trafficwatch",
+  "version": "1.4.0",
+  "description": "Ask Traffic Watch what is suspicious on this computer's network. Read only, and only after you allow it in the Traffic Watch window."
+}

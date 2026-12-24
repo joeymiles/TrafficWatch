@@ -1900,3 +1900,7 @@ body.view-advanced .simple, body:not(.view-advanced) #app { display: none; }
 .alerts-handled .alert-actions { font-size: 0.75rem; }
 /* Technical notes belong to the Advanced view. */
 body:not(.view-advanced) .tw-toast.sev-info { display: none; }
+.simple-main > h2 { font-size: 1.15rem; font-weight: 600; margin-top: 1rem; }
+.simple-main > h3 { font-size: 0.95rem; font-weight: 600; margin: 0.4rem 0 -0.6rem; }
+.simple-main > p { margin: 0; }
+.simple-code { margin: 0; padding: 0.8rem 1rem; background: var(--panel2); border-radius: 10px; font-size: 0.85rem; white-space: pre-wrap; overflow-wrap: anywhere; user-select: all; }
