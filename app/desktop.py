@@ -42,6 +42,7 @@ from app import (
 import geoip_lookup
 import notify
 import prefs
+import tray_icon
 from app import start_checks
 
 URL = f"http://{HOST}:{PORT}/"
@@ -205,6 +206,7 @@ def hard_exit(code: int = 0) -> None:
         icon = _tray_icon
         _tray_icon = None
     if icon is not None:
+        tray_icon.remove(icon)
         try:
             icon.stop()
         except Exception:
@@ -274,14 +276,19 @@ def _start_tray(icon_path: str) -> bool:
 
         icon = TrayIcon("TrafficWatch", image, "TrafficWatch", menu)
 
+        def _ready(icon):
+            tray_icon.remember(icon)
+            icon.visible = True
+
         def _run():
             global _tray_icon
+            tray_icon.clear_leftover()
             with _tray_lock:
                 _tray_icon = icon
             _runtime["tray"] = True
             notify.use_tray(lambda title, text: icon.notify(text, title))
             try:
-                icon.run()
+                icon.run(_ready)
             except Exception as exc:
                 print(f"  Tray: run ended ({exc})")
             finally:
@@ -454,6 +461,7 @@ def _do_quit() -> None:
         icon = _tray_icon
         _tray_icon = None
     if icon is not None:
+        tray_icon.remove(icon)
         try:
             icon.stop()
         except Exception:
@@ -591,6 +599,7 @@ def main() -> None:
 
     api = DesktopApi()
     _runtime["desktop_show_fn"] = _show_main_window
+    _runtime["desktop_quit_fn"] = _schedule_quit
     _runtime["desktop"] = True
     write_desktop_show_token()
 
