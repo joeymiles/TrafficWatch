@@ -2,7 +2,7 @@
 
 Windows keeps the icon of a program that ended without removing it, until the
 mouse passes over it. So it is removed before we exit, and the next start
-removes one that an abrupt end left behind. The uninstaller runs this file.
+removes one that an abrupt end left behind. The uninstaller reads the same record.
 """
 from __future__ import annotations
 
@@ -57,7 +57,3 @@ def clear_leftover() -> bool:
         return True
     except Exception:
         return False
-
-
-if __name__ == "__main__" and os.name == "nt":
-    clear_leftover()
