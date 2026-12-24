@@ -161,7 +161,7 @@ def attach_doh_signals(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
         sig = {
             "id": "doh_unusual",
             "label": "unusual DoH/DoT",
-            "severity": program_names.quiet_severity(r, program_names.BROWSERS | program_names.DNS_CLIENTS),
+            "severity": program_names.quiet_severity(r, program_names.MAY_BE_UNSIGNED),
             "detail": detail,
         }
         existing = list(r.get("signals") or [])
