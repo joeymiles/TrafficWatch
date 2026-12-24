@@ -46,4 +46,6 @@ def uninstall_command() -> list[str]:
     """Starts the uninstaller of an installed copy, which asks first."""
     if os.name == "nt":
         return [UNINSTALLER]
-    return [sys.executable, os.path.join(APP_DIR, "uninstall_unix.py")]
+    if sys.platform == "darwin":
+        return [sys.executable, os.path.join(APP_DIR, "uninstall_unix.py")]
+    return ["/usr/bin/traffic-watch", "uninstall"]

@@ -1,0 +1,9 @@
+#!/bin/sh
+# Opens Traffic Watch. "traffic-watch uninstall" removes it; any other word goes to app/tw_ai.py.
+here=/usr/lib/traffic-watch
+export PYTHONPATH="$here/packages"
+case "${1-}" in
+  "") exec /usr/bin/python3 -s "$here/app/desktop.py" ;;
+  uninstall) shift; exec /usr/bin/python3 -s "$here/app/uninstall_unix.py" "$@" ;;
+  *) exec /usr/bin/python3 -s "$here/app/tw_ai.py" "$@" ;;
+esac

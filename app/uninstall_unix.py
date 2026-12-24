@@ -73,7 +73,7 @@ def stop_app() -> None:
         info = proc.info
         if info["pid"] == me or not info["uids"] or info["uids"].real != os.getuid():
             continue
-        where = [info["exe"] or "", *(info["cmdline"] or [])[:2]]
+        where = [info["exe"] or "", *(info["cmdline"] or [])[:4]]
         root = bundle() if sys.platform == "darwin" else paths.ROOT
         if any(part.startswith(root + os.sep) for part in where):
             found.append(proc)
