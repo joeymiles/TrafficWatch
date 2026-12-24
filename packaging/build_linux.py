@@ -26,7 +26,7 @@ CONTROL = """\
 Package: traffic-watch
 Version: {version}
 Architecture: amd64
-Maintainer: Joey Miles <198478472+joeymiles@users.noreply.github.com>
+Maintainer: Joey Miles
 Installed-Size: {size}
 Depends: python3 (>= 3.11), python3-gi, python3-gi-cairo, gir1.2-gtk-3.0, gir1.2-webkit2-4.1, ca-certificates, procps
 Recommends: nftables, pkexec, libnotify-bin
