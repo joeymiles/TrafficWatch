@@ -82,7 +82,7 @@ def test_a_browser_keeps_its_exceptions_until_the_answer_is_clear(al, auth):
     assert _lookups(auth)[1] == {}
 
 
-@pytest.mark.parametrize("auth", [UNSIGNED, NAMELESS, {"signed": False, "status": "HashMismatch"}])
+@pytest.mark.parametrize("auth", [UNSIGNED, NAMELESS, {**NAMELESS, "publisher": ""}, {"status": "skipped"}])
 def test_a_browser_without_a_maker_gets_quiet_entries(al, auth):
     rows, signs = _lookups(auth)
     assert signs == {"dns_burst": "low", "doh_unusual": "low"}
@@ -92,6 +92,20 @@ def test_a_browser_without_a_maker_gets_quiet_entries(al, auth):
     levels = {a["payload"]["signal_id"]: a["level"] for a in al._alerts.values()}
     assert levels["dns_burst"] == levels["doh_unusual"] == "review" and "multi" not in levels
     assert not al.told
+
+
+def test_a_changed_browser_counts_in_full(al):
+    rows, signs = _lookups({"signed": False, "status": "HashMismatch", "publisher": "Good Maker"})
+    assert signs == {"dns_burst": "medium", "doh_unusual": "medium"}
+    rows[0]["signals"] += row(signals=[("new_binary_network", "medium")])["signals"]
+    al.process(rows, T0)
+    assert len(al.told) == 1
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="svchost.exe is part of Windows")
+def test_a_fake_part_of_windows_counts_in_full(al):
+    assert _lookups(SIGNED, "svchost.exe")[1].get("doh_unusual") is None
+    assert _lookups(UNSIGNED, "svchost.exe")[1]["doh_unusual"] == "medium"
 
 
 def test_another_program_is_judged_as_before(al):
