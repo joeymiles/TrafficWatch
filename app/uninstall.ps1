@@ -165,8 +165,7 @@ function Remove-AiFiles {
   # Where AI apps find TrafficWatch, and their keys, which are useless without it.
   $dir = Join-Path $env:USERPROFILE '.trafficwatch'
   if (-not (Test-Path -LiteralPath $dir)) { return }
-  Note "Remove $dir"
-  if (-not $DryRun) { try { Remove-Item -LiteralPath $dir -Recurse -Force -ErrorAction Stop } catch { Note ("  failed: {0}" -f $_.Exception.Message) } }
+  Remove-Dir $dir 'AI app files'
   Note 'If you added the Claude Code plugin, remove it with: claude plugin uninstall trafficwatch@trafficwatch'
 }
 
