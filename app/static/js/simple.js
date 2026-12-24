@@ -15,6 +15,10 @@
   let ending = null; // the alert whose program the user is about to end
   let ai = null; // what the AI access page shows
   let askProblem = "";
+  const bar = document.getElementById("ai-asking"); // the same requests, in the Advanced view
+  let answering = false; // the request is open there
+  let said = ""; // what the last answer there did
+  let lastBar = "";
   let showReviews = false;
   let lastDrawn = "";
   const openDetails = new Set();
@@ -275,18 +279,52 @@
       button("Not now", "primary", async () => {
         if (await changeAi("refuse", r.id)) {
           done = { text: r.name + " cannot read, and cannot ask again for a day." };
+          said = done.text;
           draw();
         }
       }),
       button("Allow reading", "", async () => {
         if (await changeAi("allow", r.id)) {
           done = { text: r.name + " may now read. You can stop it under Advanced, Settings, AI access." };
+          said = done.text;
           draw();
         }
       }),
-      button("Look around first", "ghost", () => { page = "programs"; draw(); }));
+      document.body.classList.contains("view-advanced")
+        ? button("Look around first", "ghost", () => { answering = false; draw(); })
+        : button("Look around first", "ghost", () => { page = "programs"; draw(); }));
     box.append(row);
+    if (askProblem) {
+      const p = el("p", "simple-problem", askProblem);
+      p.setAttribute("role", "alert");
+      box.append(p);
+    }
     return box;
+  }
+  function askLine(open) {
+    const line = el("div", "simple-done");
+    line.append(
+      el("span", "", asking.length === 1 ? asking[0].name + " asks to read Traffic Watch." : asking.length + " AI apps ask to read Traffic Watch."),
+      button("Answer", "primary", open));
+    return line;
+  }
+  function drawBar() {
+    if (!bar) return;
+    if (!asking.length) answering = false;
+    const next = el("div");
+    if (document.body.classList.contains("view-advanced")) {
+      if (said) {
+        const line = el("div", "simple-done");
+        line.append(el("span", "", said), button("Close", "", () => { said = ""; draw(); }));
+        next.append(line);
+      }
+      if (answering) asking.forEach((r) => next.append(request(r)));
+      else if (asking.length) next.append(askLine(() => { said = ""; answering = true; draw(); }));
+    }
+    if (next.innerHTML === lastBar) return;
+    lastBar = next.innerHTML;
+    bar.classList.toggle("hidden", !next.childNodes.length);
+    bar.replaceChildren(...next.childNodes);
   }
   async function openAi() {
     page = "ai";
@@ -306,7 +344,7 @@
     const head = el("div", "simple-page-head");
     head.append(button("Back", "", () => { page = "home"; draw(); }), el("h1", "", "AI access"));
     const out = [head, el("p", "", WHY_OFF), el("p", "muted", CAN_SEE + " " + NEVER)];
-    if (askProblem) out.push(el("p", "simple-problem", askProblem));
+    if (askProblem && !asking.length) out.push(el("p", "simple-problem", askProblem));
     asking.forEach((r) => out.push(request(r)));
     if (!ai) return out;
     out.push(el("h2", "", "Who can read"));
@@ -379,10 +417,13 @@
     });
     const head = el("div", "simple-page-head");
     head.append(button("Back", "", () => { page = "home"; draw(); }), el("h1", "", "Connected right now"));
-    return [head, by.size ? list : el("p", "muted", "Nothing is connected right now.")];
+    const out = [head, by.size ? list : el("p", "muted", "Nothing is connected right now.")];
+    if (asking.length) out.splice(1, 0, askLine(() => { page = "home"; draw(); }));
+    return out;
   }
 
   function draw() {
+    drawBar();
     if (document.body.classList.contains("view-advanced")) return;
     const next = el("div");
     next.append(...(page === "programs" ? programs() : page === "ai" ? aiPage() : home()));
@@ -398,6 +439,7 @@
     const advanced = view === "advanced";
     document.body.classList.toggle("view-advanced", advanced);
     lastDrawn = "";
+    said = "";
     if (window.TWMap && window.TWMap.setShown) window.TWMap.setShown(advanced);
     window.dispatchEvent(new Event("resize"));
     document.dispatchEvent(new CustomEvent("tw-view", { detail: view }));
