@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Traffic Watch
+Comment=See which programs on this computer talk to which addresses
+Exec=traffic-watch
+Icon=traffic-watch
+Categories=System;Monitor;
+Terminal=false

@@ -1,0 +1,8 @@
+#!/bin/sh
+set -e
+# Before an update or a removal: stop the app, and drop what Python wrote next to it.
+pkill -f '^/usr/bin/python3 (-s )?/usr/lib/traffic-watch/app/(desktop|app|tw_ai)\.py' || true
+if [ "$1" = remove ] && command -v nft >/dev/null; then
+  nft delete table inet trafficwatch 2>/dev/null || true
+fi
+find /usr/lib/traffic-watch -type d -name __pycache__ -prune -exec rm -rf {} +

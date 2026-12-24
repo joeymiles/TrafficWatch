@@ -50,6 +50,18 @@ def signature_ok() -> bool:
     return subprocess.run(["codesign", "--verify", "--deep", "--strict", str(APP)]).returncode == 0
 
 
+def windows() -> str:
+    """How many windows macOS shows for the app. Reading what is in them would need a permission."""
+    script = (
+        "import Quartz\n"
+        "every = Quartz.CGWindowListCopyWindowInfo(Quartz.kCGWindowListOptionOnScreenOnly, 0)\n"
+        "print(sum(w['kCGWindowOwnerName'] in ('Traffic Watch', 'TrafficWatch') and w['kCGWindowLayer'] == 0 for w in every))")
+    done = subprocess.run([str(APP / "Contents/Resources/python/bin/python3"), "-c", script],
+                          capture_output=True, text=True)
+    print(done.stderr, end="")
+    return done.stdout.strip()
+
+
 def install(image: Path) -> None:
     shutil.rmtree(APP, ignore_errors=True)
     place = HOME / "disk"
@@ -72,7 +84,8 @@ def open_app() -> None:
     check("it opens", ping())
     time.sleep(8)
     log = (DATA / "logs" / "trafficwatch.log").read_text(encoding="utf-8", errors="replace")
-    check("its window is up", "create_window" in log and "desktop window failed" not in log.lower() and ping())
+    check("no error about the window", "desktop window failed" not in log.lower())
+    check("its window is on the screen", windows() == "1")
 
 
 def remove(*extra: str) -> None:
