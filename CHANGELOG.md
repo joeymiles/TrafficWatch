@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.6.1
+
+- An AI app's request to read now also shows in the Advanced view. Before, it only showed on the simple screen, or under **Settings > AI access**.
+- While it waits for permission, an AI app is told each step to pass on, with the names of the buttons.
+
 ## 1.6.0
 
 ### Alerts that explain themselves

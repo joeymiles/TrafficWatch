@@ -1864,6 +1864,11 @@ tbody tr .proc-wrap { display: flex; align-items: flex-start; justify-content: s
 /* First screen: one answer, at most three buttons per alert. */
 .simple { position: relative; z-index: 1; height: 100vh; overflow-y: auto; background: var(--bg); }
 body.view-advanced .simple, body:not(.view-advanced) #app { display: none; }
+/* An AI app's request, over the Advanced view: that view has no cards. */
+.ai-asking { position: fixed; top: 6rem; left: 50%; transform: translateX(-50%); z-index: 45; width: min(40rem, calc(100vw - 2rem)); max-height: calc(100vh - 8rem); overflow: auto; display: flex; flex-direction: column; gap: 0.6rem; border-radius: 10px; box-shadow: 0 8px 30px rgba(0, 0, 0, 0.6); }
+.ai-asking.hidden { display: none; }
+.ai-asking h2 { margin: 0; font-family: var(--body); letter-spacing: 0; text-transform: none; }
+.ai-asking .simple-done { border: 1px solid var(--accent); }
 .simple-main { max-width: 40rem; margin: 0 auto; padding: 14vh 1.5rem 3rem; display: flex; flex-direction: column; gap: 1.1rem; font-size: 1rem; }
 .simple h1, .simple h2 { font-family: var(--body); letter-spacing: 0; text-transform: none; margin: 0; }
 .simple .btn { font-size: 0.95rem; padding: 0.55rem 1rem; min-height: 2.6rem; }
