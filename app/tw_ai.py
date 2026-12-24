@@ -96,6 +96,9 @@ TOOLS = {
 OPENCLAW_PORT = 18789
 
 
+WHERE = "click Advanced (if you see the simple screen), then Settings, then AI access..."
+
+
 class Problem(Exception):
     """Something to tell the user in plain words."""
 
@@ -183,7 +186,7 @@ class Access:
                 break
             self._write({})  # removed by the user, or Traffic Watch was reinstalled
         if code == 401:
-            raise Problem("Traffic Watch did not accept this app. Ask the user to look at AI access in its settings.")
+            raise Problem(f"Traffic Watch did not accept this app. Ask the user to open Traffic Watch, {WHERE}")
         if code != 200:
             raise Problem(str(data.get("error") or "Traffic Watch could not answer that.")[:300])
         return data
@@ -206,17 +209,21 @@ class Access:
                 code = got.get("code")
         if got.get("state") == "asked":
             raise Problem(
-                f"Traffic Watch is asking the user whether {self.name} may read it. The request shows the code {code}. "
-                "Ask the user to open Traffic Watch, look around first if they like, and choose. "
-                "Then try again. Do not try to answer the request yourself."
+                f"Traffic Watch is waiting for permission: may {self.name} read it? Give the user all of these steps:\n"
+                "1. Open Traffic Watch, from its icon near the clock or its shortcut. The request is on the screen.\n"
+                f"2. If you do not see it, {WHERE}\n"
+                f"3. Check that the request shows the code {code}. Then click Allow reading, or Not now.\n"
+                "4. Come back here and ask again.\n"
+                "The request ends after 10 minutes. The user can look around Traffic Watch first. "
+                "Do not try to answer the request yourself."
             )
         if got.get("state") == "refused":
             self._write({})
             raise Problem(
                 f"The user said no to letting {self.name} read Traffic Watch. Do not ask again. "
-                "They can change this under Advanced > Settings > AI access."
+                f"To change this: open Traffic Watch, {WHERE} and choose Let it ask again."
             )
-        raise Problem("Traffic Watch has other requests waiting. Ask the user to open it and answer them first.")
+        raise Problem(f"Traffic Watch has other requests waiting. Ask the user to answer them first: open Traffic Watch, {WHERE}")
 
 
 # --- MCP over stdio --------------------------------------------------------

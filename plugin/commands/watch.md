@@ -14,7 +14,7 @@ Then start this as a background watch that reports each line it prints. Use the 
 
 Without Monitor, run the same line with `--once` added as a background command, and start it again each time it ends with an alert.
 
-- If a tool or the watch says it is waiting for permission, pass that on with the code, and stop.
+- If a tool or the watch says it is waiting for permission, give the user all of its steps with the button names and the code, and stop.
 - Tell the user in one sentence that you are watching, and that it ends when this session does.
 - When a line arrives, call `get_alert` with its id. Say what happened, the evidence for and against it being harmful, and your view: expected, suspicious or unsure.
 - If the evidence is clear, put one suggestion on the alert with `suggest_action`. It changes nothing: only the user can act on it, in the Traffic Watch window. Do not try to block or end anything yourself.
