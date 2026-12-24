@@ -219,11 +219,31 @@ def test_devices_at_home_are_never_named_even_in_alerts(ai, monkeypatch, ip):
     seen_now = json.dumps(ai_view.connections({"connections": [r]}, {}))
     # Later, on another network, the alert still hides it.
     monkeypatch.setattr(own_network, "current", lambda: [])
+    alerts.process([r], time.time() + 60)
     found = alerts.list_alerts()
     assert found
     text = seen_now + json.dumps([ai_view.alert(a, full=True) for a in found])
     alerts.forget_all()
     assert ip not in text and "iphone" not in text and "a device on your own network" in text
+
+
+def test_earlier_networks_are_remembered(ai, monkeypatch):
+    from types import SimpleNamespace
+
+    import own_network
+
+    monkeypatch.setattr(own_network, "_seen", {})
+    monkeypatch.setattr(own_network, "_checked", 0.0)
+
+    def on(address):
+        monkeypatch.setattr(own_network, "_checked", -10.0)
+        monkeypatch.setattr(own_network.psutil, "net_if_addrs",
+                            lambda: {"x": [SimpleNamespace(address=address, netmask=None)]})
+
+    on("2600:1:2:3::5")
+    assert own_network.has("2600:1:2:3::9") and not own_network.has("2607:f8b0::1")
+    on("2600:9:9:9::5")
+    assert own_network.has("2600:9:9:9::1") and own_network.has("2600:1:2:3::9")
 
 
 def test_older_ipv6_alerts_hide_the_address(ai):
