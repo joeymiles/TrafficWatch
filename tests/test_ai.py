@@ -349,11 +349,14 @@ def test_older_and_newer_clients_can_connect(mcp, monkeypatch):
     assert [m["error"]["code"] for m in out if m["id"] is None] == [-32700, -32600]
 
 
-def test_every_tool_only_reads(mcp):
+def test_no_tool_changes_anything(mcp):
     result = mcp.handle(mcp.Access("X"), ask(1, "tools/list"))["result"]
     names = {t["name"] for t in result["tools"]}
-    assert names == {"traffic_status", "list_alerts", "get_alert", "list_connections", "threat_lists"}
-    assert all(t["annotations"]["readOnlyHint"] for t in result["tools"])
+    assert names == {"traffic_status", "list_alerts", "get_alert", "list_connections", "threat_lists",
+                     "suggest_action"}
+    # A suggestion is text on a card (test_ai_suggest.py).
+    assert [t["name"] for t in result["tools"] if not t["annotations"]["readOnlyHint"]] == ["suggest_action"]
+    assert not any(t["annotations"]["destructiveHint"] for t in result["tools"])
 
 
 def test_an_ai_app_asks_waits_and_then_reads(mcp, ai, seen):
