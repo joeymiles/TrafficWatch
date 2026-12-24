@@ -2381,6 +2381,63 @@
     }
   }
 
+  // One plain sentence for a list that needs attention, or "" when it is fine.
+  function intelListNote(L) {
+    const why = L.error ? " Last try: " + String(L.error).slice(0, 80) + "." : "";
+    if (L.state === "needs_key") return "Off until you add a free abuse.ch key below.";
+    if (L.state === "expired") return "Over 30 days old, so it is not used for alerts." + why;
+    if (L.state === "stale") return "Out of date. Still used, but it may miss new threats." + why;
+    if (L.state === "missing") return "Not downloaded yet." + why;
+    if (L.error) return "Could not update just now; using the saved copy." + why;
+    const pub = L.published ? Date.parse(L.published) : NaN;
+    if (Number.isFinite(pub) && Date.now() - pub > 30 * 86400000) {
+      return "Downloaded fine, but its publisher last changed it on " + L.published + ".";
+    }
+    return "";
+  }
+
+  const intelKeyForm = document.getElementById("intel-key");
+  const intelKeyInput = document.getElementById("intel-key-input");
+  const intelKeyError = document.getElementById("intel-key-error");
+
+  function renderIntelKey(j) {
+    if (!intelKeyForm) return;
+    intelKeyForm.classList.toggle("hidden", !!j.key_from_env);
+    const has = !!j.key_set;
+    document.getElementById("intel-key-text").textContent = has
+      ? "Your abuse.ch key is saved on this computer and is only sent to abuse.ch."
+      : "Two abuse.ch lists need a free key. Create one at https://auth.abuse.ch/ and paste it here. It stays on this computer and is only sent to abuse.ch.";
+    document.getElementById("intel-key-remove").classList.toggle("hidden", !has);
+    document.getElementById("intel-key-save").textContent = has ? "Replace key" : "Save key";
+  }
+
+  async function sendIntelKey(body) {
+    intelKeyError.classList.add("hidden");
+    try {
+      const r = await twFetch("/api/intel/key", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      const j = await r.json();
+      if (!r.ok) throw new Error(j.error || "Could not save the key.");
+      intelKeyInput.value = "";
+      if (body.remove) await loadIntelStatus();
+      else await refreshIntelLists();
+    } catch (e) {
+      intelKeyError.textContent = e.message;
+      intelKeyError.classList.remove("hidden");
+    }
+  }
+
+  intelKeyForm?.addEventListener("submit", (e) => {
+    e.preventDefault();
+    sendIntelKey({ key: intelKeyInput.value });
+  });
+  document.getElementById("intel-key-remove")?.addEventListener("click", () => {
+    sendIntelKey({ remove: true });
+  });
+
   function renderIntelStatus(j) {
     if (!intelStatusStrip) return;
     if (!j || j.ok === false) {
@@ -2421,7 +2478,9 @@
       '<ul class="intel-list-meta">' +
       lists
         .map((L) => {
-          const err = L.error ? ' · <span class="kill-error">' + escapeHtml(String(L.error).slice(0, 80)) + "</span>" : "";
+          const note = intelListNote(L);
+          const calm = L.state === "ok" && !L.error ? " calm" : "";
+          const err = note ? '<span class="il-state' + calm + '">' + escapeHtml(note) + "</span>" : "";
           return (
             "<li><span class=\"il-name\">" +
             escapeHtml(L.name || L.id || "list") +
@@ -2437,6 +2496,7 @@
         .join("") +
       "</ul>";
     intelStatusStrip.innerHTML = chips + listMeta;
+    renderIntelKey(j);
 
     const hits = j.hits || [];
     if (!intelHitsEl) return;
@@ -3416,7 +3476,11 @@
       const n = snap && typeof snap.intel_hits === "number"
         ? snap.intel_hits
         : (latest.filter((c) => c.intel && c.intel.hit).length);
-      chipIntel.innerHTML = `intel: <span>${n}</span>`;
+      const old = Number(snap && snap.intel_lists_old) || 0;
+      chipIntel.innerHTML = `intel: <span>${n}</span>` + (old ? ` (${old} list${old === 1 ? "" : "s"} out of date)` : "");
+      chipIntel.title = old
+        ? "Threat-intel hits (local lists). Open Intel to see which lists are out of date."
+        : "Threat-intel hits (local lists)";
       chipIntel.classList.toggle("intel-hot", n > 0);
     }
     if (chipDns && snap && snap.dns_log) {

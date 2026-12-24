@@ -4,6 +4,11 @@ Fetches well-known free IP/domain lists into data/intel/, matches remote
 endpoints, never crashes the app on network failure (falls back to cache).
 
 Refresh: first boot (background) + every 12h, or POST /api/intel/refresh.
+abuse.ch closed its keyless ThreatFox and URLhaus downloads on 2026-10-21. Those
+two lists now use the documented abuse.ch APIs with the user's own free key,
+sent only in a request header to abuse.ch and never logged or returned.
+A list that stops updating is reported as old, and after EXPIRE_AFTER_SEC it no
+longer matches: addresses change hands, so old entries accuse the wrong party.
 VirusTotal: stub only — vt_enabled = False (no hash upload / query until owner GO).
 """
 from __future__ import annotations
@@ -16,17 +21,25 @@ import threading
 import time
 from typing import Any
 from urllib.error import HTTPError, URLError
-from urllib.request import Request, urlopen
+from urllib.request import HTTPRedirectHandler, Request, build_opener, urlopen
 
 # --- VirusTotal stub (Phase B) ----------------------------------------------
 # VT upload/query blocked until owner GO. Do not set True or call VT APIs.
 vt_enabled = False
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
-INTEL_DIR = os.path.join(ROOT, "data", "intel")
+DATA_DIR = os.path.normpath(os.path.join(ROOT, "..", "data"))
+INTEL_DIR = os.path.join(DATA_DIR, "intel")
+ABUSECH_KEY_PATH = os.path.join(DATA_DIR, "abusech.key")
+ABUSECH_KEY_ENV = "ABUSECH_AUTH_KEY"
 META_PATH = os.path.join(INTEL_DIR, "meta.json")
 
 REFRESH_INTERVAL_SEC = 12 * 3600  # conservative; do not hammer third parties
+RETRY_AFTER_FAILURE_SEC = 30 * 60
+STALE_AFTER_SEC = 3 * 24 * 3600
+EXPIRE_AFTER_SEC = 30 * 24 * 3600
+DEFAULT_MAX_BYTES = 30_000_000
+THREATFOX_MIN_CONFIDENCE = 75
 FETCH_TIMEOUT = 25
 USER_AGENT = "Mozilla/5.0"
 
@@ -51,11 +64,12 @@ SOURCES: list[dict[str, Any]] = [
     },
     {
         "id": "urlhaus_hosts",
-        "name": "abuse.ch URLhaus hostfile",
-        "url": "https://urlhaus.abuse.ch/downloads/hostfile/",
-        "kind": "hosts",
+        "name": "abuse.ch URLhaus recent malware hosts",
+        "url": "https://urlhaus-api.abuse.ch/v1/urls/recent/",
+        "kind": "urlhaus_api",
+        "needs_key": True,
         "severity": "high",
-        "attribution": "https://urlhaus.abuse.ch/ — CC0",
+        "attribution": "https://urlhaus.abuse.ch/ - free abuse.ch key; fair use",
     },
     {
         "id": "spamhaus_drop",
@@ -66,22 +80,13 @@ SOURCES: list[dict[str, Any]] = [
         "attribution": "https://www.spamhaus.org/drop/ — DROP for spam blocking; personal/local use only",
     },
     {
-        "id": "spamhaus_edrop",
-        "name": "Spamhaus EDROP",
-        "url": "https://www.spamhaus.org/drop/edrop.txt",
-        "kind": "cidr_lines",
-        "severity": "medium",
-        "attribution": "https://www.spamhaus.org/drop/ — EDROP extension; personal/local use only",
-    },
-    # Review 4: official ThreatFox recent IP:port CSV (not GitHub mirror; not full dump)
-    {
         "id": "threatfox_ip",
-        "name": "ThreatFox recent IP-port (abuse.ch)",
-        "url": "https://threatfox.abuse.ch/export/csv/ip-port/recent/",
-        "kind": "threatfox_csv",
+        "name": "abuse.ch ThreatFox recent servers",
+        "url": "https://threatfox-api.abuse.ch/api/v1/",
+        "kind": "threatfox_api",
+        "needs_key": True,
         "severity": "high",
-        "attribution": "ThreatFox / abuse.ch — https://threatfox.abuse.ch/export/csv/ip-port/recent/ (no Auth-Key; recent export only)",
-        "max_bytes": 4000000,
+        "attribution": "https://threatfox.abuse.ch/ - free abuse.ch key; fair use",
     },
     {
         "id": "tor_exits",
@@ -114,6 +119,9 @@ _HOST_RE = re.compile(
     re.IGNORECASE,
 )
 
+_KEY_RE = re.compile(r"[A-Za-z0-9_-]{16,128}")
+_PUBLISHED_RE = re.compile(r"Last updated:\s*(\d{4}-\d{2}-\d{2})")
+
 _lock = threading.RLock()
 _ips: set[str] = set()
 _cidrs: list = []  # IPv4Network | IPv6Network
@@ -137,6 +145,39 @@ def _cache_path(source_id: str) -> str:
     return os.path.join(INTEL_DIR, f"{source_id}.txt")
 
 
+def abusech_key() -> str | None:
+    """The user's own key from ABUSECH_AUTH_KEY or data/abusech.key. Never log it."""
+    key = (os.environ.get(ABUSECH_KEY_ENV) or "").strip()
+    if not key:
+        try:
+            with open(ABUSECH_KEY_PATH, "r", encoding="ascii") as f:
+                key = f.read(300).strip()
+        except (OSError, UnicodeDecodeError):
+            return None
+    return key if _KEY_RE.fullmatch(key) else None
+
+
+def save_abusech_key(key: str) -> bool:
+    """Store the key for this user only. False when it does not look like a key."""
+    key = key.strip()
+    if not _KEY_RE.fullmatch(key):
+        return False
+    os.makedirs(DATA_DIR, exist_ok=True)
+    tmp = ABUSECH_KEY_PATH + ".tmp"
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w", encoding="ascii", newline="\n") as f:
+        f.write(key)
+    os.replace(tmp, ABUSECH_KEY_PATH)
+    return True
+
+
+def remove_abusech_key() -> None:
+    try:
+        os.remove(ABUSECH_KEY_PATH)
+    except FileNotFoundError:
+        pass
+
+
 def _load_meta() -> dict[str, Any]:
     try:
         with open(META_PATH, "r", encoding="utf-8") as f:
@@ -156,23 +197,137 @@ def _save_meta(meta: dict[str, Any]) -> None:
         pass
 
 
-def _fetch_text(url: str) -> tuple[str | None, str | None]:
+def _read_capped(resp: Any, limit: int) -> tuple[str | None, str | None]:
+    raw = resp.read(limit + 1)
+    if len(raw) > limit:
+        return None, f"skipped oversized (over {limit} bytes)"
+    try:
+        return raw.decode("utf-8"), None
+    except UnicodeDecodeError:
+        return raw.decode("latin-1", errors="replace"), None
+
+
+def _fetch_text(url: str, limit: int = DEFAULT_MAX_BYTES) -> tuple[str | None, str | None]:
     """Return (text, error). Never raises."""
     try:
         req = Request(url, headers={"User-Agent": USER_AGENT, "Accept": "text/plain,*/*"})
         with urlopen(req, timeout=FETCH_TIMEOUT) as resp:
-            raw = resp.read()
-        # Some lists are latin-1 / utf-8
-        try:
-            return raw.decode("utf-8"), None
-        except UnicodeDecodeError:
-            return raw.decode("latin-1", errors="replace"), None
+            return _read_capped(resp, limit)
     except HTTPError as e:
         return None, f"HTTP {e.code}"
     except URLError as e:
         return None, f"URL error: {e.reason}"
     except Exception as e:
         return None, str(e)
+
+
+class _NoRedirect(HTTPRedirectHandler):
+    """A redirect would carry the key to another address, so refuse it."""
+
+    def redirect_request(self, *args: Any, **kwargs: Any) -> None:
+        return None
+
+
+def _open_keyed(req: Request) -> Any:
+    return build_opener(_NoRedirect).open(req, timeout=FETCH_TIMEOUT)
+
+
+def _fetch_keyed(src: dict[str, Any], key: str) -> tuple[str | None, str | None]:
+    """Ask an abuse.ch API for one list. Returns (compact JSON, error); never raises."""
+    headers = {"User-Agent": USER_AGENT, "Accept": "application/json", "Auth-Key": key}
+    body = None
+    if src["kind"] == "threatfox_api":
+        body = json.dumps({"query": "get_iocs", "days": 7}).encode("ascii")
+        headers["Content-Type"] = "application/json"
+    try:
+        with _open_keyed(Request(src["url"], data=body, headers=headers)) as resp:
+            text, err = _read_capped(resp, DEFAULT_MAX_BYTES)
+        if text is None:
+            return None, err
+        reply = json.loads(text)
+        if not isinstance(reply, dict):
+            return None, "abuse.ch sent an unexpected reply"
+        state = str(reply.get("query_status") or "")
+        if state != "ok" and not state.startswith("no_result"):
+            return None, "abuse.ch could not answer the request"
+        pick = _threatfox_rows if src["kind"] == "threatfox_api" else _urlhaus_rows
+        return json.dumps(pick(reply)), None
+    except HTTPError as e:
+        if e.code in (401, 403):
+            return None, "abuse.ch did not accept the key"
+        return None, f"HTTP {e.code}"
+    except URLError as e:
+        return None, f"URL error: {e.reason}"
+    except ValueError:
+        return None, "abuse.ch sent an unreadable reply"
+    except Exception as e:
+        return None, type(e).__name__
+
+
+def _reply_rows(reply: dict[str, Any], field: str) -> list[dict[str, Any]]:
+    rows = reply.get(field)
+    return [r for r in rows if isinstance(r, dict)] if isinstance(rows, list) else []
+
+
+def _public_ip(value: str) -> str | None:
+    try:
+        ipaddress.ip_address(value)
+    except ValueError:
+        return None
+    return None if _is_private(value) else value
+
+
+def _threatfox_rows(reply: dict[str, Any]) -> list[dict[str, Any]]:
+    """Confident ip:port entries only; low-confidence reports cause false alarms."""
+    out: list[dict[str, Any]] = []
+    for row in _reply_rows(reply, "data"):
+        if row.get("ioc_type") != "ip:port":
+            continue
+        try:
+            confidence = int(row.get("confidence_level") or 0)
+        except (TypeError, ValueError):
+            continue
+        host, _, port = str(row.get("ioc") or "").rpartition(":")
+        ip = _public_ip(host.strip("[]"))
+        if ip and confidence >= THREATFOX_MIN_CONFIDENCE:
+            out.append(
+                {
+                    "ip": ip,
+                    "port": port,
+                    "malware": str(row.get("malware_printable") or "")[:80],
+                    "confidence": confidence,
+                }
+            )
+    return out
+
+
+def _urlhaus_rows(reply: dict[str, Any]) -> list[dict[str, Any]]:
+    """Hosts still serving malware.
+
+    Malware is often parked on ordinary sites such as code or file sharing
+    services. A name counts only when a second blocklist also calls the whole
+    domain bad and Spamhaus does not mark it as an abused legitimate site.
+    """
+    out: list[dict[str, Any]] = []
+    for row in _reply_rows(reply, "urls"):
+        if row.get("url_status") != "online":
+            continue
+        host = str(row.get("host") or "").lower().strip("[]").rstrip(".")
+        try:
+            ipaddress.ip_address(host)
+        except ValueError:
+            pass
+        else:
+            if _public_ip(host):
+                out.append({"ip": host})
+            continue
+        lists = row.get("blacklists")
+        lists = lists if isinstance(lists, dict) else {}
+        dbl = str(lists.get("spamhaus_dbl") or "")
+        listed = dbl.endswith("_domain") or lists.get("surbl") == "listed"
+        if "." in host and listed and not dbl.startswith("abused"):
+            out.append({"domain": host})
+    return out
 
 
 _IPV6_CIDR_RE = re.compile(
@@ -187,6 +342,13 @@ def _parse_source(kind: str, text: str) -> tuple[set[str], list[str], set[str]]:
     ips: set[str] = set()
     cidrs: list[str] = []
     domains: set[str] = set()
+    if kind in ("threatfox_api", "urlhaus_api"):
+        for row in json.loads(text):
+            if row.get("ip"):
+                ips.add(row["ip"])
+            if row.get("domain"):
+                domains.add(row["domain"])
+        return ips, cidrs, domains
     for line in text.splitlines():
         s = line.strip()
         if not s or s.startswith("#") or s.startswith(";"):
@@ -224,19 +386,6 @@ def _parse_source(kind: str, text: str) -> tuple[set[str], list[str], set[str]]:
             if m6a and ":" in m6a.group(0):
                 ips.add(m6a.group(0))
             continue
-        if kind == "threatfox_csv":
-            # CSV with quoted fields; skip # comments. Extract first IPv4 in the row.
-            # Typical: "ioc","id","..." or ip:port in a field — take IP only.
-            if s.startswith('"') or "," in s:
-                # Strip quotes loosely and scan for IPv4
-                for m in _IP_RE.finditer(s.replace('"', '')):
-                    ips.add(m.group(0))
-                    break
-            else:
-                for m in _IP_RE.finditer(s):
-                    ips.add(m.group(0))
-                    break
-            continue
         # ip_lines (and default)
         for m in _IP_RE.finditer(s):
             ips.add(m.group(0))
@@ -250,6 +399,25 @@ def _parse_source(kind: str, text: str) -> tuple[set[str], list[str], set[str]]:
     return ips, cidrs, domains
 
 
+def _age_state(st: dict[str, Any], now: float) -> str:
+    """ok, stale (old, still used), expired (too old to use), needs_key or missing."""
+    if not st.get("cached"):
+        return "needs_key" if st.get("needs_key") else "missing"
+    fetched = st.get("fetched_at") or st.get("mtime") or 0
+    age = now - float(fetched)
+    if age > EXPIRE_AFTER_SEC:
+        return "needs_key" if st.get("needs_key") else "expired"
+    return "stale" if age > STALE_AFTER_SEC else "ok"
+
+
+def lists_needing_attention() -> int:
+    """How many lists are old, expired or missing. A key not yet added is not counted."""
+    now = time.time()
+    with _lock:
+        rows = list(_source_status.values())
+    return sum(_age_state(st, now) in ("stale", "expired", "missing") for st in rows)
+
+
 def _rebuild_indexes() -> None:
     """Load all cached source files into memory sets (per-source + merged)."""
     global _ips, _cidrs, _domains, _by_source
@@ -259,6 +427,7 @@ def _rebuild_indexes() -> None:
     by_source: dict[str, dict[str, object]] = {}
     meta = _load_meta()
     sources_meta = meta.get("sources") or {}
+    has_key = abusech_key() is not None
 
     for src in SOURCES:
         sid = src["id"]
@@ -268,8 +437,10 @@ def _rebuild_indexes() -> None:
             "name": src["name"],
             "url": src["url"],
             "severity": src["severity"],
+            "needs_key": bool(src.get("needs_key")) and not has_key,
             "cached": False,
             "fetched_at": None,
+            "published": None,
             "count_ips": 0,
             "count_cidrs": 0,
             "count_domains": 0,
@@ -295,6 +466,8 @@ def _rebuild_indexes() -> None:
                     entry_cidrs.append(ipaddress.ip_network(c, strict=False))
                 except ValueError:
                     continue
+            m = _PUBLISHED_RE.search(text_body[:2000])
+            st["published"] = m.group(1) if m else None
             ips |= entry_ips
             domains |= entry_domains
             cidr_nets.extend(entry_cidrs)
@@ -317,6 +490,7 @@ def _rebuild_indexes() -> None:
             "cidrs": entry_cidrs,
             "domains": entry_domains,
             "severity": src["severity"],
+            "fetched_at": st.get("fetched_at") or st.get("mtime"),
         }
 
     with _lock:
@@ -339,12 +513,16 @@ def refresh(*, force: bool = False) -> dict[str, Any]:
     meta = _load_meta()
     sources_meta: dict[str, Any] = dict(meta.get("sources") or {})
     any_ok = False
+    key = abusech_key()
     results: dict[str, Any] = {}
 
     try:
         for src in SOURCES:
             sid = src["id"]
-            text, err = _fetch_text(src["url"])
+            if src.get("needs_key"):
+                text, err = _fetch_keyed(src, key) if key else (None, "needs a free abuse.ch key")
+            else:
+                text, err = _fetch_text(src["url"], int(src.get("max_bytes") or DEFAULT_MAX_BYTES))
             entry: dict[str, Any] = {
                 "id": sid,
                 "name": src["name"],
@@ -354,17 +532,6 @@ def refresh(*, force: bool = False) -> dict[str, Any]:
                 "fetched_at": None,
             }
             if text is not None and len(text) > 0:
-                raw_bytes = len(text.encode("utf-8", errors="replace"))
-                max_b = int(src.get("max_bytes") or 0)
-                if max_b and raw_bytes > max_b:
-                    entry["error"] = f"skipped oversized ({raw_bytes} > {max_b} bytes)"
-                    sources_meta[sid] = {
-                        **(sources_meta.get(sid) or {}),
-                        "error": entry["error"],
-                        "last_attempt": time.time(),
-                    }
-                    results[sid] = entry
-                    continue
                 path = _cache_path(sid)
                 try:
                     tmp = path + ".tmp"
@@ -415,7 +582,10 @@ def refresh(*, force: bool = False) -> dict[str, Any]:
 
 
 def status() -> dict[str, Any]:
+    now = time.time()
     with _lock:
+        for st in _source_status.values():
+            st["state"] = _age_state(st, now)
         return {
             "ok": True,
             "vt_enabled": vt_enabled,
@@ -423,6 +593,8 @@ def status() -> dict[str, Any]:
             "last_refresh_ok": _last_refresh_ok,
             "last_refresh_attempt": _last_refresh_attempt,
             "refreshing": _refreshing,
+            "key_set": abusech_key() is not None,
+            "key_from_env": bool((os.environ.get(ABUSECH_KEY_ENV) or "").strip()),
             "interval_hours": REFRESH_INTERVAL_SEC / 3600,
             "counts": {
                 "ips": len(_ips),
@@ -475,8 +647,13 @@ def match(
     lists: list[str] = []
     severities: list[str] = []
 
+    now = time.time()
     with _lock:
-        by_source = dict(_by_source)
+        by_source = {
+            sid: bucket
+            for sid, bucket in _by_source.items()
+            if now - float(bucket.get("fetched_at") or 0) <= EXPIRE_AFTER_SEC  # type: ignore[arg-type]
+        }
 
     if ip and not _is_private(ip):
         clean = ip.split("%")[0]
@@ -552,12 +729,18 @@ def attach_intel(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return rows
 
 
+def _refresh_due(now: float) -> bool:
+    """Every 12h, and no more than one try per half hour while offline."""
+    if now - (_last_refresh_ok or 0.0) < REFRESH_INTERVAL_SEC:
+        return False
+    return now - (_last_refresh_attempt or 0.0) >= RETRY_AFTER_FAILURE_SEC
+
+
 def _maybe_periodic_refresh() -> None:
     while True:
         time.sleep(60)
         try:
-            last = _last_refresh_ok or 0.0
-            if time.time() - last >= REFRESH_INTERVAL_SEC:
+            if _refresh_due(time.time()):
                 refresh(force=False)
         except Exception:
             pass
