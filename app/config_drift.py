@@ -199,6 +199,10 @@ def _diff(before: dict[str, Any], after: dict[str, Any]) -> list[dict[str, Any]]
                 "field": key,
                 "before": _fmt(b),
                 "after": _fmt(a),
+                # Over the full values: the text above is shortened for reading.
+                "digest": hashlib.sha256(
+                    json.dumps([key, b, a], sort_keys=True, default=str).encode()
+                ).hexdigest(),
             })
     return changes
 
@@ -256,6 +260,7 @@ def poll(*, force: bool = False) -> list[dict[str, Any]]:
                     "field": ch["field"],
                     "before": ch["before"],
                     "after": ch["after"],
+                    "digest": ch["digest"],
                 })
         else:
             # seed from disk if present
@@ -275,6 +280,7 @@ def poll(*, force: bool = False) -> list[dict[str, Any]]:
                                 "field": ch["field"],
                                 "before": ch["before"],
                                 "after": ch["after"],
+                                "digest": ch["digest"],
                             })
             except Exception:
                 pass
@@ -353,9 +359,10 @@ def attach_drift(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
         carrier = _machine_alert_row([])
         rows.append(carrier)
     existing = list(carrier.get("signals") or [])
-    for a in alerts[:3]:
+    for a in alerts:
         if not any(
-            s.get("id") == "config_drift" and s.get("detail") == a.get("detail")
+            s.get("id") == "config_drift" and s.get("digest") == a.get("digest")
+            and s.get("detail") == a.get("detail")
             for s in existing
         ):
             existing.append({
@@ -363,8 +370,9 @@ def attach_drift(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
                 "label": a["label"],
                 "severity": a["severity"],
                 "detail": a["detail"],
+                "digest": a.get("digest"),
             })
-    carrier["signals"] = existing[:8]
+    carrier["signals"] = existing[:12]
     return rows
 
 

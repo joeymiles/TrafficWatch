@@ -531,10 +531,13 @@ def process(rows: list[dict[str, Any]], now: float | None = None) -> dict[str, A
                     seen[sign] = {"ts": now, "severity": severity}
                 level = sign_level(sign, severity, row, detail)
                 if sign == "config_drift" and detail.startswith("dns:") and now - _moved_at < 600:
-                    level = "record"  # another network brings its own DNS servers
+                    level = "record"  # another network brings its own DNS servers, once
+                    _moved_at = 0.0
                 if muted or trusted:
                     level = "record"
                 extra = {"signal_label": s.get("label"), "signal_detail": detail[:300], "signal_severity": severity}
+                if s.get("digest"):
+                    extra["signal_digest"] = s["digest"]
                 _offer(best, alert_id(row, sign, detail), level, _payload(row, sign, extra))
             if key != "?" and row.get("direction") != "system":
                 keep = programs.get(key)
@@ -621,7 +624,8 @@ def _touch(aid: str, level: str, payload: dict[str, Any], now: float) -> tuple[d
         block_over = a["quiet_until"] is not None and now > a["quiet_until"]
         # Knowing one settings change says nothing about the next one.
         other = payload.get("signal_id") == "config_drift" and (
-            payload.get("signal_detail") != a["payload"].get("signal_detail")
+            not payload.get("signal_digest")
+            or payload["signal_digest"] != a["payload"].get("signal_digest")
         )
         if worse or more or block_over or other:
             a.update(state="active", quiet_until=None, notified_at=None, verdict_by="auto")
