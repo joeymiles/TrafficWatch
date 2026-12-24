@@ -56,6 +56,7 @@ def test_saying_no_to_windows_is_reported(ipc, monkeypatch):
 
     monkeypatch.setattr(ipc, "try_connect", lambda timeout=0: False)
     monkeypatch.setattr(ipc, "_message_box_yes_no", lambda *a: "yes")
+    monkeypatch.setattr(ipc, "_current_user_sid", lambda: "S-1-5-21-1-2-3-1001")
     monkeypatch.setattr(ipc.subprocess, "Popen", Asking)
     done = ipc.start_with_consent()
     assert done["cancelled"] and not done["ok"]
@@ -137,10 +138,12 @@ def test_helper_reports_names_directions_and_bytes(ipc):
 
         def looked_up():
             seen_dns.extend(ipc.drain_events())
-            return next((e for e in seen_dns if e["name"] == "trafficwatch-test.invalid"), None)
+            return [e for e in seen_dns if e["name"] == "trafficwatch-test.invalid"]
 
-        name = _until(looked_up)
-        assert name and name["pid"] == os.getpid() and name["nxdomain"], (name, seen_dns)
+        names = _until(looked_up)
+        assert names and {e["pid"] for e in names} == {os.getpid()}
+        said = [(e["status"], e["nxdomain"], e["results"]) for e in names]
+        assert any(e["nxdomain"] for e in names), f"lookup: {said}"
 
         client.close()
         inside.close()
