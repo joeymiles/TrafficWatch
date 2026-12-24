@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.4.0
+
+### Ask an AI app about your traffic
+- Claude Code, Codex and other AI apps that support MCP can ask Traffic Watch what is suspicious right now, look into an alert, and list what is connected. They can only read.
+- Access is off until you allow each app in the Traffic Watch window. The request says why the answer is no until you decide, and shows a code so you know which app is asking.
+- Home location, Wi-Fi name, user folder names, command lines and the names of devices on your network are never shared.
+- **Advanced > Settings > AI access** shows who can read, what each app read, and stops access with one click.
+- Text chosen by programs and websites is shortened and labelled, so an AI is less likely to follow it.
+- Claude Code plugin with `/trafficwatch:status`, `/trafficwatch:alerts`, `/trafficwatch:open` and `/trafficwatch:uninstall`.
+- The same answers are available in a terminal with `app/tw_ai.py`.
+
 ## 1.2.0
 
 ### Clear alerts

@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "trafficwatch": {
+      "command": "${CLAUDE_PLUGIN_ROOT}/bin/trafficwatch.cmd",
+      "args": ["mcp", "--name", "Claude Code"]
+    }
+  }
+}

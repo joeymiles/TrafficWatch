@@ -43,6 +43,9 @@ import net_context
 import config_drift
 import allow_memory
 import exe_hash
+import ai_access
+import ai_home
+import ai_view
 from version import __version__
 
 HOST = "127.0.0.1"
@@ -605,6 +608,7 @@ def build_snapshot() -> dict[str, Any]:
         "count": len(rows),
         "connections": rows,
         "overview": overview,
+        "ai_waiting": ai_access.waiting(),
         "home": home,
         "net_context": net_ctx,
         "intel_hits": intel_hits,
@@ -1471,6 +1475,103 @@ def api_prefs_save():
     return jsonify({"ok": True, "prefs": prefs.save(**change)})
 
 
+# --- AI apps (ai_access.py). Reading needs the app's own key; answering a
+# request, removing an app and seeing the log need the window's session. ---
+
+def require_no_browser(fn: Callable):
+    """For programs on this computer: a web page can never use these routes."""
+
+    @functools.wraps(fn)
+    def wrapper(*args, **kwargs):
+        if not _host_allowed(request.headers.get("Host")):
+            return jsonify({"ok": False, "error": "forbidden host"}), 403
+        if request.headers.get("Origin") or request.headers.get("Sec-Fetch-Site"):
+            return jsonify({"ok": False, "error": "not for web pages"}), 403
+        return fn(*args, **kwargs)
+
+    return wrapper
+
+
+@app.route("/api/ai/ask", methods=["POST"])
+@require_no_browser
+def api_ai_ask():
+    d = request.get_json(silent=True) or {}
+    out = ai_access.ask(d.get("name"))
+    if out["state"] == "asked":
+        socketio.emit("ai_waiting", ai_access.waiting(), to="authed")
+    return jsonify(out)
+
+
+@app.route("/api/ai/claim", methods=["POST"])
+@require_no_browser
+def api_ai_claim():
+    d = request.get_json(silent=True) or {}
+    return jsonify(ai_access.claim(d.get("id"), d.get("secret")))
+
+
+_AI_READS = {
+    "status": lambda args: ai_view.status(_snapshot_for_request()),
+    "alerts": ai_view.alert_list,
+    "alert": ai_view.one_alert,
+    "connections": lambda args: ai_view.connections(_snapshot_for_request(), args),
+    "lists": lambda args: ai_view.threat_lists(),
+}
+
+
+@app.route("/api/ai/read/<what>")
+@require_no_browser
+def api_ai_read(what: str):
+    head = request.headers.get("Authorization") or ""
+    who = ai_access.check(head[7:].strip() if head.startswith("Bearer ") else None)
+    if who is None:
+        return jsonify({"ok": False, "error": "unauthorized"}), 401
+    if what not in _AI_READS:
+        return jsonify({"ok": False, "error": "not found"}), 404
+    try:
+        ai_access.record(who, what)
+        data = _AI_READS[what](request.args.to_dict())
+    except Exception as exc:
+        print(f"  AI read {what} failed: {type(exc).__name__}: {str(exc)[:160]}", flush=True)
+        return jsonify({"ok": False, "error": "Traffic Watch could not answer that."}), 500
+    if data is None:
+        return jsonify({"ok": False, "error": "There is no such alert. It may have been cleared."}), 404
+    return jsonify(data)
+
+
+def _ai_access_state() -> dict[str, Any]:
+    return {"waiting": ai_access.waiting(), "apps": ai_access.apps(), "refused": ai_access.refused(),
+            "log": ai_access.log(50)}
+
+
+@app.route("/api/ai-access")
+@require_localhost
+def api_ai_access():
+    return jsonify({
+        "ok": True, **_ai_access_state(),
+        "folder": os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+        "python": ai_home.python(), "script": ai_home.SCRIPT,
+    })
+
+
+@app.route("/api/ai-access/<action>", methods=["POST"])
+@require_mutate_auth
+def api_ai_access_change(action: str):
+    d = request.get_json(silent=True) or {}
+    change = {
+        "allow": lambda: ai_access.answer(d.get("id"), True),
+        "refuse": lambda: ai_access.answer(d.get("id"), False),
+        "remove": lambda: ai_access.remove(d.get("id")),
+        "forgive": lambda: ai_access.forgive(d.get("id")),
+    }.get(action)
+    if change is None:
+        return jsonify({"ok": False, "error": "unknown action"}), 404
+    ok = change()
+    body = {"ok": ok, **_ai_access_state()}
+    if not ok:
+        body["error"] = "That request is no longer waiting. Ask from the AI app again."
+    return jsonify(body), 200 if ok else 409
+
+
 @app.route("/api/summary/weekly")
 @require_localhost
 def api_summary_weekly():
@@ -1746,6 +1847,7 @@ def start_checks() -> None:
         ("network", net_context.init),
         ("alerts", alerts.init),
         ("timed blocks", firewall.start_expiry_timer),
+        ("AI apps", ai_home.write),
     ):
         try:
             start()
