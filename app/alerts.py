@@ -645,6 +645,8 @@ def _touch(aid: str, level: str, payload: dict[str, Any], now: float) -> tuple[d
         a["verdict"] = VERDICT_FOR[a["level"]]
     if a["payload"].get("blocked_ip"):
         payload["blocked_ip"] = a["payload"]["blocked_ip"]  # undo must lift that block
+    if a["payload"].get("at_home") and a["payload"].get("remote_ip") == payload.get("remote_ip"):
+        payload["at_home"] = True  # it was a device at home, also after this PC moved
     a["last_seen"], a["payload"] = now, payload
     _dirty.add(aid)
     return a, changed

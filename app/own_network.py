@@ -1,4 +1,4 @@
-"""Is an address on a network this PC is on right now?"""
+"""Is an address on a network this PC is on?"""
 from __future__ import annotations
 
 import ipaddress
@@ -7,25 +7,28 @@ from typing import Any
 
 import psutil
 
-_nets: tuple[float, list[Any]] = (0.0, [])
+MAX_SEEN = 500
+_seen: dict[Any, None] = {}  # every network since the start, so a change of network hides nothing less
+_checked = 0.0
 
 
 def current() -> list[Any]:
-    """The networks this PC is on. IPv6 devices at home have public addresses."""
-    global _nets
+    """The networks this PC is or was on. IPv6 devices at home have public addresses."""
+    global _checked
     now = time.monotonic()
-    if not _nets[1] or now - _nets[0] > 60:
-        found = []
+    if not _seen or now - _checked > 1:
         for addrs in psutil.net_if_addrs().values():
             for a in addrs:
                 try:
                     ip = ipaddress.ip_address(str(a.address).split("%")[0])
                     size = 64 if ip.version == 6 else (a.netmask or 32)
-                    found.append(ipaddress.ip_network(f"{ip}/{size}", strict=False))
+                    _seen[ipaddress.ip_network(f"{ip}/{size}", strict=False)] = None
                 except ValueError:
                     continue
-        _nets = (now, found)
-    return _nets[1]
+        while len(_seen) > MAX_SEEN:
+            del _seen[next(iter(_seen))]
+        _checked = now
+    return list(_seen)
 
 
 def has(value: Any) -> bool:
