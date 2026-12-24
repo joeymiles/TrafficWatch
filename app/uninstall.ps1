@@ -160,10 +160,37 @@ function Stop-TrafficWatch {
   }
   if (-not $DryRun) {
     Start-Sleep -Milliseconds 1500
-    # A stopped program leaves its icon near the clock behind.
-    $py = Join-Path $VenvDir 'Scripts\python.exe'
-    if (Test-Path -LiteralPath $py) { try { & $py (Join-Path $PSScriptRoot 'tray_icon.py') 2>&1 | Out-Null } catch {} }
+    Remove-LeftoverIcon
   }
+}
+
+function Remove-LeftoverIcon {
+  # A stopped program leaves its icon near the clock behind (see tray_icon.py). This script may run
+  # as administrator, so it takes only a number from that file and starts nothing from this folder.
+  try {
+    $text = Get-Content -Raw -LiteralPath (Join-Path $DataDir 'tray_icon.json') -ErrorAction Stop
+    if ($text -notmatch '^\s*\{"hwnd": (\d{1,18})\}\s*$') { return }
+    $hwnd = [IntPtr][long]$Matches[1]
+    Add-Type -Namespace TrafficWatch -Name TrayIcon -MemberDefinition @'
+[StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+public struct Data {
+  public uint cbSize; public IntPtr hWnd; public uint uID; public uint uFlags; public uint uCallbackMessage; public IntPtr hIcon;
+  [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)] public string szTip;
+  public uint dwState; public uint dwStateMask;
+  [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 256)] public string szInfo;
+  public uint uVersion;
+  [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 64)] public string szInfoTitle;
+  public uint dwInfoFlags; public Guid guidItem; public IntPtr hBalloonIcon;
+}
+[DllImport("shell32.dll", CharSet = CharSet.Unicode)] public static extern bool Shell_NotifyIconW(uint message, ref Data data);
+[DllImport("user32.dll")] public static extern bool IsWindow(IntPtr hWnd);
+'@
+    if ([TrafficWatch.TrayIcon]::IsWindow($hwnd)) { return }
+    $d = New-Object TrafficWatch.TrayIcon+Data
+    $d.cbSize = [uint32][Runtime.InteropServices.Marshal]::SizeOf($d)
+    $d.hWnd = $hwnd
+    [void][TrafficWatch.TrayIcon]::Shell_NotifyIconW(2, [ref]$d)  # NIM_DELETE
+  } catch {}
 }
 
 function Remove-AiFiles {
