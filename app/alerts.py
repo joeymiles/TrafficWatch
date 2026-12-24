@@ -25,7 +25,9 @@ from typing import Any, Callable
 import firewall
 import history
 import own_network
+import program_names
 import threat_names
+import unix_sockets
 
 LEVELS = ("record", "review", "interrupt")
 VERDICT_FOR = {"record": "expected", "review": "unsure", "interrupt": "suspicious"}
@@ -124,7 +126,7 @@ TECHNIQUES = {
 BACKING = {
     "ports": "malware used several ports there",
     "port_kind": "not an ordinary web or mail port",
-    "tool": "a Windows tool that attackers borrow",
+    "tool": "a system tool that attackers borrow",
     "lists": "on more than one list",
     "beacon": "calls out at regular intervals",
     "suspicious_path": "runs from an unusual folder",
@@ -132,10 +134,6 @@ BACKING = {
 }
 # Ports where one address can serve many unrelated sites or mailboxes.
 SHARED_PORTS = {25, 53, 80, 110, 143, 443, 465, 587, 993, 995, 8080, 8443}
-BORROWED_TOOLS = {
-    "powershell.exe", "pwsh.exe", "cmd.exe", "wscript.exe", "cscript.exe", "mshta.exe", "rundll32.exe",
-    "regsvr32.exe", "msbuild.exe", "installutil.exe", "certutil.exe", "bitsadmin.exe",
-}
 ADVICE = {
     "remote_tool": (
         "Did you, or someone you trust, install this? Then choose I know this. If you do not recognize it, or a "
@@ -150,7 +148,7 @@ SETTING_WORDS = {
     "dns": "address lookup (DNS) servers",
     "winhttp_proxy": "system proxy",
     "wininet_proxy": "internet proxy",
-    "fw_profiles": "Windows Firewall on or off",
+    "fw_profiles": "firewall on or off",
     "hosts_hash": "hosts file",
     "adapters": "network adapters",
     "fw_rules": "firewall rules",
@@ -194,7 +192,7 @@ def port_class(row: dict[str, Any]) -> str:
         return "-"
     if direction == "listen" or str(row.get("status") or "").upper() == "LISTEN":
         port, ip = row.get("local_port"), _low(row.get("local_ip"))
-        if port is not None and int(port) >= 49152:
+        if port is not None and int(port) >= unix_sockets.ephemeral_min():
             if ip in ("127.0.0.1", "::1", "localhost"):
                 return "listen:ephemeral"
             signed = (row.get("authenticode") or {}).get("signed") is True
@@ -339,7 +337,7 @@ def backing(row: dict[str, Any], signs: dict[str, dict[str, Any]]) -> list[str]:
         found.append("ports")
     if row.get("remote_port") not in SHARED_PORTS:
         found.append("port_kind")
-    if _low(row.get("process")) in BORROWED_TOOLS:
+    if _low(row.get("process")) in program_names.BORROWED_TOOLS:
         found.append("tool")
     if len(intel.get("lists") or []) > 1:
         found.append("lists")
@@ -410,11 +408,13 @@ def describe(p: dict[str, Any]) -> tuple[str, list[str]]:
             why.append("on a threat list")
     sig = signature(p.get("authenticode"))
     if sign not in MACHINE_SIGNS:
+        packaged = (p.get("authenticode") or {}).get("kind") == "package"
         if sig == "unsigned":
-            why.append("not signed by a known maker")
+            why.append("not installed by the package manager" if packaged else "not signed by a known maker")
         elif sig == "signed":
             maker = clean_text((p.get("authenticode") or {}).get("publisher"), 40)
-            why.append(f"signed by {maker}" if maker else "signed")
+            words = "from the {}" if packaged else "signed by {}"
+            why.append(words.format(maker) if maker else "signed")
         if sign != "multi" and sign in REASONS and len(why) < 2 and p.get("remote_ip"):
             why.append("address: " + clean_text(p.get("hostname") or p.get("remote_ip"), 50))
     out: list[str] = []
@@ -452,8 +452,8 @@ def about(p: dict[str, Any]) -> list[dict[str, str]]:
 
 
 def _can_block(p: dict[str, Any]) -> bool:
-    if os.name != "nt" or p.get("signal_id") in MACHINE_SIGNS or p.get("private_remote"):
-        return False  # blocking needs the Windows firewall for now
+    if p.get("signal_id") in MACHINE_SIGNS or p.get("private_remote") or firewall.unavailable():
+        return False
     return firewall.validate_ip(str(p.get("remote_ip") or ""))[0]
 
 

@@ -1,4 +1,6 @@
-"""One-click Windows Firewall block for TrafficWatch (Phase C).
+"""One-click firewall block for TrafficWatch (Phase C).
+
+macOS and Linux: see unix_firewall.py. The rest of this text is about Windows.
 
 Creates explicit outbound (and optional inbound) block rules named
 TrafficWatch-block-<ip>. Never enables default-deny. Requires Host + token
@@ -28,6 +30,8 @@ import time
 from typing import Any
 
 import elevate
+import unix_firewall
+import unix_sockets
 
 RULE_PREFIX = "TrafficWatch-block-"
 
@@ -57,6 +61,11 @@ _lock = threading.RLock()
 
 # Reject zone ids and shell metacharacters before any subprocess
 _UNSAFE_IP_CHARS = re.compile(r"[%`$;&|<>(){}\[\]\\\"'!*\s,]")
+
+
+def unavailable() -> str:
+    """Why this system cannot block, in words for the user. Empty when it can."""
+    return "" if unix_sockets.WINDOWS else unix_firewall.unavailable()
 
 
 def validate_ip(ip: str) -> tuple[bool, str]:
@@ -190,10 +199,12 @@ def _rule_command(action: str, ip: str, minutes: int = 0, outbound_only: bool = 
 
 
 def _change(action: str, ip: str, minutes: int = 0, outbound_only: bool = False) -> dict[str, Any]:
-    """Run one firewall change. Windows asks the user for permission when needed.
+    """Run one firewall change. The system asks the user for permission when needed.
 
     Only the small rule script runs as administrator, never the app.
     """
+    if not unix_sockets.WINDOWS:
+        return unix_firewall.change(action, ip, minutes, outbound_only)
     encoded = _rule_command(action, ip, minutes, outbound_only)
     cmd = ["powershell.exe", *elevate.arguments(encoded)] if _is_admin() else elevate.command(encoded)
     try:
@@ -212,8 +223,6 @@ def _change(action: str, ip: str, minutes: int = 0, outbound_only: bool = False)
 
 def block_ip(ip: str, *, also_inbound: bool = True, minutes: int | None = None) -> dict[str, Any]:
     """Block a public IP both ways, for some minutes or until undone."""
-    if os.name != "nt":
-        return {"ok": False, "error": "firewall block is Windows-only"}
     ok, reason = _is_blockable_ip(ip)
     if not ok:
         return {"ok": False, "error": reason, "refused": True}
@@ -233,8 +242,6 @@ def block_ip(ip: str, *, also_inbound: bool = True, minutes: int | None = None) 
 
 
 def unblock_ip(ip: str) -> dict[str, Any]:
-    if os.name != "nt":
-        return {"ok": False, "error": "firewall unblock is Windows-only"}
     raw = (ip or "").strip()
     try:
         if not raw or "%" in raw or _UNSAFE_IP_CHARS.search(raw):
@@ -254,8 +261,12 @@ def unblock_ip(ip: str) -> dict[str, Any]:
 
 def list_rules() -> dict[str, Any]:
     """List firewall rules created by TrafficWatch (DisplayName prefix)."""
-    if os.name != "nt":
-        return {"ok": True, "rules": [], "message": "Windows only"}
+    if not unix_sockets.WINDOWS:
+        return {"ok": True, "prefix": RULE_PREFIX, "rules": [
+            {"name": rule_name_for_ip(ip, way), "until": b.get("until")}
+            for ip, b in unix_firewall.blocks().items()
+            for way in ("out", "in") if way == "out" or not b.get("outbound_only")
+        ]}
     code, out, err = _run_helper(["-Action", "list", "-Prefix", RULE_PREFIX], timeout=25.0)
     if code != 0:
         msg = err or out or "failed to list rules"
@@ -284,8 +295,8 @@ def list_rules() -> dict[str, Any]:
 
 def cleanup_expired_rules() -> dict[str, Any]:
     """Remove timed TrafficWatch rules whose description expiry has passed."""
-    if os.name != "nt":
-        return {"ok": True, "removed": [], "message": "Windows only"}
+    if not unix_sockets.WINDOWS:
+        return {"ok": True, "removed": [], "message": "the system ends timed blocks by itself"}
     if not _is_admin():
         return {"ok": True, "removed": [], "message": "Windows ends timed blocks by itself"}
     listed = list_rules()

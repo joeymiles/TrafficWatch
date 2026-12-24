@@ -59,9 +59,11 @@ def _where(r: dict[str, Any]) -> dict[str, Any]:
 
 
 def _signature(r: dict[str, Any]) -> str:
-    return {"signed": "signed by a verified maker", "unsigned": "not signed"}.get(
-        alerts.signature(r.get("authenticode")), "not checked"
-    )
+    signature = alerts.signature(r.get("authenticode"))
+    if (r.get("authenticode") or {}).get("kind") == "package":
+        return {"signed": "unchanged since its package was installed",
+                "unsigned": "not from an installed package, or changed since"}.get(signature, "not checked")
+    return {"signed": "signed by a verified maker", "unsigned": "not signed"}.get(signature, "not checked")
 
 
 def _words(r: dict[str, Any], *, path: bool = False) -> dict[str, Any]:
@@ -155,6 +157,7 @@ def status(snap: dict[str, Any]) -> dict[str, Any]:
         "alerts": [alert(a) for a in found[:10]],
         "threat_lists_out_of_date": snap.get("intel_lists_old"),
         "limits": "Traffic Watch sees this PC's connections only: not their contents, and not other devices.",
+        "limits_of_this_system": (snap.get("system") or {}).get("limits"),
     }
 
 

@@ -13,6 +13,8 @@ import time
 from collections import defaultdict, deque
 from typing import Any
 
+import program_names
+
 try:
     import history as tw_history
 except Exception:  # pragma: no cover
@@ -35,11 +37,6 @@ EXFIL_ABS_FLOOR = 50_000.0  # bytes/sec — ignore tiny absolute rates
 EXFIL_MEDIAN_FLOOR = 500.0  # bytes/sec — need a meaningful baseline median
 DEST_MIN_KNOWN = 2  # need a few known dest classes before departure alerts
 
-_BROWSER_PROCS = frozenset({
-    "chrome.exe", "msedge.exe", "firefox.exe", "iexplore.exe",
-    "brave.exe", "opera.exe", "safari.exe", "chromium.exe",
-})
-
 # CDN / cloud hostname suffixes — do not fire baseline_depart on new /24 alone
 _CDN_HOST_SUFFIXES = (
     "cloudfront.net", "googlevideo.com", "amazonaws.com", "github.com",
@@ -54,8 +51,7 @@ _CDN_HOST_SUFFIXES = (
 
 
 def _is_browser_or_cdn(row: dict[str, Any]) -> bool:
-    pname = (row.get("process") or "").lower()
-    if pname in _BROWSER_PROCS:
+    if program_names.is_browser(row):
         return True
     host = (row.get("hostname") or "").strip().lower().rstrip(".")
     if host:
@@ -401,7 +397,7 @@ def attach_baseline(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
         # Prefer helper TCP per-connection outbound when present (true network bytes).
         # Skip disk-mixed process_io_ema. If helper down / no network counters: br=None
         # (do not fall back to disk write_bytes).
-        if src == "helper_tcp":
+        if src in ("helper_tcp", "system_count"):
             br = r.get("bytes_out_rate")
         elif src in ("process_net_ema", "nic_share", "network"):
             br = r.get("bytes_out_rate")
@@ -415,7 +411,7 @@ def attach_baseline(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
                 val = float(br)
             except (TypeError, ValueError):
                 continue
-            if src == "helper_tcp":
+            if src in ("helper_tcp", "system_count"):
                 rate_by_pk[pk] = float(rate_by_pk.get(pk, 0.0)) + val
                 rate_by_pk["__helper__" + pk] = 1.0
             elif ("__helper__" + pk) not in rate_by_pk:

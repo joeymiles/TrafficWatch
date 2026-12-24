@@ -513,7 +513,7 @@ class DesktopApi:
                 os.startfile(target)  # noqa: S606
             else:
                 import subprocess
-                subprocess.Popen(["xdg-open", target])
+                subprocess.Popen(["/usr/bin/open" if sys.platform == "darwin" else "xdg-open", target])
             return True
         except Exception:
             return False
@@ -712,7 +712,7 @@ def main() -> None:
     os.makedirs(storage_path, exist_ok=True)
     def _start_webview() -> None:
         # Windows: Edge WebView2 first, then whatever pywebview finds.
-        # Linux/mac: skip edgechromium (not present); GTK/Qt auto.
+        # Linux/mac: skip edgechromium (not present); GTK/Qt or WebKit auto.
         kwargs = {
             "icon": icon_path,
             "private_mode": False,
@@ -732,7 +732,7 @@ def main() -> None:
     except Exception as exc:
         if sys.platform.startswith("win"):
             raise
-        print("ERROR: Linux desktop window failed:", exc, file=sys.stderr)
+        print("ERROR: The desktop window failed:", exc, file=sys.stderr)
         _tw_preflight.print_linux_gui_hint()
         print("Falling back to system browser.", flush=True)
         try:

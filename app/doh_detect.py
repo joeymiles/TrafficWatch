@@ -20,6 +20,8 @@ import threading
 import time
 from typing import Any
 
+import program_names
+
 # Known public DoH/DoT resolver IPs (small local list)
 KNOWN_RESOLVER_IPS = frozenset({
     # Cloudflare
@@ -36,13 +38,6 @@ KNOWN_RESOLVER_IPS = frozenset({
     "94.140.14.14", "94.140.15.15",  # AdGuard
     "76.76.2.0", "76.76.10.0",  # Control D (common anycast)
 })
-
-_BROWSER = frozenset({
-    "chrome.exe", "msedge.exe", "firefox.exe", "iexplore.exe",
-    "brave.exe", "opera.exe", "safari.exe", "chromium.exe",
-    "vivaldi.exe", "waterfox.exe",
-})
-_DNS_CLIENT = frozenset({"svchost.exe", "dnscache", "dns.exe"})
 
 _DOT_PORTS = frozenset({853})
 _DOH_PORTS = frozenset({443, 853})
@@ -67,7 +62,7 @@ def is_known_resolver(ip: str | None) -> bool:
 
 def _excluded_process(name: str | None) -> bool:
     n = (name or "").strip().lower()
-    if n in _BROWSER or n in _DNS_CLIENT:
+    if n in program_names.BROWSERS or n in program_names.DNS_CLIENTS:
         return True
     return False
 

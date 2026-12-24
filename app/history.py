@@ -701,6 +701,10 @@ def clear_all() -> dict[str, Any]:
 
 def _restrict_data_acl() -> None:
     if os.name != "nt":
+        try:
+            os.chmod(DATA_DIR, 0o700)  # what this computer talks to is nobody else's business
+        except OSError:
+            pass
         return
     try:
         import subprocess

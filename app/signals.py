@@ -1,5 +1,6 @@
 """Local detection heuristics + Authenticode (Phase B).
 
+- macOS and Linux: who made a program comes from unix_sign.py, in the same shape
 - Authenticode / publisher via PowerShell -File authenticode.ps1 -Path <argv> (cached by path+mtime+size; never -Command interpolate)
 - Heuristics: suspicious paths, first-seen (in-memory), beacon-ish, odd lineage,
   unusual ports, new listeners
@@ -30,7 +31,10 @@ from typing import Any
 import psutil
 
 import proc_table
+import program_names
 import remote_tools
+import unix_sign
+import unix_sockets
 
 try:
     import exe_hash as tw_exe_hash
@@ -107,6 +111,7 @@ _WELL_KNOWN_ALLOW = {
     8765, 8766, 8767,
 }
 _EPHEMERAL_MIN = 49152
+_LOCAL_EPHEMERAL_MIN = unix_sockets.ephemeral_min()  # ports this computer hands out by itself
 # Conservatively "malware-ish" / odd high ports sometimes abused (label unusual only)
 _UNUSUAL_HINT_PORTS = {
     4444, 5555, 6666, 6667, 31337, 12345, 27374, 54321, 1337, 2222, 4443,
@@ -129,6 +134,12 @@ _SUSPICIOUS_PATH_RES = [
     re.compile(r"(?i)\\programdata\\[^\\]+\\[^\\]+\.exe$"),
     re.compile(r"(?i)\\appdata\\roaming\\[^\\]+\\[^\\]+\.exe$"),
     re.compile(r"(?i)\\appdata\\local\\[^\\]+\\[^\\]+\.exe$"),
+    # macOS and Linux: folders that any program may write to, or that downloads land in
+    re.compile(r"^(/private)?(/var)?/tmp/(?!\.mount_[^/]+/)"),  # .mount_ is a running AppImage
+    re.compile(r"^/dev/shm/|^/run/user/\d+/(?!doc/)"),
+    re.compile(r"^(/private)?/var/folders/[^/]+/[^/]+/[TC]/"),
+    re.compile(r"^/(Users|home)/[^/]+/Downloads/|^/Users/Shared/|^/root/Downloads/"),
+    re.compile(r"/\.Trash/|/\.local/share/Trash/"),
 ]
 
 _SCRIPT_PARENTS = {
@@ -194,13 +205,17 @@ def _skip_new_listener(r: dict[str, Any], pid, lport, auth: dict[str, Any] | Non
         p = int(pid) if pid is not None else -1
     except (TypeError, ValueError):
         p = -1
-    if p in (0, 4):
+    if p in ((0, 4) if unix_sockets.WINDOWS else (0, 1)):
         return True
     pname = (r.get("process") or r.get("name") or "").strip().lower()
     bare = pname[:-4] if pname.endswith(".exe") else pname
     sys_bares = {x[:-4] if x.endswith(".exe") else x for x in _SYSTEM_LISTENER_NAMES}
     if pname in _SYSTEM_LISTENER_NAMES or bare in sys_bares or bare + ".exe" in _SYSTEM_LISTENER_NAMES:
         return True
+    if not unix_sockets.WINDOWS and pname in program_names.SYSTEM_LISTENERS:
+        # Anyone can use such a name, so a file that can be checked has to be genuine.
+        if not r.get("exe") or (auth or {}).get("signed") is True:
+            return True
     if bare == "svchost" or pname in ("svchost.exe", "svchost"):
         return True
     try:
@@ -211,7 +226,7 @@ def _skip_new_listener(r: dict[str, Any], pid, lport, auth: dict[str, Any] | Non
     if (
         auth
         and auth.get("signed") is True
-        and port_i >= _EPHEMERAL_MIN
+        and port_i >= _LOCAL_EPHEMERAL_MIN
         and _is_localhost_bind(r.get("local_ip"))
     ):
         return True
@@ -332,10 +347,8 @@ def _run_authenticode(path: str, timeout_sec: float | None = None) -> dict[str, 
         "expired": None,
         "error": None,
     }
-    if os.name != "nt":
-        out["status"] = "unsupported"
-        out["error"] = "Authenticode only on Windows"
-        return out
+    if not unix_sockets.WINDOWS:
+        return unix_sign.check(path, timeout_sec or _AUTH_RETRY_TIMEOUT_SEC)
     if not path:
         out["status"] = "missing"
         return out
@@ -606,6 +619,12 @@ def get_authenticode(path: str | None, *, enqueue: bool = True) -> dict[str, Any
     return dict(checking)
 
 
+def is_unsigned(auth: dict[str, Any] | None) -> bool:
+    """No known maker. On a Mac, a program can also carry a signature that names nobody."""
+    st = str((auth or {}).get("status") or "").lower()
+    return st == "notsigned" or (st == "nottrusted" and bool((auth or {}).get("kind")))
+
+
 def publisher_hint(auth: dict[str, Any] | None) -> str:
     """Short Authenticode label for list rows.
 
@@ -619,7 +638,7 @@ def publisher_hint(auth: dict[str, Any] | None) -> str:
         return "checking"
     if st in ("timeout", "error"):
         return "unverified"
-    if st == "notsigned":
+    if is_unsigned(auth):
         return "unsigned"
     if st in ("missing", "unsupported", "unknown", "system"):
         return "unknown" if st != "system" else "system"
@@ -642,6 +661,13 @@ def publisher_hint(auth: dict[str, Any] | None) -> str:
     return st or "unknown"
 
 
+_UNSIGNED = {
+    "": "Executable is not Authenticode-signed",
+    "signature": "Not signed by a maker that Apple knows",
+    "package": "Not installed by this system's package manager",
+}
+
+
 def authenticode_display(auth: dict[str, Any] | None) -> dict[str, str]:
     """UI-facing Authenticode copy: checking -> unverified; never network-fail wording."""
     if not auth:
@@ -651,8 +677,8 @@ def authenticode_display(auth: dict[str, Any] | None) -> dict[str, str]:
         return {"label": "checking", "detail": "Authenticode lookup in progress"}
     if st in ("timeout", "error"):
         return {"label": "unverified", "detail": "Signature could not be verified"}
-    if st == "notsigned":
-        return {"label": "unsigned", "detail": "Executable is not Authenticode-signed"}
+    if is_unsigned(auth):
+        return {"label": "unsigned", "detail": _UNSIGNED.get(str(auth.get("kind")), _UNSIGNED[""])}
     if auth.get("signed") is False and st not in ("valid",):
         return {"label": "unverified", "detail": "Signature could not be verified"}
     if auth.get("signed") is True:
@@ -661,7 +687,7 @@ def authenticode_display(auth: dict[str, Any] | None) -> dict[str, str]:
     if st == "missing":
         return {"label": "unknown", "detail": "Executable path unavailable"}
     if st in ("unsupported",):
-        return {"label": "unknown", "detail": "Authenticode only on Windows"}
+        return {"label": "unknown", "detail": auth.get("error") or "This system cannot check who made it"}
     return {"label": publisher_hint(auth), "detail": st or ""}
 
 
@@ -729,7 +755,7 @@ def _unusual_port(
         return False
     if as_listener:
         # Ephemeral listeners are normal Windows dynamic binds — never unusual.
-        if port >= _EPHEMERAL_MIN:
+        if port >= _LOCAL_EPHEMERAL_MIN:
             return False
         if port in _WIN_SERVICE_LISTEN_PORTS or port in _APP_LISTEN_ALLOW:
             return False
@@ -854,6 +880,11 @@ def attach_signals(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
         exe = exe_by_pid.get(pid) if pid else None
         if exe:
             auth = auth_by_path.get(exe)
+            if proc_table.replaced(pid):
+                # The file has changed since the program started, so it says nothing about the program.
+                auth = {"signed": None, "status": "unknown", "publisher": None, "issuer": None,
+                        "expired": None, "path": exe, "kind": "package",
+                        "error": "its file was replaced while it was running"}
         else:
             # System / access-denied / no path: never fake "unverified"
             pname = (r.get("process") or r.get("name") or "").strip().lower()
@@ -944,7 +975,7 @@ def attach_signals(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
                 )
 
         # unsigned in weird folder already covered; bare unsigned as mild hint on non-system
-        if auth and auth.get("status", "").lower() == "notsigned" and exe:
+        if is_unsigned(auth) and exe:
             low = exe.lower()
             if "\\windows\\" not in low and "\\program files" not in low:
                 if not any(s["id"] == "suspicious_path" for s in signals):
@@ -953,7 +984,7 @@ def attach_signals(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
                             "id": "unsigned",
                             "label": "unsigned",
                             "severity": "low",
-                            "detail": "Executable is not Authenticode-signed",
+                            "detail": authenticode_display(auth)["detail"],
                         }
                     )
 
@@ -963,16 +994,14 @@ def attach_signals(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
         if parent:
             r["parent_process"] = parent
             pl = parent.lower()
-            if pl in _SCRIPT_PARENTS and (pname in _NET_CLIENTISH or r.get("remote_ip")):
+            known = pl in _SCRIPT_PARENTS or pl in program_names.OFFICE or pl in program_names.SCRIPT_HOSTS
+            if known and (pname in _NET_CLIENTISH or r.get("remote_ip")):
                 # office/script hosting a net client — best-effort
-                if pl in {
-                    "wscript.exe",
-                    "cscript.exe",
-                    "mshta.exe",
-                    "winword.exe",
-                    "excel.exe",
-                    "powerpnt.exe",
-                } or (
+                if (
+                    # An office program that starts another part of itself is normal.
+                    pl in program_names.OFFICE and pname not in program_names.OFFICE
+                    or pl in program_names.SCRIPT_HOSTS
+                ) or (
                     pl in {"powershell.exe", "pwsh.exe", "cmd.exe"}
                     and pname in {"curl.exe", "wget.exe", "certutil.exe", "bitsadmin.exe"}
                 ):
@@ -1038,7 +1067,7 @@ def attach_signals(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
                     ephemeral_any = bool(
                         auth
                         and auth.get("signed") is True
-                        and port_i2 >= _EPHEMERAL_MIN
+                        and port_i2 >= _LOCAL_EPHEMERAL_MIN
                         and _is_any_interface_bind(r.get("local_ip"))
                     )
                     sev = (
@@ -1154,7 +1183,7 @@ def attach_signals(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
         # Tier 0: SHA-256 + new_binary_network / hash_changed_same_publisher
         sha_info = None
-        if tw_exe_hash and exe:
+        if tw_exe_hash and exe and not proc_table.replaced(pid):
             try:
                 sha_info = tw_exe_hash.get_hash(exe)
             except Exception:
@@ -1379,8 +1408,8 @@ def enrich_process_detail(detail: dict[str, Any]) -> dict[str, Any]:
                 "detail": exe,
             }
         )
-    if auth and (auth.get("status") or "").lower() == "notsigned":
-        sigs.append({"id": "unsigned", "label": "unsigned", "severity": "low", "detail": "Not Authenticode-signed"})
+    if is_unsigned(auth):
+        sigs.append({"id": "unsigned", "label": "unsigned", "severity": "low", "detail": authenticode_display(auth)["detail"]})
     # ux44: suppress when Authenticode Valid (timestamped cert may be expired)
     if auth and auth.get("expired") and (auth.get("status") or "").lower() != "valid":
         sigs.append({"id": "sig_expired", "label": "sig expired", "severity": "medium", "detail": "Signer cert expired"})

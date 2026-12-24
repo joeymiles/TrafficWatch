@@ -30,6 +30,7 @@ import connections
 import dns_lookup
 import dns_log
 import helper_ipc
+import limits
 import dns_detect
 import alerts
 import firewall
@@ -169,8 +170,14 @@ def _set_session_cookie(resp: Response, session_id: str) -> None:
 
 
 def _restrict_acl(path: str, *, directory: bool = False) -> None:
-    """Owner + SYSTEM + Administrators only (best-effort)."""
-    if os.name != "nt" or not path:
+    """Owner + SYSTEM + Administrators only (best-effort). macOS and Linux: owner only."""
+    if not path:
+        return
+    if os.name != "nt":
+        try:
+            os.chmod(path, 0o700 if directory else 0o600)
+        except OSError:
+            pass
         return
     try:
         user = os.environ.get("USERNAME") or os.getlogin()
@@ -468,6 +475,7 @@ def build_lite_snapshot() -> dict[str, Any]:
         "lite": True,
         "phase": "lite",
         "admin_limited": admin_limited,
+        "system": limits.current(admin_limited),
         "count": len(rows),
         "connections": rows,
         "home": home,
@@ -616,6 +624,7 @@ def build_snapshot() -> dict[str, Any]:
     snap = {
         "ts": time.time(),
         "admin_limited": admin_limited,
+        "system": limits.current(admin_limited),
         "count": len(rows),
         "connections": rows,
         "overview": overview,
@@ -632,7 +641,8 @@ def build_snapshot() -> dict[str, Any]:
             "system_out": sys_rates.get("bytes_out_rate"),
             "source": (
                 "system: psutil.net_io_counters (NIC totals); "
-                "per-row: helper_tcp when live helper on; else process/NIC EMA, not disk"
+                "per-row: helper_tcp when live helper on, system_count on macOS and Linux; "
+                "else process/NIC EMA, not disk"
             ),
             "per_conn_available": bool(rst.get("per_conn_available")),
             "helper_tcp": bool(rst.get("helper_tcp")),
@@ -1717,7 +1727,7 @@ def api_dns():
 @app.route("/api/helper/enable", methods=["POST"])
 @require_mutate_auth
 def api_helper_enable():
-    """Consent MessageBox + UAC start of elevated DNS helper. Never auto-UAC."""
+    """The system asks the user, then live DNS starts. Never by itself."""
     try:
         return jsonify(helper_ipc.start_with_consent())
     except Exception as e:

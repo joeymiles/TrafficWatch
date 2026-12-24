@@ -7,6 +7,7 @@
 
   let overview = null;
   let connections = [];
+  let system = { name: "this computer", asks: "Your system is asking for your permission.", limits: [] };
   let lastSeen = 0;
   const opened = Date.now();
   let page = "home"; // home | programs | ai
@@ -160,7 +161,7 @@
       if (a.can_block) {
         row.append(button("Block for 1 hour", urgent ? "primary" : "", () =>
           answer(a, "block", { minutes: 60, ip: a.payload.remote_ip },
-            "Windows is asking for your permission. Choose Yes to block.",
+            system.asks,
             "Blocked " + a.payload.remote_ip + " for 1 hour.", "unblock")));
       }
       row.append(button("I know this", "", () =>
@@ -418,6 +419,11 @@
     const head = el("div", "simple-page-head");
     head.append(button("Back", "", () => { page = "home"; draw(); }), el("h1", "", "Connected right now"));
     const out = [head, by.size ? list : el("p", "muted", "Nothing is connected right now.")];
+    if ((system.limits || []).length) {
+      const cannot = el("ul", "simple-limits");
+      system.limits.forEach((text) => cannot.append(el("li", "", text)));
+      out.push(el("h2", "", "What Traffic Watch cannot see or do on " + system.name), cannot);
+    }
     if (asking.length) out.splice(1, 0, askLine(() => { page = "home"; draw(); }));
     return out;
   }
@@ -465,6 +471,7 @@
       if (snap && snap.ai_waiting) asking = snap.ai_waiting;
       if (snap && snap.ai_suggestions) suggested = snap.ai_suggestions;
       connections = (snap && snap.connections) || [];
+      if (snap && snap.system) system = snap.system;
       if (snap && snap.overview) {
         overview = snap.overview;
         lastSeen = Date.now();
