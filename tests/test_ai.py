@@ -385,6 +385,8 @@ def test_an_ai_app_asks_waits_and_then_reads(mcp, ai, seen):
 
     first = status()
     assert first["isError"] and ai.waiting()[0]["code"] in first["content"][0]["text"]
+    for name in ("Advanced", "Settings", "AI access...", "Allow reading"):  # as the buttons are called
+        assert name in first["content"][0]["text"]
     assert status()["isError"] and len(ai.waiting()) == 1  # still the same request
     ai.answer(ai.waiting()[0]["id"], True)
     got = status()
