@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.1
+
+- URLhaus downloads again on Windows PCs that do not have its certificate issuer in their own list. Certificates are still fully checked.
+- The Intel page now follows a download until it has finished, and names any list that did not update instead of saying "updated".
+- Saving an abuse.ch key clears the "add a key" note at once, even if a download was already running.
+
 ## 1.1.0
 
 ### Security
