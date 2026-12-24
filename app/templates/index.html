@@ -46,9 +46,9 @@
         <input type="search" id="filter-process" placeholder="Process / PID…" />
         <input type="search" id="filter-country" placeholder="Country / city…" />
         <input type="search" id="filter-port" placeholder="Port…" inputmode="numeric" />
-        <label class="check"><input type="checkbox" id="filter-established" checked /> Established</label>
-        <label class="check"><input type="checkbox" id="filter-mapped" /> Mapped</label>
-        <label class="check"><input type="checkbox" id="filter-hide-private" checked /> Hide private</label>
+        <label class="check" title="Only connections that are open now, not ones still starting or closing."><input type="checkbox" id="filter-established" checked /> Established</label>
+        <label class="check" title="Only list connections with a known place on the map. The globe always shows only those."><input type="checkbox" id="filter-mapped" /> Mapped</label>
+        <label class="check" title="Leave your own network and listening programs out of the list. The globe never shows them."><input type="checkbox" id="filter-hide-private" checked /> Hide private</label>
         <div class="dir-filter" id="dir-filter" role="group" aria-label="Direction filter">
           <button type="button" class="dir-f active" data-dir="all" title="All directions">All</button>
           <button type="button" class="dir-f" data-dir="outbound" title="Outbound only">Out</button>
@@ -126,6 +126,7 @@
     <main class="layout" id="main-layout">
       <section class="map-pane">
         <div id="globe"></div>
+        <p class="globe-note hidden" id="globe-note" role="status"></p>
         <div class="map-legend">
           <span><i class="way out" aria-hidden="true">&#9679;&#8594;</i> Outbound</span>
           <span><i class="way in" aria-hidden="true">&#8594;&#9679;</i> Inbound</span>
