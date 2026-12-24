@@ -1284,7 +1284,7 @@
       });
       el.querySelector("[data-alert-mute]")?.addEventListener("click", (e) => {
         e.stopPropagation();
-        answerAlert("mute", a.id);
+        answerAlert("mute", a.id, a.shown);
       });
       frag.appendChild(el);
     }
@@ -2975,7 +2975,7 @@
   });
   document.getElementById("alert-act-mute")?.addEventListener("click", () => {
     if (!currentAlert) return;
-    answerAlert("mute", currentAlert.id);
+    answerAlert("mute", currentAlert.id, currentAlert.shown);
     closeAlertDetail();
   });
   document.getElementById("alert-act-inspect")?.addEventListener("click", () => {

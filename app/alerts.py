@@ -868,15 +868,19 @@ class Changed(Exception):
     """The alert is now about something else than what the user was shown."""
 
 
+def _check_shown(a: dict[str, Any] | None, shown: Any) -> None:
+    if a and a["payload"].get("signal_id") == "router_changed" and _shown(a["payload"]) != shown:
+        raise Changed
+
+
 def mark_known(aid: str, shown: Any = None) -> dict[str, Any] | None:
     """'I know this': expected from now on, for exactly this alert."""
     with _lock:
         a = _alerts.get(aid)
+        _check_shown(a, shown)
         if a and a["payload"].get("signal_id") == "router_changed":
             p = a["payload"]
             digest = p.get("signal_digest")
-            if _shown(p) != shown:
-                raise Changed
             if digest:
                 level = sign_level("router_changed", str(p.get("signal_severity") or ""), p)
                 p["known_digests"] = dict([*(p.get("known_digests") or {}).items(), (digest, level)][-10:])
@@ -906,12 +910,13 @@ def reopen(aid: str) -> dict[str, Any] | None:
         return _decide(aid, state="active", verdict=VERDICT_FOR[a["level"]], verdict_by="auto", quiet_until=None)
 
 
-def mute(aid: str) -> dict[str, Any] | None:
+def mute(aid: str, shown: Any = None) -> dict[str, Any] | None:
     """Quiet this kind of alert for this program. Threat-list matches still come through."""
     with _lock:
         a = _alerts.get(aid)
         if a is None:
             return None
+        _check_shown(a, shown)
         set_mute(mute_key(a["payload"]), True)
         return _decide(aid, state="muted", verdict="expected", verdict_by="user", quiet_until=None)
 
