@@ -10,6 +10,7 @@ params (never -Command with interpolated strings).
 """
 from __future__ import annotations
 
+import base64
 import ipaddress
 from datetime import datetime, timezone, timedelta
 import os
@@ -127,120 +128,143 @@ def _run_helper(argv_tail: list[str], timeout: float = 20.0) -> tuple[int, str, 
         return 1, "", str(e)[:200]
 
 
+def _is_admin() -> bool:
+    try:
+        import ctypes
+
+        return bool(ctypes.windll.shell32.IsUserAnAdmin())
+    except Exception:
+        return False
+
+
+# Runs as administrator, so it is part of the program and never read from a
+# file: any program of this user could have changed a file while Windows was
+# asking for permission. It checks the address again and works out every name
+# itself. Modules load only from the Windows folder for the same reason.
+_RULE_SCRIPT = r"""
+$ErrorActionPreference = 'Stop'
+$home51 = Join-Path ([Environment]::GetFolderPath('System')) 'WindowsPowerShell\v1.0'
+$env:PSModulePath = Join-Path $home51 'Modules'
+$addr = $null
+if ($RemoteAddress -match '%' -or -not [System.Net.IPAddress]::TryParse($RemoteAddress, [ref]$addr)) { throw 'invalid address' }
+$ip = $addr.ToString()
+$safe = $ip.Replace(':', '_')
+if ($safe -notmatch '^[0-9a-fA-F._]+$') { throw 'invalid address' }
+$outName = "TrafficWatch-block-out-$safe"
+$inName = "TrafficWatch-block-in-$safe"
+$task = "TrafficWatch-unblock-$safe"
+foreach ($n in @($outName, $inName)) {
+    Get-NetFirewallRule -DisplayName $n -ErrorAction SilentlyContinue | Remove-NetFirewallRule
+}
+Get-ScheduledTask -TaskName $task -ErrorAction SilentlyContinue | Unregister-ScheduledTask -Confirm:$false
+if ($Action -eq 'clear') { Write-Output 'removed'; exit 0 }
+
+$desc = 'TrafficWatch one-click block (user confirmed)'
+if ($Minutes -gt 0) {
+    $until = (Get-Date).AddMinutes($Minutes)
+    $desc = 'TrafficWatch timed block; expires=' + $until.ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
+    # Windows ends the block, so it ends on time even if TrafficWatch is closed or
+    # the PC restarts. The command is fixed text and points at no file a user can edit.
+    $cmd = "Remove-NetFirewallRule -DisplayName '$outName','$inName' -ErrorAction SilentlyContinue"
+    $exe = Join-Path $home51 'powershell.exe'
+    $act = New-ScheduledTaskAction -Execute $exe -Argument ('-NoProfile -NonInteractive -WindowStyle Hidden -Command "' + $cmd + '"')
+    $trg = New-ScheduledTaskTrigger -Once -At $until
+    $trg.EndBoundary = $until.AddDays(30).ToString('yyyy-MM-ddTHH:mm:ss')
+    $set = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -DeleteExpiredTaskAfter (New-TimeSpan -Days 1)
+    $who = New-ScheduledTaskPrincipal -UserId 'SYSTEM' -LogonType ServiceAccount -RunLevel Highest
+    Register-ScheduledTask -TaskName $task -Action $act -Trigger $trg -Settings $set -Principal $who -Description 'Ends a timed TrafficWatch block.' -Force | Out-Null
+}
+New-NetFirewallRule -DisplayName $outName -Direction Outbound -Action Block -RemoteAddress $ip -Profile Any -Description $desc | Out-Null
+if (-not $OutboundOnly) {
+    New-NetFirewallRule -DisplayName $inName -Direction Inbound -Action Block -RemoteAddress $ip -Profile Any -Description $desc | Out-Null
+}
+Write-Output 'created'
+exit 0
+"""
+
+
+def _rule_command(action: str, ip: str, minutes: int = 0, outbound_only: bool = False) -> str:
+    """The whole elevated command, encoded. Only a checked address and numbers vary."""
+    ip = str(ipaddress.ip_address(ip))
+    head = (
+        f"$Action = '{'clear' if action == 'clear' else 'apply'}'; $RemoteAddress = '{ip}'; "
+        f"$Minutes = {int(minutes)}; $OutboundOnly = ${bool(outbound_only)}\n"
+    )
+    return base64.b64encode((head + _RULE_SCRIPT).encode("utf-16-le")).decode("ascii")
+
+
+def _change(action: str, ip: str, minutes: int = 0, outbound_only: bool = False) -> dict[str, Any]:
+    """Run one firewall change. Windows asks the user for permission when needed.
+
+    Only the small rule script runs as administrator, never the app.
+    """
+    args = ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-EncodedCommand",
+            _rule_command(action, ip, minutes, outbound_only)]
+    if _is_admin():
+        cmd = ["powershell.exe", *args]
+    else:
+        quoted = ",".join(f"'{a}'" for a in args)
+        cmd = ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", (
+            "$ErrorActionPreference='Stop'; try { $p = Start-Process -FilePath "
+            "(Join-Path ([Environment]::GetFolderPath('System')) 'WindowsPowerShell\\v1.0\\powershell.exe') "
+            f"-Verb RunAs -WindowStyle Hidden -Wait -PassThru -ArgumentList {quoted}; exit $p.ExitCode }} "
+            "catch { if ($_.Exception.InnerException.NativeErrorCode -eq 1223 -or "
+            "$_.Exception.NativeErrorCode -eq 1223) { exit 223 }; [Console]::Error.WriteLine($_.Exception.Message); exit 1 }"
+        )]
+    try:
+        done = subprocess.run(
+            cmd, capture_output=True, text=True, timeout=180, env=clean_ps51_env(),
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
+    except subprocess.TimeoutExpired:
+        return {"ok": False, "error": "Windows did not get an answer in time. Nothing was changed."}
+    if done.returncode == 223:
+        return {"ok": False, "cancelled": True, "error": "You said no to the Windows permission request, so nothing was changed."}
+    if done.returncode != 0:
+        return {"ok": False, "error": (done.stderr or "Windows could not change the firewall.").strip()[:240]}
+    return {"ok": True}
+
+
 def block_ip(ip: str, *, also_inbound: bool = True, minutes: int | None = None) -> dict[str, Any]:
-    """Create outbound (+ optional inbound) block rules for a public IP."""
+    """Block a public IP both ways, for some minutes or until undone."""
     if os.name != "nt":
         return {"ok": False, "error": "firewall block is Windows-only"}
     ok, reason = _is_blockable_ip(ip)
     if not ok:
         return {"ok": False, "error": reason, "refused": True}
-    ip = ip.strip()
-    names = [rule_name_for_ip(ip, "out")]
-    if also_inbound:
-        names.append(rule_name_for_ip(ip, "in"))
-
-    created: list[str] = []
-    errors: list[str] = []
+    ip = str(ipaddress.ip_address(ip.strip()))
+    names = [rule_name_for_ip(ip, "out")] + ([rule_name_for_ip(ip, "in")] if also_inbound else [])
+    mins = None
+    if minutes is not None:
+        try:
+            mins = max(1, min(int(minutes), 24 * 60))
+        except (TypeError, ValueError):
+            mins = TIMED_MINUTES_DEFAULT
     with _lock:
-        directions = [("Outbound", names[0])]
-        if also_inbound:
-            directions.append(("Inbound", names[1]))
-        desc = "TrafficWatch one-click block (user confirmed)"
-        if minutes is not None:
-            try:
-                mins = int(minutes)
-            except (TypeError, ValueError):
-                mins = TIMED_MINUTES_DEFAULT
-            mins = max(1, min(mins, 24 * 60))
-            desc = f"{TIMED_DESC_PREFIX}{_expiry_iso(mins)}"
-        for direction, name in directions:
-            code, out, err = _run_helper(
-                [
-                    "-Action",
-                    "block",
-                    "-Name",
-                    name,
-                    "-RemoteAddress",
-                    ip,
-                    "-Direction",
-                    direction,
-                    "-Description",
-                    desc,
-                ]
-            )
-            text = (out or err or "").lower()
-            if code == 0 and ("created" in text or "exists" in text):
-                created.append(name)
-            else:
-                msg = err or out or f"exit {code}"
-                low = msg.lower()
-                if "access is denied" in low or "unauthorized" in low or "access denied" in low:
-                    return {
-                        "ok": False,
-                        "error": "Access denied. Firewall changes need a separate elevated helper. Do not run the whole app as administrator.",
-                        "need_admin": True,
-                        "partial": created,
-                    }
-                errors.append(msg[:240])
-
-    if not created and errors:
-        return {"ok": False, "error": errors[0], "need_admin": "access" in errors[0].lower()}
-    return {
-        "ok": True,
-        "ip": ip,
-        "rules": created,
-        "undo": (
-            f"Remove via TrafficWatch Unblock, or Remove-NetFirewallRule "
-            f"-DisplayName '{rule_name_for_ip(ip, 'out')}' (and inbound twin if present)"
-        ),
-        "errors": errors or None,
-    }
+        done = _change("apply", ip, mins or 0, not also_inbound)
+    if not done["ok"]:
+        return done
+    return {"ok": True, "ip": ip, "rules": names, "minutes": mins}
 
 
 def unblock_ip(ip: str) -> dict[str, Any]:
     if os.name != "nt":
         return {"ok": False, "error": "firewall unblock is Windows-only"}
-    ok, reason = _is_blockable_ip(ip)
-    # Allow unblock of previously blocked public IPs; still reject garbage / %
-    if not ok:
-        # Refuse invalid / metachar / % always; also refuse if clearly malformed
-        if "invalid" in reason or "required" in reason or "%" in reason or "metachar" in reason:
-            return {"ok": False, "error": reason, "refused": True}
-        # For private/etc still allow attempting remove of TW-named rules if IP form is clean
-        raw = (ip or "").strip()
+    raw = (ip or "").strip()
+    try:
         if not raw or "%" in raw or _UNSAFE_IP_CHARS.search(raw):
-            return {"ok": False, "error": reason or "invalid ip", "refused": True}
-        try:
-            ipaddress.ip_address(raw)
-        except ValueError:
-            return {"ok": False, "error": "invalid ip", "refused": True}
-    ip = ip.strip()
-    names = [rule_name_for_ip(ip, "out"), rule_name_for_ip(ip, "in")]
-    removed: list[str] = []
-    errors: list[str] = []
+            raise ValueError
+        ip = str(ipaddress.ip_address(raw))
+    except ValueError:
+        return {"ok": False, "error": "invalid ip", "refused": True}
+    listed = list_rules()
+    names = {rule_name_for_ip(ip, "out"), rule_name_for_ip(ip, "in")}
+    found = [r.get("name") for r in listed.get("rules") or [] if r.get("name") in names]
+    if listed.get("ok") and not found:
+        return {"ok": False, "error": "no TrafficWatch rules found for that IP", "ip": ip, "missing": True}
     with _lock:
-        for name in names:
-            code, out, err = _run_helper(["-Action", "unblock", "-Name", name])
-            text = (out or "").lower()
-            if code == 0 and "removed" in text:
-                removed.append(name)
-            elif "missing" in text:
-                continue
-            else:
-                msg = err or out or f"exit {code}"
-                if "access" in msg.lower() and "denied" in msg.lower():
-                    return {
-                        "ok": False,
-                        "error": "Access denied. Removing firewall rules needs a separate elevated helper. Do not run the whole app as administrator.",
-                        "need_admin": True,
-                        "partial": removed,
-                    }
-                errors.append(msg[:240])
-    if not removed and not errors:
-        return {"ok": False, "error": "no TrafficWatch rules found for that IP", "ip": ip}
-    if not removed and errors:
-        return {"ok": False, "error": errors[0]}
-    return {"ok": True, "ip": ip, "removed": removed, "errors": errors or None}
+        done = _change("clear", ip)
+    return {"ok": True, "ip": ip, "removed": found} if done["ok"] else done
 
 
 def list_rules() -> dict[str, Any]:
@@ -277,6 +301,8 @@ def cleanup_expired_rules() -> dict[str, Any]:
     """Remove timed TrafficWatch rules whose description expiry has passed."""
     if os.name != "nt":
         return {"ok": True, "removed": [], "message": "Windows only"}
+    if not _is_admin():
+        return {"ok": True, "removed": [], "message": "Windows ends timed blocks by itself"}
     listed = list_rules()
     if not listed.get("ok"):
         return {"ok": False, "removed": [], "error": listed.get("error")}

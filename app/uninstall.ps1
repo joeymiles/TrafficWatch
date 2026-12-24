@@ -161,6 +161,14 @@ function Stop-TrafficWatch {
   if (-not $DryRun) { Start-Sleep -Milliseconds 1500 }
 }
 
+function Remove-UnblockTasks {
+  # Each timed block leaves one small Windows task that ends it.
+  foreach ($t in @(Get-ScheduledTask -TaskName 'TrafficWatch-unblock-*' -ErrorAction SilentlyContinue)) {
+    Note ("Remove scheduled task {0}" -f $t.TaskName)
+    if (-not $DryRun) { try { Unregister-ScheduledTask -TaskName $t.TaskName -Confirm:$false -ErrorAction Stop } catch { Note ("  failed: {0}" -f $_.Exception.Message) } }
+  }
+}
+
 function Remove-FirewallRules {
   $rules = @(Get-NetFirewallRule -DisplayName 'TrafficWatch-block-*' -ErrorAction SilentlyContinue)
   if (-not $rules.Count) { Note 'No TrafficWatch firewall rules.'; return }
@@ -288,7 +296,7 @@ try {
 
   Note "TrafficWatch uninstall: $Root"
   # Each step is independent: a failure is reported and the rest still run.
-  foreach ($step in @('Stop-TrafficWatch', 'Remove-FirewallRules', 'Restore-SystemSettings', 'Remove-Shortcut')) {
+  foreach ($step in @('Stop-TrafficWatch', 'Remove-FirewallRules', 'Remove-UnblockTasks', 'Restore-SystemSettings', 'Remove-Shortcut')) {
     try { & $step } catch { Note ("{0} failed: {1}" -f $step, $_.Exception.Message) }
   }
   Remove-Dir $VenvDir 'Python environment (.venv)'

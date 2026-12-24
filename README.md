@@ -44,6 +44,16 @@ Local-first, metadata first — paranoid on purpose, pragmatic about it. I wante
 - Without those packages, `./start.sh` starts the server and opens the system browser.
 - **Server only:** `./start.sh --server`
 
+## Alerts
+
+TrafficWatch opens on a simple screen that says whether anything needs you. The globe and the full connection list are under **Advanced**.
+
+- **Needs a look:** a match on a high-confidence threat list, or several independent warning signs from one program. You also get a system notification.
+- **Nothing urgent:** one warning sign. It waits quietly in the list.
+- Everything else is only recorded, under **Advanced > Alerts**.
+
+Each alert can be blocked for 1 hour (Windows, asks for permission), marked "I know this", or opened for details. Blocks and answers can be undone.
+
 ## Threat lists
 
 TrafficWatch compares connections with public lists of known bad addresses, on your own computer. Two of them, ThreatFox and URLhaus from abuse.ch, need a free key: create one at [auth.abuse.ch](https://auth.abuse.ch/), then open **Intel** and paste it in. The key stays in `data/` and is only sent to abuse.ch. The other lists work without it, and **Intel** tells you when any list is out of date.
@@ -59,13 +69,13 @@ cd path\to\TrafficWatch
 
 Browser fallback: `.\start.ps1 -Browser` | Server only: `.\start.ps1 -NoBrowser`
 
-Quit by closing the window or clicking **Quit** in the top bar (frees port 8767). To use another port: `.\start.ps1 -Port 8770`, or `TRAFFICWATCH_PORT=8770 ./start.sh` on Linux.
+Closing the window keeps TrafficWatch watching from its icon near the clock; quit from that icon, or with **Quit** under **Advanced** (frees port 8767). On Linux and macOS there is no such icon yet, so closing the window quits. To use another port: `.\start.ps1 -Port 8770`, or `TRAFFICWATCH_PORT=8770 ./start.sh` on Linux.
 
 On first start TrafficWatch offers a desktop shortcut (own icon, no console window). App log: `data/logs/trafficwatch.log` (capped, tokens and pair codes redacted); launch failures: `data/last-launch-error.txt`.
 
 ### Uninstall (Windows)
 
-**Settings > Uninstall...** (or run `app\uninstall.ps1`; add `-DryRun` to preview). After one admin prompt it stops TrafficWatch, removes its firewall block rules, desktop shortcut and `.venv`, turns back off the Windows logging it enabled, and asks before deleting your data in `data/`. Python, Edge and WebView2 are never removed.
+**Settings > Uninstall...** (or run `app\uninstall.ps1`; add `-DryRun` to preview). After one admin prompt it stops TrafficWatch, removes its firewall block rules and their timers, desktop shortcut and `.venv`, turns back off the Windows logging it enabled, and asks before deleting your data in `data/`. Python, Edge and WebView2 are never removed.
 
 ### Linux
 

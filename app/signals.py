@@ -29,6 +29,8 @@ from typing import Any
 
 import psutil
 
+import proc_table
+
 try:
     import exe_hash as tw_exe_hash
 except Exception:  # pragma: no cover
@@ -671,61 +673,12 @@ def _suspicious_path(path: str | None) -> bool:
     return False
 
 
-# Cleared at the start of each attach_signals() — cache per-PID for one snapshot.
-_snap_exe_cache: dict[int, str | None] = {}
-_snap_parent_cache: dict[int, str | None] = {}
-_snap_proc_cache: dict[int, Any] = {}
-
-
-def _snap_process(pid: int) -> Any | None:
-    """Reuse one psutil.Process handle per PID for the duration of build_snapshot."""
-    cached = _snap_proc_cache.get(pid)
-    if cached is not None:
-        return cached
-    try:
-        p = psutil.Process(pid)
-        _snap_proc_cache[pid] = p
-        return p
-    except (psutil.Error, OSError, ValueError):
-        return None
-
-
 def _parent_name(pid: int | None) -> str | None:
-    if not pid:
-        return None
-    if pid in _snap_parent_cache:
-        return _snap_parent_cache[pid]
-    name: str | None = None
-    try:
-        p = _snap_process(int(pid))
-        if p is None:
-            _snap_parent_cache[pid] = None
-            return None
-        ppid = p.ppid()
-        if not ppid:
-            _snap_parent_cache[pid] = None
-            return None
-        parent = _snap_process(int(ppid))
-        name = parent.name() if parent is not None else None
-    except (psutil.Error, OSError, ValueError):
-        name = None
-    _snap_parent_cache[pid] = name
-    return name
+    return proc_table.parent_name(pid)
 
 
 def _exe_for_pid(pid: int | None) -> str | None:
-    if not pid:
-        return None
-    if pid in _snap_exe_cache:
-        return _snap_exe_cache[pid]
-    path: str | None = None
-    try:
-        p = _snap_process(int(pid))
-        path = p.exe() if p is not None else None
-    except (psutil.Error, OSError, ValueError):
-        path = None
-    _snap_exe_cache[pid] = path
-    return path
+    return proc_table.exe(pid)
 
 
 def _normalize_bind_ip(ip: str | None) -> str:
@@ -846,11 +799,6 @@ def _beacon_flagged_remotes(current: set[tuple[str, int]], now: float) -> set[tu
 
 def attach_signals(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Annotate each connection with signals[] and auth hint fields. Fast path."""
-    # Per-snapshot PID caches (exe/parent/Process). Profile note: repeated
-    # psutil.Process(pid) per row was a major cost vs POLL_SECONDS=1.5.
-    _snap_exe_cache.clear()
-    _snap_parent_cache.clear()
-    _snap_proc_cache.clear()
     global _listeners_primed, _seen_conn_keys, _seen_pids
     now = time.time()
     # Collect current listeners
@@ -887,7 +835,6 @@ def attach_signals(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
             continue
         exe = _exe_for_pid(pid)
         exe_by_pid[pid] = exe
-        _parent_name(pid)  # warm parent cache once per PID
         if exe and exe not in auth_by_path:
             auth_by_path[exe] = get_authenticode(exe, enqueue=True)
 

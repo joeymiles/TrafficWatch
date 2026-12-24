@@ -17,11 +17,14 @@ import ipaddress
 import json
 import os
 import re
+import ssl
 import threading
 import time
 from typing import Any
 from urllib.error import HTTPError, URLError
-from urllib.request import HTTPRedirectHandler, Request, build_opener, urlopen
+from urllib.request import HTTPRedirectHandler, HTTPSHandler, Request, build_opener, urlopen
+
+import certifi
 
 # --- VirusTotal stub (Phase B) ----------------------------------------------
 # VT upload/query blocked until owner GO. Do not set True or call VT APIs.
@@ -132,6 +135,7 @@ _last_refresh_ok: float | None = None
 _last_refresh_attempt: float | None = None
 _refreshing = False
 _started = False
+_tls: ssl.SSLContext | None = None
 
 
 def _ensure_dir() -> None:
@@ -207,16 +211,36 @@ def _read_capped(resp: Any, limit: int) -> tuple[str | None, str | None]:
         return raw.decode("latin-1", errors="replace"), None
 
 
+def _tls_context() -> ssl.SSLContext:
+    """Full certificate checks against this computer's roots plus certifi's.
+
+    Windows fetches some roots only when its own programs ask for them, so
+    Python cannot see them. URLhaus's issuer (SwissSign) is one of those.
+    """
+    global _tls
+    if _tls is None:
+        ctx = ssl.create_default_context()
+        ctx.load_verify_locations(cafile=certifi.where())
+        _tls = ctx
+    return _tls
+
+
+def _url_error(e: URLError) -> str:
+    if isinstance(e.reason, ssl.SSLCertVerificationError):
+        return "could not verify the site's security certificate"
+    return f"URL error: {e.reason}"
+
+
 def _fetch_text(url: str, limit: int = DEFAULT_MAX_BYTES) -> tuple[str | None, str | None]:
     """Return (text, error). Never raises."""
     try:
         req = Request(url, headers={"User-Agent": USER_AGENT, "Accept": "text/plain,*/*"})
-        with urlopen(req, timeout=FETCH_TIMEOUT) as resp:
+        with urlopen(req, timeout=FETCH_TIMEOUT, context=_tls_context()) as resp:
             return _read_capped(resp, limit)
     except HTTPError as e:
         return None, f"HTTP {e.code}"
     except URLError as e:
-        return None, f"URL error: {e.reason}"
+        return None, _url_error(e)
     except Exception as e:
         return None, str(e)
 
@@ -229,7 +253,7 @@ class _NoRedirect(HTTPRedirectHandler):
 
 
 def _open_keyed(req: Request) -> Any:
-    return build_opener(_NoRedirect).open(req, timeout=FETCH_TIMEOUT)
+    return build_opener(_NoRedirect, HTTPSHandler(context=_tls_context())).open(req, timeout=FETCH_TIMEOUT)
 
 
 def _fetch_keyed(src: dict[str, Any], key: str) -> tuple[str | None, str | None]:
@@ -257,7 +281,7 @@ def _fetch_keyed(src: dict[str, Any], key: str) -> tuple[str | None, str | None]
             return None, "abuse.ch did not accept the key"
         return None, f"HTTP {e.code}"
     except URLError as e:
-        return None, f"URL error: {e.reason}"
+        return None, _url_error(e)
     except ValueError:
         return None, "abuse.ch sent an unreadable reply"
     except Exception as e:
@@ -575,6 +599,9 @@ def refresh(*, force: bool = False) -> dict[str, Any]:
         with _lock:
             _refreshing = False
 
+    if abusech_key() not in (None, key):
+        return refresh(force=force)  # a key saved during this run has not been used yet
+
     out = status()
     out["results"] = results
     out["forced"] = force
@@ -584,7 +611,10 @@ def refresh(*, force: bool = False) -> dict[str, Any]:
 def status() -> dict[str, Any]:
     now = time.time()
     with _lock:
+        has_key = abusech_key() is not None
         for st in _source_status.values():
+            if has_key:
+                st["needs_key"] = False
             st["state"] = _age_state(st, now)
         return {
             "ok": True,
