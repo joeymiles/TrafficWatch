@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import os
 import sqlite3
 import subprocess
 import sys
@@ -375,3 +376,38 @@ def test_rule_script_checks_the_address_itself(tw, address):
         capture_output=True, text=True, timeout=60,
     )
     assert done.returncode != 0 and "invalid address" in done.stdout + done.stderr
+
+
+@pytest.mark.skipif(
+    sys.platform != "win32" or not os.environ.get("GITHUB_ACTIONS"),
+    reason="changes the real firewall, so only on a throwaway test machine",
+)
+def test_windows_really_ends_a_timed_block(tw):
+    import firewall
+
+    script = """
+$ErrorActionPreference = 'Stop'
+$rule = $args[0]; $ip = '203.0.113.9'; $task = "TrafficWatch-unblock-$ip"
+function Count-Rules { @(Get-NetFirewallRule -DisplayName "TrafficWatch-block-*-$ip" -ErrorAction SilentlyContinue).Count }
+& $rule -Action apply -RemoteAddress $ip -Minutes 60
+"after block: $(Count-Rules)"
+"addresses: $((Get-NetFirewallRule -DisplayName "TrafficWatch-block-out-$ip" | Get-NetFirewallAddressFilter).RemoteAddress)"
+Start-ScheduledTask -TaskName $task
+$until = (Get-Date).AddSeconds(60)
+while ((Count-Rules) -gt 0 -and (Get-Date) -lt $until) { Start-Sleep -Milliseconds 500 }
+"after timer: $(Count-Rules)"
+& $rule -Action apply -RemoteAddress $ip -Minutes 60
+& $rule -Action clear -RemoteAddress $ip
+"after undo: $(Count-Rules) $(@(Get-ScheduledTask -TaskName $task -ErrorAction SilentlyContinue).Count)"
+"""
+    path = os.path.join(os.path.dirname(firewall._HELPER), "check_block.ps1")
+    # The rule script ends with exit, so run it as its own command each time.
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(script.replace("& $rule", "powershell.exe -NoProfile -ExecutionPolicy Bypass -File $rule"))
+    done = subprocess.run(
+        ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", path, firewall._HELPER],
+        capture_output=True, text=True, timeout=170,
+    )
+    said = done.stdout + done.stderr
+    assert "after block: 2" in said and "addresses: 203.0.113.9" in said, said
+    assert "after timer: 0" in said and "after undo: 0 0" in said, said
