@@ -87,7 +87,8 @@ def test_an_address_reported_on_several_ports_or_lists_interrupts(al, intel):  #
     assert alert["level"] == "interrupt" and "malware used several ports there" in alert["why"]
     _put_fox(intel, _fox(port="8081"))
     _put_list(intel, "tor_exits", "8.8.4.4\n")
-    alert = al.process([row("b.exe", auth=SIGNED, intel=intel.match("8.8.4.4", port=443))], T0)["alerts"][0]
+    out = al.process([row("b.exe", auth=SIGNED, intel=intel.match("8.8.4.4", port=443))], T0)
+    alert = next(a for a in out["alerts"] if a["payload"]["process"] == "b.exe")
     assert alert["level"] == "interrupt" and "on more than one list" in alert["why"]
 
 
