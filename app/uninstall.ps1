@@ -161,6 +161,15 @@ function Stop-TrafficWatch {
   if (-not $DryRun) { Start-Sleep -Milliseconds 1500 }
 }
 
+function Remove-AiFiles {
+  # Where AI apps find TrafficWatch, and their keys, which are useless without it.
+  $dir = Join-Path $env:USERPROFILE '.trafficwatch'
+  if (-not (Test-Path -LiteralPath $dir)) { return }
+  Note "Remove $dir"
+  if (-not $DryRun) { try { Remove-Item -LiteralPath $dir -Recurse -Force -ErrorAction Stop } catch { Note ("  failed: {0}" -f $_.Exception.Message) } }
+  Note 'If you added the Claude Code plugin, remove it with: claude plugin uninstall trafficwatch@trafficwatch'
+}
+
 function Remove-UnblockTasks {
   # Each timed block leaves one small Windows task that ends it.
   foreach ($t in @(Get-ScheduledTask -TaskName 'TrafficWatch-unblock-*' -ErrorAction SilentlyContinue)) {
@@ -296,7 +305,7 @@ try {
 
   Note "TrafficWatch uninstall: $Root"
   # Each step is independent: a failure is reported and the rest still run.
-  foreach ($step in @('Stop-TrafficWatch', 'Remove-FirewallRules', 'Remove-UnblockTasks', 'Restore-SystemSettings', 'Remove-Shortcut')) {
+  foreach ($step in @('Stop-TrafficWatch', 'Remove-FirewallRules', 'Remove-UnblockTasks', 'Remove-AiFiles', 'Restore-SystemSettings', 'Remove-Shortcut')) {
     try { & $step } catch { Note ("{0} failed: {1}" -f $step, $_.Exception.Message) }
   }
   Remove-Dir $VenvDir 'Python environment (.venv)'
