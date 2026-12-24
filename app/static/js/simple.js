@@ -381,6 +381,7 @@
       el("p", "muted", "Run the lines for your app in a terminal, or paste them into its settings. For Grok Bot, paste the message into its chat. Then ask it: what is suspicious right now? A request appears here."));
     const q = (s) => '"' + s + '"';
     const lines = [
+      ["Claude Desktop", "Open the TrafficWatch .mcpb file from the download page, and choose Install."],
       ["Claude Code", "claude plugin marketplace add " + q(ai.folder) + "\nclaude plugin install trafficwatch@trafficwatch"],
       ["Codex and ChatGPT desktop", "codex mcp add trafficwatch -- " + q(ai.python) + " " + q(ai.script) + " mcp --name Codex"],
       ["Grok Bot", "On my local computer, run this command and tell me what is suspicious:"

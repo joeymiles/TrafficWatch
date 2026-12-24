@@ -1,6 +1,6 @@
 """Offline-first GeoIP lookup with local MMDB + JSON cache.
 
-Prefers DB-IP City Lite (free for personal / non-commercial use).
+Prefers DB-IP City Lite (CC BY 4.0, credited on the globe).
 Downloads once into ./data/ if missing. No API key required.
 """
 from __future__ import annotations

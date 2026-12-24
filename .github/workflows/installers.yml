@@ -52,3 +52,33 @@ jobs:
       - run: python3 packaging/build_linux.py
       - run: sudo apt-get update -q && sudo apt-get install -yq xvfb dbus
       - run: xvfb-run -a dbus-run-session python3 packaging/check_linux.py build/linux/*.deb
+      - name: Other systems the package is for
+        run: |
+          for system in debian:12 debian:13 ubuntu:26.04; do
+            echo "== $system"
+            docker run --rm -v "$PWD/build/linux:/deb:ro" "$system" sh -ec '
+              apt-get update -q >/dev/null
+              DEBIAN_FRONTEND=noninteractive apt-get install -yq --no-install-recommends /deb/traffic-watch_*_amd64.deb >/dev/null
+              cd /usr/lib/traffic-watch/app
+              PYTHONPATH=/usr/lib/traffic-watch/packages python3 -s -c "import app, desktop, webview, gi; gi.require_version(\"WebKit2\", \"4.1\")"
+              python3 --version
+              apt-get remove -yq traffic-watch >/dev/null
+              test ! -e /usr/lib/traffic-watch'
+          done
+
+  claude-desktop:
+    name: Claude Desktop extension
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: python3 packaging/build_claude_desktop.py
+      - name: It finds the copy that ran last, and answers
+        run: |
+          mkdir -p ~/.trafficwatch extension
+          which python3 > ~/.trafficwatch/python.txt
+          echo "$PWD/app/tw_ai.py" > ~/.trafficwatch/script.txt
+          unzip -q build/claude-desktop/TrafficWatch-*.mcpb -d extension
+          echo '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' | node extension/index.js | grep traffic_status
