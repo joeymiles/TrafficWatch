@@ -114,7 +114,7 @@
     } else {
       if (a.can_block) {
         row.append(button("Block for 1 hour", urgent ? "primary" : "", () =>
-          answer(a, "block", { minutes: 60 },
+          answer(a, "block", { minutes: 60, ip: a.payload.remote_ip },
             "Windows is asking for your permission. Choose Yes to block.",
             "Blocked " + a.payload.remote_ip + " for 1 hour.", "unblock")));
       }

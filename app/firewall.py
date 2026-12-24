@@ -10,6 +10,7 @@ params (never -Command with interpolated strings).
 """
 from __future__ import annotations
 
+import base64
 import ipaddress
 from datetime import datetime, timezone, timedelta
 import os
@@ -136,28 +137,83 @@ def _is_admin() -> bool:
         return False
 
 
-def _change(argv_tail: list[str]) -> dict[str, Any]:
+# Runs as administrator, so it is part of the program and never read from a
+# file: any program of this user could have changed a file while Windows was
+# asking for permission. It checks the address again and works out every name
+# itself. Modules load only from the Windows folder for the same reason.
+_RULE_SCRIPT = r"""
+$ErrorActionPreference = 'Stop'
+$home51 = Join-Path ([Environment]::GetFolderPath('System')) 'WindowsPowerShell\v1.0'
+$env:PSModulePath = Join-Path $home51 'Modules'
+$addr = $null
+if ($RemoteAddress -match '%' -or -not [System.Net.IPAddress]::TryParse($RemoteAddress, [ref]$addr)) { throw 'invalid address' }
+$ip = $addr.ToString()
+$safe = $ip.Replace(':', '_')
+if ($safe -notmatch '^[0-9a-fA-F._]+$') { throw 'invalid address' }
+$outName = "TrafficWatch-block-out-$safe"
+$inName = "TrafficWatch-block-in-$safe"
+$task = "TrafficWatch-unblock-$safe"
+foreach ($n in @($outName, $inName)) {
+    Get-NetFirewallRule -DisplayName $n -ErrorAction SilentlyContinue | Remove-NetFirewallRule
+}
+Get-ScheduledTask -TaskName $task -ErrorAction SilentlyContinue | Unregister-ScheduledTask -Confirm:$false
+if ($Action -eq 'clear') { Write-Output 'removed'; exit 0 }
+
+$desc = 'TrafficWatch one-click block (user confirmed)'
+if ($Minutes -gt 0) {
+    $until = (Get-Date).AddMinutes($Minutes)
+    $desc = 'TrafficWatch timed block; expires=' + $until.ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
+    # Windows ends the block, so it ends on time even if TrafficWatch is closed or
+    # the PC restarts. The command is fixed text and points at no file a user can edit.
+    $cmd = "Remove-NetFirewallRule -DisplayName '$outName','$inName' -ErrorAction SilentlyContinue"
+    $exe = Join-Path $home51 'powershell.exe'
+    $act = New-ScheduledTaskAction -Execute $exe -Argument ('-NoProfile -NonInteractive -WindowStyle Hidden -Command "' + $cmd + '"')
+    $trg = New-ScheduledTaskTrigger -Once -At $until
+    $trg.EndBoundary = $until.AddDays(30).ToString('yyyy-MM-ddTHH:mm:ss')
+    $set = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -DeleteExpiredTaskAfter (New-TimeSpan -Days 1)
+    $who = New-ScheduledTaskPrincipal -UserId 'SYSTEM' -LogonType ServiceAccount -RunLevel Highest
+    Register-ScheduledTask -TaskName $task -Action $act -Trigger $trg -Settings $set -Principal $who -Description 'Ends a timed TrafficWatch block.' -Force | Out-Null
+}
+New-NetFirewallRule -DisplayName $outName -Direction Outbound -Action Block -RemoteAddress $ip -Profile Any -Description $desc | Out-Null
+if (-not $OutboundOnly) {
+    New-NetFirewallRule -DisplayName $inName -Direction Inbound -Action Block -RemoteAddress $ip -Profile Any -Description $desc | Out-Null
+}
+Write-Output 'created'
+exit 0
+"""
+
+
+def _rule_command(action: str, ip: str, minutes: int = 0, outbound_only: bool = False) -> str:
+    """The whole elevated command, encoded. Only a checked address and numbers vary."""
+    ip = str(ipaddress.ip_address(ip))
+    head = (
+        f"$Action = '{'clear' if action == 'clear' else 'apply'}'; $RemoteAddress = '{ip}'; "
+        f"$Minutes = {int(minutes)}; $OutboundOnly = ${bool(outbound_only)}\n"
+    )
+    return base64.b64encode((head + _RULE_SCRIPT).encode("utf-16-le")).decode("ascii")
+
+
+def _change(action: str, ip: str, minutes: int = 0, outbound_only: bool = False) -> dict[str, Any]:
     """Run one firewall change. Windows asks the user for permission when needed.
 
-    Only the small rule script runs as administrator, never the app. Every
-    argument is either fixed text, a checked IP address or a number.
+    Only the small rule script runs as administrator, never the app.
     """
+    args = ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-EncodedCommand",
+            _rule_command(action, ip, minutes, outbound_only)]
     if _is_admin():
-        code, out, err = _run_helper(argv_tail, timeout=60.0)
-        return {"ok": code == 0, "error": (err or out or f"exit {code}")[:240]}
-    args = ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", f'"{_HELPER}"', *argv_tail]
-    quoted = ",".join("'" + a.replace("'", "''") + "'" for a in args)
-    script = (
-        "$ErrorActionPreference='Stop'; try { $p = Start-Process -FilePath "
-        "\"$env:SystemRoot\\System32\\WindowsPowerShell\\v1.0\\powershell.exe\" "
-        f"-Verb RunAs -WindowStyle Hidden -Wait -PassThru -ArgumentList {quoted}; exit $p.ExitCode }} "
-        "catch { if ($_.Exception.InnerException.NativeErrorCode -eq 1223 -or "
-        "$_.Exception.NativeErrorCode -eq 1223) { exit 223 }; [Console]::Error.WriteLine($_.Exception.Message); exit 1 }"
-    )
+        cmd = ["powershell.exe", *args]
+    else:
+        quoted = ",".join(f"'{a}'" for a in args)
+        cmd = ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", (
+            "$ErrorActionPreference='Stop'; try { $p = Start-Process -FilePath "
+            "(Join-Path ([Environment]::GetFolderPath('System')) 'WindowsPowerShell\\v1.0\\powershell.exe') "
+            f"-Verb RunAs -WindowStyle Hidden -Wait -PassThru -ArgumentList {quoted}; exit $p.ExitCode }} "
+            "catch { if ($_.Exception.InnerException.NativeErrorCode -eq 1223 -or "
+            "$_.Exception.NativeErrorCode -eq 1223) { exit 223 }; [Console]::Error.WriteLine($_.Exception.Message); exit 1 }"
+        )]
     try:
         done = subprocess.run(
-            ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", script],
-            capture_output=True, text=True, timeout=180, env=clean_ps51_env(),
+            cmd, capture_output=True, text=True, timeout=180, env=clean_ps51_env(),
             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
         )
     except subprocess.TimeoutExpired:
@@ -178,18 +234,14 @@ def block_ip(ip: str, *, also_inbound: bool = True, minutes: int | None = None) 
         return {"ok": False, "error": reason, "refused": True}
     ip = str(ipaddress.ip_address(ip.strip()))
     names = [rule_name_for_ip(ip, "out")] + ([rule_name_for_ip(ip, "in")] if also_inbound else [])
-    tail = ["-Action", "apply", "-RemoteAddress", ip]
     mins = None
     if minutes is not None:
         try:
             mins = max(1, min(int(minutes), 24 * 60))
         except (TypeError, ValueError):
             mins = TIMED_MINUTES_DEFAULT
-        tail += ["-Minutes", str(mins)]
-    if not also_inbound:
-        tail.append("-OutboundOnly")
     with _lock:
-        done = _change(tail)
+        done = _change("apply", ip, mins or 0, not also_inbound)
     if not done["ok"]:
         return done
     return {"ok": True, "ip": ip, "rules": names, "minutes": mins}
@@ -211,7 +263,7 @@ def unblock_ip(ip: str) -> dict[str, Any]:
     if listed.get("ok") and not found:
         return {"ok": False, "error": "no TrafficWatch rules found for that IP", "ip": ip, "missing": True}
     with _lock:
-        done = _change(["-Action", "clear", "-RemoteAddress", ip])
+        done = _change("clear", ip)
     return {"ok": True, "ip": ip, "removed": found} if done["ok"] else done
 
 

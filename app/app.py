@@ -1376,7 +1376,7 @@ def api_alerts_action(action: str):
     data = request.get_json(silent=True) or {}
     aid = str(data.get("id") or "")
     if action == "block":
-        return _block_for_alert(aid, data.get("minutes"))
+        return _block_for_alert(aid, data.get("ip"), data.get("minutes"))
     if action == "unblock":
         return _unblock_for_alert(aid)
     act = _ALERT_ACTIONS.get(action)
@@ -1388,17 +1388,19 @@ def api_alerts_action(action: str):
     return jsonify({"ok": True, "alert": alert, "overview": _fresh_overview()})
 
 
-def _block_for_alert(aid: str, minutes: Any):
+def _block_for_alert(aid: str, shown_ip: Any, minutes: Any):
     alert = alerts.get(aid)
     if alert is None or not alert["can_block"]:
         return jsonify({"ok": False, "error": "There is no address to block for this alert."}), 404
     minutes = minutes if isinstance(minutes, int) and 1 <= minutes <= 1440 else 60
     ip = str(alert["payload"].get("remote_ip"))
+    if ip != shown_ip:
+        return jsonify({"ok": False, "error": "This program has moved to another address. Check the details, then try again."}), 409
     result = firewall.block_ip(ip, minutes=minutes)
     if not result.get("ok"):
         return jsonify(result), 409 if result.get("cancelled") else 400
     history.record_event("firewall_block", {"ip": ip, "rules": result.get("rules")})
-    alert = alerts.mark_blocked(aid, minutes)
+    alert = alerts.mark_blocked(aid, ip, minutes)
     return jsonify({"ok": True, "ip": ip, "minutes": minutes, "alert": alert, "overview": _fresh_overview()})
 
 
@@ -1406,7 +1408,9 @@ def _unblock_for_alert(aid: str):
     alert = alerts.get(aid)
     if alert is None:
         return jsonify({"ok": False, "error": "That alert is no longer here."}), 404
-    ip = str(alert["payload"].get("remote_ip"))
+    ip = str(alert["payload"].get("blocked_ip") or "")
+    if not ip:
+        return jsonify({"ok": False, "error": "There is no block to undo for this alert."}), 409
     result = firewall.unblock_ip(ip)
     if not result.get("ok") and not result.get("missing"):  # missing: the block already ended
         return jsonify(result), 409 if result.get("cancelled") else 400
