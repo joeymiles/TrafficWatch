@@ -337,7 +337,7 @@ def backing(row: dict[str, Any], signs: dict[str, dict[str, Any]]) -> list[str]:
         found.append("ports")
     if row.get("remote_port") not in SHARED_PORTS:
         found.append("port_kind")
-    if _low(row.get("process")) in program_names.BORROWED_TOOLS:
+    if program_names.is_any(row, program_names.BORROWED_TOOLS):
         found.append("tool")
     if len(intel.get("lists") or []) > 1:
         found.append("lists")
