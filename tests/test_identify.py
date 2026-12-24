@@ -276,6 +276,9 @@ def test_a_trusted_network_is_remembered_after_a_restart(router, tmp_path):
 
 
 def test_a_stand_in_that_comes_back_is_reported_until_the_user_knows_it(router, al):  # noqa: F811
+    def know(alert):
+        return al.mark_known(alert["id"], alert["payload"]["signal_digest"])
+
     def told():
         machine = {"process": "(system)", "exe": "(system)", "pid": 0, "direction": "system"}
         for sign in router.run(60):
@@ -287,7 +290,7 @@ def test_a_stand_in_that_comes_back_is_reported_until_the_user_knows_it(router, 
     router.mac = OTHER
     first = told()
     assert len(first) == 1
-    al.mark_known(first[0]["id"])
+    know(first[0])
     router.mac = HOME
     assert told() == []
     router.mac = OTHER
@@ -298,6 +301,29 @@ def test_a_stand_in_that_comes_back_is_reported_until_the_user_knows_it(router, 
     told()
     router.mac = OTHER
     assert third[-8:] in told()[0]["payload"]["signal_detail"]
+    with pytest.raises(al.Changed):
+        know(first[0])  # the screen still showed the one before
+
+
+def _machine(net, mac, taken=False):
+    import router_check
+
+    sign = router_check._sign(net, mac, taken, "")
+    return {"process": "(system)", "exe": "(system)", "pid": 0, "direction": "system", "signals": [sign]}
+
+
+def test_knowing_a_router_covers_one_network_and_one_level(al, tw):  # noqa: F811
+    a = al.process([_machine("home", OTHER)], T0)["alerts"][0]
+    al.mark_known(a["id"], a["payload"]["signal_digest"])
+    assert al.process([_machine("home", OTHER)], T0 + 9)["state"] == "clear"
+    assert al.process([_machine("home", OTHER, taken=True)], T0 + 20)["state"] == "act"
+    a = al.open_alerts(T0 + 20)[0]
+    al.mark_known(a["id"], a["payload"]["signal_digest"])
+    assert al.process([_machine("home", OTHER, taken=True)], T0 + 30)["state"] == "clear"
+    assert al.process([_machine("cafe", OTHER)], T0 + 40)["state"] != "clear"
+    a = al.process([_machine(None, OTHER)], T0 + 50)["alerts"][0]
+    al.mark_known(a["id"], a["payload"].get("signal_digest"))
+    assert al.process([_machine(None, OTHER)], T0 + 60)["state"] != "clear"
 
 
 def test_reading_the_router_works_on_this_system(tw):

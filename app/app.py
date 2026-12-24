@@ -1389,7 +1389,10 @@ def api_alerts_action(action: str):
     act = _ALERT_ACTIONS.get(action)
     if act is None:
         return jsonify({"ok": False, "error": "unknown action"}), 404
-    alert = act(aid) if aid else None
+    try:
+        alert = None if not aid else act(aid, data.get("digest")) if act is alerts.mark_known else act(aid)
+    except alerts.Changed:
+        return jsonify({"ok": False, "error": "This changed while you were looking. Check it again, then answer."}), 409
     if alert is None:
         return jsonify({"ok": False, "error": "That alert is no longer here."}), 404
     return jsonify({"ok": True, "alert": alert, "overview": _fresh_overview()})

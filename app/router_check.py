@@ -159,14 +159,15 @@ def _remember(net: str, mac: str) -> None:
 
 # --- The check ------------------------------------------------------------
 
-def _sign(mac: str, taken: bool, detail: str) -> dict[str, Any]:
+def _sign(net: str | None, mac: str, taken: bool, detail: str) -> dict[str, Any]:
     return {
         "id": "router_changed",
         "label": "router changed",
         # The new address already belonged to another device here: that is how a stand-in looks.
         "severity": "high" if taken else "medium",
         "detail": detail,
-        "digest": hashlib.sha256(mac.encode()).hexdigest()[:16],
+        # Knowing a router on one network says nothing about another network, or an unknown one.
+        "digest": _print_of(net, mac) if net else None,
     }
 
 
@@ -217,7 +218,7 @@ def check(ctx: dict[str, Any], now: float | None = None) -> dict[str, Any] | Non
             if not kept:
                 _remember(_net, found.mac)  # the first one seen on a network the user trusts
             elif _print_of(_net, found.mac) not in kept:
-                return _sign(found.mac, False, f"router address now ends in {_end(found.mac)}, new on this trusted network")
+                return _sign(_net, found.mac, False, f"router address now ends in {_end(found.mac)}, new on this trusted network")
             return None
 
         if found.mac == _told:
@@ -239,7 +240,7 @@ def check(ctx: dict[str, Any], now: float | None = None) -> dict[str, Any] | Non
         detail = f"router address was {_end(before)}, now {_end(found.mac)}"
         if taken:
             detail += f", which was {_others[found.mac]} before"
-        return _sign(found.mac, taken, detail)
+        return _sign(_net, found.mac, taken, detail)
 
 
 def attach(rows: list[dict[str, Any]], ctx: dict[str, Any]) -> list[dict[str, Any]]:

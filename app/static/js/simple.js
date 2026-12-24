@@ -121,7 +121,7 @@
             "Blocked " + a.payload.remote_ip + " for 1 hour.", "unblock")));
       }
       row.append(button("I know this", "", () =>
-        answer(a, "known", null, "Saving...", "Saved. You will not be told about this again.", "reopen")));
+        answer(a, "known", { digest: (a.payload || {}).signal_digest }, "Saving...", "Saved. You will not be told about this again.", "reopen")));
       const open = openDetails.has(a.id);
       const more = button(open ? "Hide details" : "Details", "ghost", () => {
         if (open) openDetails.delete(a.id); else openDetails.add(a.id);
