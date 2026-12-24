@@ -1,10 +1,10 @@
-"""Windows DNS-Client visibility (Phase C + Tier 1 phase-1).
+"""Windows DNS-Client visibility.
 
 Prefer the elevated helper stream (process-linked queries) when connected.
 Fall back to a throttled 20s Get-WinEvent poll when the helper is down.
 Without admin / helper / channel access, degrades: status limited, never crashes.
 
-Phase-1 signals (in-memory, no extra deps): per-process NXDOMAIN bursts and
+Signals (in-memory, no extra deps): per-process NXDOMAIN bursts and
 unique-name rate. TCP "connected to IP never resolved" is parked (hook only).
 """
 from __future__ import annotations
@@ -220,13 +220,13 @@ def ingest_helper_events(events: list[dict[str, Any]]) -> int:
 
 
 def resolved_ips() -> set[str]:
-    """Phase-2 hook: IPs observed in DNS results (in-memory)."""
+    """IPs observed in DNS results (in-memory)."""
     with _lock:
         return set(_state.get("resolved_ips") or [])
 
 
 def ip_never_resolved(ip: str) -> bool:
-    """Phase-2 hook (not wired to TCP). True if live DNS has never seen this IP."""
+    """Not wired to TCP. True if live DNS has never seen this IP."""
     raw = (ip or "").strip()
     if not raw:
         return False

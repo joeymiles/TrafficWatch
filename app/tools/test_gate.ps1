@@ -1,5 +1,5 @@
-# Shared TrafficWatch TEST-PORT gate (Claude + Prototype).
-# Thin wrapper around tools/test_gate.py so both agents share one implementation.
+# Shared TrafficWatch TEST-PORT gate.
+# Thin wrapper around tools/test_gate.py.
 #
 # Rules (see test_gate.py):
 #   1. ANY HTTP answer from the test port (incl. 401/403) = in use. /api/health

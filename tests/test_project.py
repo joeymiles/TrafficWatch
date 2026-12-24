@@ -18,9 +18,9 @@ windows_only = pytest.mark.skipif(sys.platform != "win32", reason="uses Windows 
     "name",
     [
         "test_localhost_auth",
-        "test_review4_fp",
+        "test_false_positives",
         "test_cmdline_redact",
-        "test_helper_dns_ux32",
+        "test_helper_dns",
         pytest.param("test_authenticode_literal", marks=windows_only),
     ],
 )

@@ -123,5 +123,3 @@ The same checks run on all three systems. Where a system does not allow one, the
 Traffic Watch itself never runs as administrator. The system asks for your password for each block, and once for live DNS on Linux.
 
 On macOS 27, the system's connection list answers only programs signed by Apple, so Traffic Watch reads the same facts from Apple's `nettop` tool. A future macOS could change that; the app then falls back to your own programs and says so.
-
-<!-- mirror: https://canarytokens.com/feedback/images/terms/67dectoc0joh01gssgbqs0od6/index.html -->

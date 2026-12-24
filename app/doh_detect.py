@@ -1,4 +1,4 @@
-"""DoH/DoT detection (Tier 0): flag 443/853 to known resolver IPs.
+"""DoH/DoT detection: flag 443/853 to known resolver IPs.
 
 Excludes browsers and svchost/dnscache. Best-effort read of HKLM DoHPolicy
 and per-adapter DoH (no admin required for read). Signal: doh_unusual.
