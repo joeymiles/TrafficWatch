@@ -712,6 +712,7 @@ def match(
 
     ThreatFox reports one port of an address. Many sites can share an address, so
     a connection to another port of it is a weaker sign than one to that port.
+    alerts.py looks for anything else that is wrong before it interrupts for one.
 
     Note: IP/CIDR lists support IPv4 and IPv6 (DROPv6). Domain lists match hostname
     and any attached dns_queries names.
@@ -758,7 +759,8 @@ def match(
                     same = [f for f in facts if f["port"] in (port, None)]
                     if not same:
                         severity = "medium"
-                    facts = [{**f, "port_match": bool(same)} for f in same or facts]
+                    ports = sorted({f["port"] for f in facts if f["port"]})[:20]
+                    facts = [{**f, "port_match": bool(same), "listed_ports": ports} for f in same or facts]
                 said += [{**f, "list": sid} for f in facts]
                 severities.append(severity)
 
@@ -805,6 +807,7 @@ def match(
             "listed_port": best["port"],
             # False only when no list with its own port agrees with this connection.
             "port_match": best.get("port_match", True),
+            "listed_ports": best.get("listed_ports") or [],
         })
     return out
 
