@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.7.3
+
+- A program that is named like a browser, or like a system program that looks up addresses, no longer skips some checks when it has no known maker. A browser that nobody signed can now get an entry for its address lookups. These entries never interrupt you.
+
 ## 1.7.2
 
 - On Linux, a program could call itself after a system program or a browser, and some alerts then left it alone. Now its file has to match the name. On macOS, a system name also counts only when Apple signed the program.

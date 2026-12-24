@@ -46,6 +46,11 @@ SYSTEM_LISTENERS = frozenset({
     "networkmanager", "cupsd", "cups-browsed", "chronyd", "dhclient",
 })
 
+# Real ones can come without a maker. On Windows, the parts of the system never do.
+MAY_BE_UNSIGNED = BROWSERS if unix_sockets.WINDOWS else BROWSERS | DNS_CLIENTS
+# Answers of a signature check that settle it: no known maker.
+NO_MAKER = frozenset({"notsigned", "hashmismatch", "nottrusted"})
+
 
 def trusted_name(row: dict[str, Any]) -> str:
     """The name to use before a rule leaves a program alone. Empty when nothing vouches for one.
@@ -69,5 +74,32 @@ def _low(name: Any) -> str:
     return str(name or "").strip().lower()
 
 
+def has_no_maker(row: dict[str, Any]) -> bool:
+    """No known maker stands behind the file. Not checked yet, or a check that failed, is no answer."""
+    auth = row.get("authenticode") or {}
+    status = _low(auth.get("status"))
+    if auth.get("signed") is True:
+        return False
+    if status == "skipped":
+        return True  # a cloud folder is never checked, and anyone can pick one to run from
+    # Windows says "unknown error" both for a maker it does not accept and for a file it could not
+    # read. Only the first comes with a name, which can be empty.
+    return status in NO_MAKER or (status == "unknownerror" and auth.get("publisher") is not None)
+
+
 def is_browser(row: dict[str, Any]) -> bool:
-    return trusted_name(row) in BROWSERS
+    return trusted_name(row) in BROWSERS and not has_no_maker(row)
+
+
+def is_dns_client(row: dict[str, Any]) -> bool:
+    return trusted_name(row) in DNS_CLIENTS and not has_no_maker(row)
+
+
+def quiet_severity(row: dict[str, Any], names: frozenset[str]) -> str:
+    """Low for what may be a real browser that nobody signed. It gets an entry, and never more.
+
+    A file that was changed after it was signed, or whose maker Windows refuses, is no such browser.
+    """
+    status = _low((row.get("authenticode") or {}).get("status"))
+    refused = status == "hashmismatch" or (status == "nottrusted" and unix_sockets.WINDOWS)
+    return "low" if trusted_name(row) in names and not refused else "medium"
