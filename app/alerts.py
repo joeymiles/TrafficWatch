@@ -241,7 +241,7 @@ def signature(auth: dict[str, Any] | None) -> str:
     status = _low(auth.get("status"))
     if auth.get("signed") is True:
         return "signed"
-    if status in ("notsigned", "hashmismatch", "nottrusted"):
+    if status in program_names.NO_MAKER:
         return "unsigned"
     return "pending" if status in ("pending", "checking") else "unknown"
 
@@ -264,6 +264,10 @@ def is_trusted(row: dict[str, Any]) -> bool:
 
 # --- Levels ---------------------------------------------------------------
 
+# Low: the program is named like a browser, but has no known maker. That is worth an entry, never more.
+QUIET_WHEN_LOW = ("dns_burst", "doh_unusual")
+
+
 def strong_group(sign: str, severity: str, sig: str) -> str | None:
     """The independent kind of evidence a sign gives, or None when it is weak alone."""
     if sign == "combined_threat":
@@ -278,6 +282,8 @@ def strong_group(sign: str, severity: str, sig: str) -> str | None:
         return None if sig == "signed" else "pattern"
     if sign == "exfil_ish":
         return "upload"
+    if sign in QUIET_WHEN_LOW and severity == "low":
+        return None
     if sign == "dns_burst":
         return "lookups"
     if sign == "dns_rare":
@@ -306,6 +312,8 @@ def sign_level(sign: str, severity: str, row: dict[str, Any], detail: str = "") 
     if sign == "new_listener":
         local = _low(row.get("local_ip")) in ("127.0.0.1", "::1", "localhost")
         return "review" if severity == "high" and not local and sig in ("unsigned", "unknown") else "record"
+    if sign in QUIET_WHEN_LOW and severity == "low":
+        return "record" if sig == "signed" else "review"
     if strong_group(sign, severity, sig):
         return "review"
     return "record"
