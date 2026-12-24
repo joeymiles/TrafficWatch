@@ -14,7 +14,6 @@ import time
 
 import psutil
 
-import paths
 import sysmon
 
 PATH_TTL_SEC = 60.0
