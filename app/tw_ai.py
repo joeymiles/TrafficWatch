@@ -400,8 +400,9 @@ def _start(*names: str) -> int:
 
 
 def open_app() -> int:
-    if paths.INSTALLED and os.name == "nt":
-        subprocess.Popen([os.path.join(ROOT, "python", "pythonw.exe"), os.path.join(APP_DIR, "desktop.py")], cwd=APP_DIR)
+    if paths.INSTALLED:
+        subprocess.Popen(paths.open_command(), cwd=APP_DIR, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                         stderr=subprocess.DEVNULL, start_new_session=True)
     else:
         _start("start.ps1" if os.name == "nt" else "start.sh")
     for _ in range(60):
@@ -416,14 +417,15 @@ def open_app() -> int:
 
 
 def uninstall() -> int:
-    if os.name != "nt":
+    if os.name != "nt" and not paths.INSTALLED:
         print("To remove Traffic Watch: quit it, then delete these two folders:")
         print(f"  {ROOT}")
         print(f"  {os.path.dirname(KEY_DIR)}")
         return 0
     print("The Traffic Watch uninstaller is opening. It asks before it removes anything.")
     if paths.INSTALLED:
-        subprocess.Popen([paths.UNINSTALLER], cwd=os.path.dirname(ROOT))
+        subprocess.Popen(paths.uninstall_command(), cwd=os.path.expanduser("~"), stdin=subprocess.DEVNULL,
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
         return 0
     return _start("app", "uninstall.ps1")
 

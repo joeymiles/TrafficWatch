@@ -29,4 +29,21 @@ def _data_dir(installed: bool) -> str:
 
 INSTALLED = os.path.isfile(os.path.join(APP_DIR, "installed"))
 DATA_DIR = _data_dir(INSTALLED)
+
 UNINSTALLER = os.path.join(ROOT, "unins000.exe")  # made by the Windows installer
+
+
+def open_command() -> list[str]:
+    """Opens an installed copy."""
+    if os.name == "nt":
+        return [os.path.join(ROOT, "python", "pythonw.exe"), os.path.join(APP_DIR, "desktop.py")]
+    if sys.platform == "darwin":
+        return ["/usr/bin/open", os.path.dirname(os.path.dirname(ROOT))]
+    return ["/usr/bin/traffic-watch"]
+
+
+def uninstall_command() -> list[str]:
+    """Starts the uninstaller of an installed copy, which asks first."""
+    if os.name == "nt":
+        return [UNINSTALLER]
+    return [sys.executable, os.path.join(APP_DIR, "uninstall_unix.py")]
