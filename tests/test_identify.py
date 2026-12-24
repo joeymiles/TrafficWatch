@@ -303,6 +303,9 @@ def test_a_stand_in_that_comes_back_is_reported_until_the_user_knows_it(router, 
     assert third[-8:] in told()[0]["payload"]["signal_detail"]
     with pytest.raises(al.Changed):
         know(first[0])  # the screen still showed the one before
+    with pytest.raises(al.Changed):
+        al.mute(first[0]["id"], first[0]["shown"])
+    assert not al.rules()["mute"]
 
 
 def _machine(net, mac, taken=False):
