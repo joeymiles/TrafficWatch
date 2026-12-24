@@ -101,8 +101,8 @@ The same checks run on all three systems. Where a system does not allow one, the
 | Block an address | Windows Firewall | pf, until a restart | nftables, until a restart (needs `nftables` and `pkexec`) |
 | Live address lookups | yes | no | where systemd-resolved does them, without the program's name |
 | Changed DNS, proxy, hosts file or firewall | yes | yes | yes |
-| Another device posing as the router | yes | no, macOS hides the router's hardware address | yes |
+| Another device posing as the router | yes | in the signed app | yes |
 
 Traffic Watch itself never runs as administrator. The system asks for your password for each block, and once for live DNS on Linux.
 
-On macOS 27, the system's connection list answers only programs signed by Apple, so Traffic Watch reads the same facts from Apple's `nettop` tool. A future macOS could change that; the app then falls back to your own programs and says so.
+macOS 27 gives its connection list and the identity of your router only to signed programs. The Mac app from the Releases page is signed and sees both. A copy that runs from source reads its connections from Apple's `nettop` tool instead, and cannot warn when another device takes the router's place.

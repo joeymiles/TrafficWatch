@@ -2,8 +2,8 @@
 
 macOS: psutil may only look at this user's own programs there. netstat lists
 every socket with its process and byte counts, but since macOS 27 it answers
-only when a program signed by Apple started it. nettop, Apple's own tool to show
-connections, still answers everyone.
+only when a signed program started it, such as the released Traffic Watch app.
+nettop, Apple's own tool to show connections, still answers everyone.
 Linux: psutil lists every socket, but hides which process owns those of other
 users. ss adds the service behind them, and byte counts.
 """
