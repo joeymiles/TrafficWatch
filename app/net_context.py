@@ -40,10 +40,12 @@ _last_fp: str | None = None
 _trust: dict[str, str] = {}  # name_hash -> trusted|untrusted
 _initialized = False
 _POLL_MIN = 15.0
-_FULL_LOOK_SEC = 300.0  # sooner when a link or address changes
+_FULL_LOOK_SEC = 120.0  # sooner when a link or address changes
 _busy = False
+_failed = False
 _changed_waiting = False
-_last_links: tuple | None = None
+_look_links: tuple | None = None  # links when the running look started
+_seen_links: tuple | None = None  # links at the last look that worked
 _last_poll = 0.0
 
 
@@ -265,7 +267,7 @@ def _ui_view(raw: dict[str, Any]) -> dict[str, Any]:
 
 def poll(*, force: bool = False) -> tuple[dict[str, Any], bool]:
     """Return (ui_context, changed). Throttled."""
-    global _last, _last_fp, _last_poll
+    global _last, _last_fp, _last_poll, _failed
     init()
     now = time.time()
     with _lock:
@@ -276,6 +278,7 @@ def poll(*, force: bool = False) -> tuple[dict[str, Any], bool]:
         # A slow or failed look is not a network change; keep the last good one.
         with _lock:
             _last_poll = now
+            _failed = True
             return dict(_last) or _ui_view(raw), False
     ui = _ui_view(raw)
     fp = _fingerprint(raw)
@@ -285,6 +288,7 @@ def poll(*, force: bool = False) -> tuple[dict[str, Any], bool]:
             changed = True
         _last_fp = fp
         _last = ui
+        _failed = False
         _last_poll = now
     ui["changed"] = changed
     ui["fp"] = fp
@@ -307,10 +311,12 @@ def _links() -> tuple:
 
 
 def _look() -> None:
-    global _busy, _changed_waiting
+    global _busy, _changed_waiting, _seen_links
     try:
         _, changed = poll(force=True)
         with _lock:
+            if not _failed:
+                _seen_links = _look_links  # a failed look is tried again after _POLL_MIN
             _changed_waiting = _changed_waiting or changed
     except Exception as exc:
         print(f"  Net context: check failed: {type(exc).__name__}", flush=True)
@@ -321,18 +327,22 @@ def _look() -> None:
 
 def poll_soon() -> tuple[dict[str, Any], bool]:
     """Last known context, at once. A full look starts PowerShell, so it runs aside."""
-    global _busy, _changed_waiting, _last_links
+    global _busy, _changed_waiting, _look_links
     init()
     links = _links()
     now = time.time()
     with _lock:
-        due = links != _last_links or now - _last_poll >= _FULL_LOOK_SEC
+        moved = links != _seen_links
+        due = moved or now - _last_poll >= _FULL_LOOK_SEC
         start = due and not _busy and now - _last_poll >= _POLL_MIN
         if start:
             _busy = True
-            _last_links = links
+            _look_links = links
         changed, _changed_waiting = _changed_waiting, False
         ctx = dict(_last or {})
+        if moved and _seen_links is not None:
+            # Never vouch for a network that has not been looked at yet.
+            ctx.update(trust=None, stale=True)
     if start:
         threading.Thread(target=_look, name="tw-net-context", daemon=True).start()
     ctx["changed"] = changed

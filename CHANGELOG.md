@@ -1,5 +1,27 @@
 # Changelog
 
+## 1.2.0
+
+### Clear alerts
+- Three levels. Only a match on a high-confidence threat list, or two or more independent warning signs from one program, interrupts you. One sign is a quiet entry to look at when you have time. Routine things are only recorded.
+- Each alert says in one sentence what happened and why it matters, and has a verdict: expected, suspicious or unsure.
+- System notifications for alerts that interrupt, at most one per program per hour.
+- "I know this" and blocks can be undone. A handled alert comes back only if it gets worse, or goes on after a block ends.
+- Alerts, trusted programs and mutes are kept by the background service, so they are recorded with the window closed. Your history, trusted programs and mutes carry over.
+
+### Simple first screen
+- TrafficWatch opens on one answer: is anything wrong? The globe, filters and lists are under **Advanced**.
+- Closing the window keeps TrafficWatch watching from its icon near the clock (Windows). Turn that off under **Advanced > Settings**. **Quit** stops it.
+
+### Blocking (Windows)
+- Blocking now asks Windows for permission. Before, it failed unless TrafficWatch itself ran as administrator.
+- Windows ends a timed block by itself, even if TrafficWatch is closed or the PC restarts.
+
+### Faster
+- Each background check uses about a tenth of the processor time it did.
+- The globe draws at most 30 times a second, and not at all when it is not on screen.
+- A slow or failed look at network settings is no longer reported as a change.
+
 ## 1.1.0
 
 ### Security

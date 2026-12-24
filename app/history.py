@@ -37,7 +37,6 @@ _pending_procs: dict[str, tuple[int | None, float, float]] = {}  # path -> (pid,
 _pending_remotes: dict[tuple[str, int | None], tuple[float, float, int]] = {}  # -> (first, last, delta)
 _pending_listens: dict[tuple[int, int | None], float] = {}  # -> first_ts
 _pending_events: list[tuple[float, str, str]] = []
-_pending_alerts: dict[str, tuple[float, float, int, str, str]] = {}  # id -> (first, last, count, state, payload)
 _flush_count = 0
 _prune_counter = 0
 
@@ -298,7 +297,7 @@ def prune_old(days: float | None = None) -> int:
         # Drop proc rows not seen in retention window
         cur5 = c.execute("DELETE FROM baseline_proc WHERE last_ts < ?", (cutoff,))
         n5 = cur5.rowcount if cur5.rowcount is not None else 0
-        cur6 = c.execute("DELETE FROM alerts WHERE last_seen < ?", (cutoff,))
+        cur6 = c.execute("DELETE FROM alerts WHERE last_seen < ? AND state NOT IN ('ack', 'muted')", (cutoff,))
         n6 = cur6.rowcount if cur6.rowcount is not None else 0
         c.commit()
     return int(n) + int(n2) + int(n3) + int(n4) + int(n5) + int(n6)
@@ -313,13 +312,11 @@ def flush(max_events: int = 200) -> int:
         remotes = dict(_pending_remotes)
         listens = dict(_pending_listens)
         events = _pending_events[:max_events]
-        alerts = dict(_pending_alerts)
         _pending_procs.clear()
         _pending_remotes.clear()
         _pending_listens.clear()
         del _pending_events[: len(events)]
-        _pending_alerts.clear()
-    if not (procs or remotes or listens or events or alerts):
+    if not (procs or remotes or listens or events):
         return 0
     n = 0
     try:
@@ -368,24 +365,6 @@ def flush(max_events: int = 200) -> int:
                     events,
                 )
                 n += len(events)
-            if alerts:
-                c.executemany(
-                    """
-                    INSERT INTO alerts(id, first_seen, last_seen, count, state, payload)
-                    VALUES (?, ?, ?, ?, ?, ?)
-                    ON CONFLICT(id) DO UPDATE SET
-                        first_seen=MIN(alerts.first_seen, excluded.first_seen),
-                        last_seen=excluded.last_seen,
-                        count=excluded.count,
-                        state=excluded.state,
-                        payload=excluded.payload
-                    """,
-                    [
-                        (aid, first, last, count, state, payload)
-                        for aid, (first, last, count, state, payload) in alerts.items()
-                    ],
-                )
-                n += len(alerts)
             c.commit()
             _flush_count += 1
             if _flush_count % 40 == 0:  # ~once per minute at 1.5s poll
@@ -402,119 +381,8 @@ def flush(max_events: int = 200) -> int:
             for k, v in listens.items():
                 _pending_listens.setdefault(k, v)
             _pending_events[0:0] = events
-            for k, v in alerts.items():
-                _pending_alerts.setdefault(k, v)
         return 0
     return n
-
-
-
-def upsert_alert(
-    alert_id: str,
-    *,
-    first_seen: float | None = None,
-    last_seen: float | None = None,
-    count: int = 1,
-    state: str = "active",
-    payload: dict[str, Any] | None = None,
-) -> None:
-    """Queue alert upsert for history.sqlite (id is stable client identity)."""
-    if not alert_id:
-        return
-    init()
-    now = time.time()
-    first = float(first_seen if first_seen is not None else now)
-    last = float(last_seen if last_seen is not None else now)
-    st = state if state in ("active", "stale", "ack", "muted") else "active"
-    blob = json.dumps(_sanitize_payload(payload or {}) if isinstance(payload, dict) else {}, separators=(",", ":"))
-    with _lock:
-        prev = _pending_alerts.get(alert_id)
-        if prev:
-            first = min(prev[0], first)
-            count = max(int(count), int(prev[2]))
-        _pending_alerts[alert_id] = (first, last, int(count), st, blob)
-
-
-def set_alert_state(alert_id: str, state: str) -> bool:
-    """Set alert state immediately (ack/muted) and queue flush."""
-    if not alert_id:
-        return False
-    init()
-    st = state if state in ("active", "stale", "ack", "muted") else "ack"
-    now = time.time()
-    with _lock:
-        c = _connect()
-        row = c.execute(
-            "SELECT first_seen, last_seen, count, payload FROM alerts WHERE id=?",
-            (alert_id,),
-        ).fetchone()
-        if row:
-            first, last, count, payload = (
-                float(row["first_seen"]),
-                float(row["last_seen"]),
-                int(row["count"]),
-                row["payload"] or "{}",
-            )
-        else:
-            pend = _pending_alerts.get(alert_id)
-            if not pend:
-                return False
-            first, last, count, _, payload = pend
-        _pending_alerts[alert_id] = (first, last, count, st, payload if isinstance(payload, str) else json.dumps(payload or {}))
-        # Also write immediately for UX reliability
-        c.execute(
-            """
-            INSERT INTO alerts(id, first_seen, last_seen, count, state, payload)
-            VALUES (?, ?, ?, ?, ?, ?)
-            ON CONFLICT(id) DO UPDATE SET
-                last_seen=excluded.last_seen,
-                count=excluded.count,
-                state=excluded.state,
-                payload=excluded.payload
-            """,
-            (alert_id, first, last, count, st, payload if isinstance(payload, str) else json.dumps(payload or {})),
-        )
-        c.commit()
-        _pending_alerts.pop(alert_id, None)
-    return True
-
-
-def list_alerts(*, include_terminal: bool = False, max_age_sec: float = 86400.0) -> list[dict[str, Any]]:
-    """Return persisted alerts for client seed (newest last_seen first)."""
-    init()
-    cutoff = time.time() - float(max_age_sec)
-    with _lock:
-        c = _connect()
-        if include_terminal:
-            rows = c.execute(
-                "SELECT id, first_seen, last_seen, count, state, payload FROM alerts "
-                "WHERE last_seen >= ? ORDER BY last_seen DESC LIMIT 500",
-                (cutoff,),
-            ).fetchall()
-        else:
-            rows = c.execute(
-                "SELECT id, first_seen, last_seen, count, state, payload FROM alerts "
-                "WHERE last_seen >= ? AND state IN ('active','stale') "
-                "ORDER BY last_seen DESC LIMIT 500",
-                (cutoff,),
-            ).fetchall()
-    out: list[dict[str, Any]] = []
-    for row in rows:
-        try:
-            payload = json.loads(row["payload"] or "{}")
-        except Exception:
-            payload = {}
-        out.append(
-            {
-                "id": row["id"],
-                "first_seen": float(row["first_seen"]),
-                "last_seen": float(row["last_seen"]),
-                "count": int(row["count"]),
-                "state": row["state"],
-                "payload": payload,
-            }
-        )
-    return out
 
 
 def prune_alerts(max_age_sec: float = 14 * 86400.0) -> int:
@@ -522,7 +390,7 @@ def prune_alerts(max_age_sec: float = 14 * 86400.0) -> int:
     cutoff = time.time() - float(max_age_sec)
     with _lock:
         c = _connect()
-        cur = c.execute("DELETE FROM alerts WHERE last_seen < ?", (cutoff,))
+        cur = c.execute("DELETE FROM alerts WHERE last_seen < ? AND state NOT IN ('ack', 'muted')", (cutoff,))
         c.commit()
         return int(cur.rowcount or 0)
 
@@ -828,7 +696,6 @@ def clear_all() -> dict[str, Any]:
         _pending_remotes.clear()
         _pending_listens.clear()
         _pending_events.clear()
-        _pending_alerts.clear()
     return {"ok": True, "cleared": True}
 
 

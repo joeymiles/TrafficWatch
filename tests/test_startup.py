@@ -23,24 +23,46 @@ FAKE_WINDOW = textwrap.dedent(
     """
     import http.cookiejar, sys, types, urllib.request
 
-    class Hook:
+    class Hook(list):
         def __iadd__(self, fn):
+            self.append(fn)
             return self
 
     def create_window(title, url, **kw):
         jar = urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar())
         page = urllib.request.build_opener(jar).open(url, timeout=20)
         print("WINDOW", page.status, "TrafficWatch" in page.read().decode(), flush=True)
-        return types.SimpleNamespace(events=types.SimpleNamespace(closing=Hook(), minimized=Hook()))
+        names = ("closing", "minimized", "maximized", "restored")
+        window.events = types.SimpleNamespace(**{n: Hook() for n in names})
+        return window
+
+    window = types.SimpleNamespace(
+        hide=lambda: print("HIDDEN", flush=True), evaluate_js=lambda js: None,
+        show=lambda: None, destroy=lambda: None,
+    )
+
+    def start(**kw):
+        import desktop, time
+        close = window.events.closing[0]
+        print("CLOSE WITHOUT TRAY", close(), flush=True)
+        desktop._runtime["tray"] = True
+        print("CLOSE WITH TRAY", close(), flush=True)
+        time.sleep(0.5)
+        desktop.prefs.save(close_to_tray=False)
+        print("CLOSE TURNED OFF", close(), flush=True)
+        desktop.prefs.save(close_to_tray=True)
+        desktop._quitting = True
+        print("CLOSE ON QUIT", close(), flush=True)
 
     fake = types.ModuleType("webview")
-    fake.create_window, fake.start, fake.windows = create_window, lambda **kw: None, []
+    fake.create_window, fake.start, fake.windows = create_window, start, []
     sys.modules["webview"] = fake
     if sys.platform == "win32":
         import ctypes
         ctypes.windll.user32.MessageBoxW = lambda *a: print("DIALOG", a[1], flush=True)
     sys.argv = ["desktop.py", "--no-geo-download", "--no-tray"]
     import desktop
+    sys.modules["desktop"] = desktop
     desktop.main()
     desktop.hard_exit(0)
     """
@@ -113,6 +135,11 @@ def test_desktop_window_logs_in_by_itself():
     done = _run_desktop(_free_port())
     assert "WINDOW 200 True" in done.stdout, done.stdout + done.stderr
     assert done.returncode == 0
+    # Closing keeps watching only when there is a tray icon to come back from.
+    assert "CLOSE WITHOUT TRAY True" in done.stdout
+    assert "CLOSE WITH TRAY False" in done.stdout and "HIDDEN" in done.stdout
+    assert "CLOSE TURNED OFF True" in done.stdout
+    assert "CLOSE ON QUIT True" in done.stdout
 
 
 def test_desktop_says_when_another_program_has_the_port():

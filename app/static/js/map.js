@@ -85,11 +85,43 @@ window.TWMap = (() => {
     } catch (_) {}
   }
 
+  // The globe draws only while someone can see it, at most FPS times a second.
+  // Each tick draws one frame and pauses again, which halves the graphics work
+  // of a normal 60 frame loop.
+  const FPS = 30;
+  let shown = false; // the Advanced view is open
+  let windowVisible = true; // false in the tray or minimized
+  let frame = 0;
+  let lastFrame = 0;
+  function draw() {
+    if (frame || !globe || !shown || !windowVisible || document.hidden) return;
+    frame = requestAnimationFrame(tick);
+  }
+  function tick(now) {
+    frame = 0;
+    if (!shown || !windowVisible || document.hidden) return;
+    if (now - lastFrame >= 1000 / FPS - 4) {
+      lastFrame = now;
+      globe.resumeAnimation();
+      globe.pauseAnimation();
+    }
+    draw();
+  }
+  function setShown(on) {
+    shown = !!on;
+    if (shown) resize();
+    draw();
+  }
+  window.twWindowVisible = (on) => {
+    windowVisible = !!on;
+    draw();
+  };
+
   function applySpin() {
     const ctrl = globe && globe.controls && globe.controls();
     if (!ctrl) return;
     ctrl.autoRotate = !!spinEnabled;
-    ctrl.autoRotateSpeed = 0.28;
+    ctrl.autoRotateSpeed = 0.56; // per frame, so doubled for 30 frames a second
   }
 
   function setSpin(on) {
@@ -500,16 +532,9 @@ window.TWMap = (() => {
       const r = globe.renderer && globe.renderer();
       if (r && r.setPixelRatio) r.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.25));
     } catch (_) {}
-    document.addEventListener("visibilitychange", () => {
-      if (!globe) return;
-      try {
-        if (document.hidden) {
-          if (globe.pauseAnimation) globe.pauseAnimation();
-        } else if (globe.resumeAnimation) {
-          globe.resumeAnimation();
-        }
-      } catch (_) {}
-    });
+    try { globe.pauseAnimation(); } catch (_) {}
+    document.addEventListener("visibilitychange", draw);
+    draw();
 
     resizeFn = () => {
       if (!globe || !el) return;
@@ -890,6 +915,7 @@ window.TWMap = (() => {
   return {
     init,
     resize,
+    setShown,
     setHome,
     getHome,
     getView: () => (globe && globe.pointOfView ? globe.pointOfView() : null),
