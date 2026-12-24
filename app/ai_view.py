@@ -72,6 +72,8 @@ def _words(r: dict[str, Any], *, path: bool = False) -> dict[str, Any]:
         "maker": _outside((r.get("authenticode") or {}).get("publisher"), 60),
         "address_name": _outside(r.get("hostname"), 100) if away else None,
         "address_owner": _outside(r.get("org") or r.get("asn"), 60) if away else None,
+        "malware": _outside((r.get("intel") or {}).get("malware"), 60),
+        "tool": _outside(r.get("signal_detail"), 60) if r.get("signal_id") == "remote_tool" else None,
     })
 
 
@@ -87,6 +89,11 @@ def alert(a: dict[str, Any], *, full: bool = False) -> dict[str, Any]:
         p = {**p, "at_home": True}
     # Our own sentence, without names or addresses in it.
     plain = {**p, "process": "A program", "hostname": None, "remote_ip": None}
+    # From a threat list, only facts we word ourselves: no malware names or other text.
+    plain["intel"] = {k: v for k, v in (p.get("intel") or {}).items()
+                      if k in ("lists", "severity", "said_by") or isinstance(v, (bool, int, float))}
+    if p.get("signal_id") == "remote_tool":
+        plain["signal_detail"] = "A remote control program"
     plain["authenticode"] = {**(p.get("authenticode") or {}), "publisher": None}
     summary, why = alerts.describe(plain)
     out = {
