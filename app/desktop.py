@@ -41,6 +41,7 @@ from app import (
 )
 import geoip_lookup
 import notify
+import paths
 import prefs
 import tray_icon
 from app import start_checks
@@ -55,7 +56,7 @@ _was_max = True
 _minimized = False
 
 
-_BOOT_TRACE = os.path.join(os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data")), "last-boot-trace.txt")
+_BOOT_TRACE = os.path.join(paths.DATA_DIR, "last-boot-trace.txt")
 
 
 def _boot_log(msg: str) -> None:
@@ -335,7 +336,7 @@ def _acquire_instance_lock() -> bool:
             return False
         _instance_mutex = handle
         return True
-    path = os.path.join(os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data")), "desktop.lock")
+    path = os.path.join(paths.DATA_DIR, "desktop.lock")
     os.makedirs(os.path.dirname(path), exist_ok=True)
     fp = open(path, "a+", encoding="ascii")
     try:
@@ -391,7 +392,7 @@ def _request_peer_show() -> bool:
     url = f"http://{HOST}:{PORT}/api/desktop/show"
     token = ""
     try:
-        tok_path = os.path.join(os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data")), "desktop_show_token.txt")
+        tok_path = os.path.join(paths.DATA_DIR, "desktop_show_token.txt")
         with open(tok_path, "r", encoding="ascii") as f:
             token = (f.read() or "").strip()
     except OSError:
@@ -510,7 +511,7 @@ class DesktopApi:
     def reveal(self, path: str = "") -> bool:
         """Open Explorer on a path under data/ (exports, intel cache, etc.)."""
         raw = os.path.abspath(str(path or ""))
-        data_root = os.path.abspath(os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data")))
+        data_root = paths.DATA_DIR
         if not raw.startswith(data_root + os.sep) and raw != data_root:
             return False
         target = raw if os.path.isdir(raw) else os.path.dirname(raw)
@@ -716,8 +717,7 @@ def main() -> None:
             event += handler
 
     # Persist WebView2 localStorage (guide, filters, tabs) across launches.
-    storage_path = os.path.join(os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data")), "webview"
-    )
+    storage_path = os.path.join(paths.DATA_DIR, "webview")
     os.makedirs(storage_path, exist_ok=True)
     def _start_webview() -> None:
         # Windows: Edge WebView2 first, then whatever pywebview finds.

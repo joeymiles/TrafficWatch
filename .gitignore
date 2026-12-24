@@ -48,3 +48,5 @@ shots/
 # Restructure scratch helpers
 _restructure_scrub.py
 _patch_*.py
+# Installer builds
+/build/

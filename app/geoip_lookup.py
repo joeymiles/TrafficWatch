@@ -16,7 +16,9 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-DATA_DIR = Path(__file__).resolve().parent.parent / "data"
+import paths
+
+DATA_DIR = Path(paths.DATA_DIR)
 CACHE_PATH = DATA_DIR / "geo_cache.json"
 MMDB_PATH = DATA_DIR / "dbip-city-lite.mmdb"
 GEO_SKIP_PATH = DATA_DIR / "geo.skip"

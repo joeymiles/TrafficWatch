@@ -31,6 +31,8 @@ import urllib.parse
 import urllib.request
 from typing import Any
 
+import paths
+
 APP_DIR = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(APP_DIR)
 KEY_DIR = os.path.join(os.path.expanduser("~"), ".trafficwatch", "keys")
@@ -398,7 +400,10 @@ def _start(*names: str) -> int:
 
 
 def open_app() -> int:
-    _start("start.ps1" if os.name == "nt" else "start.sh")
+    if paths.INSTALLED and os.name == "nt":
+        subprocess.Popen([os.path.join(ROOT, "python", "pythonw.exe"), os.path.join(APP_DIR, "desktop.py")], cwd=APP_DIR)
+    else:
+        _start("start.ps1" if os.name == "nt" else "start.sh")
     for _ in range(60):
         try:
             _call("/api/boot-ping")
@@ -417,6 +422,9 @@ def uninstall() -> int:
         print(f"  {os.path.dirname(KEY_DIR)}")
         return 0
     print("The Traffic Watch uninstaller is opening. It asks before it removes anything.")
+    if paths.INSTALLED:
+        subprocess.Popen([paths.UNINSTALLER], cwd=os.path.dirname(ROOT))
+        return 0
     return _start("app", "uninstall.ps1")
 
 

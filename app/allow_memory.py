@@ -11,8 +11,10 @@ import threading
 import time
 from typing import Any
 
+import paths
+
 ROOT = os.path.dirname(os.path.abspath(__file__))
-DATA_DIR = os.path.normpath(os.path.join(ROOT, "..", "data"))
+DATA_DIR = paths.DATA_DIR
 DB_PATH = os.path.join(DATA_DIR, "allow_memory.sqlite")
 
 AGE_DAYS = 30

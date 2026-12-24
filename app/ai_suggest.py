@@ -14,8 +14,9 @@ from typing import Any
 
 import ai_view
 import alerts
+import paths
 
-PATH = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data", "ai_suggestions.json"))
+PATH = os.path.join(paths.DATA_DIR, "ai_suggestions.json")
 ACTIONS = ("block", "end_program", "expected", "note")
 MAX_PER_HOUR = 20
 MAX_PER_ALERT = 3
