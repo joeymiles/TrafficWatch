@@ -73,7 +73,7 @@ This is off until you turn it on. An AI app can read what Traffic Watch sees onl
 
 **Claude Desktop:** open Traffic Watch once. Then get `TrafficWatch-....mcpb` from the [Releases page](https://github.com/joeymiles/TrafficWatch/releases), open it, and choose **Install**. Ask Claude: what is suspicious on my network right now? Traffic Watch then asks you whether Claude Desktop may read.
 
-**Claude Code, Codex and others:** the lines to use are under **Advanced > Settings > AI access**. You can also see there what each app read, and stop its access.
+**Claude Code, Codex and others:** the lines to use are under **Advanced > Settings > AI access**. You can also see there what each app read, and stop its access. [Use TrafficWatch with an AI agent](ai-agents.md) has the details for each app.
 
 What an AI app reads may be sent to the company that runs it. Your home location, Wi-Fi name, user folder names, command lines and the names of devices on your network are never shared.
 
