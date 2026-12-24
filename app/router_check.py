@@ -6,6 +6,9 @@ while this computer stays on the same network. Joining another network, waking
 up somewhere else, or turning a VPN on also changes it, so those start over
 without a word.
 
+A new address is never accepted here. It is reported again whenever it comes
+back, and alerts.py stays quiet only about one the user said they know.
+
 It only reads what the system already knows. Nothing is sent to the network.
 Works on Windows and Linux. Sign: router_changed.
 """
@@ -27,7 +30,6 @@ PATH = os.path.join(DATA_DIR, "router.json")
 CHECK_SEC = 10.0
 GAP_SEC = 90.0  # longer without a look: the computer may have slept and moved
 SURE_SEC = 20.0  # a change has to last this long
-MAX_KEPT = 10  # hardware addresses remembered per trusted network
 
 
 class Router(NamedTuple):
@@ -46,12 +48,13 @@ _net: str | None = None  # hashed name of the network, once known
 _known: set[str] = set()
 _others: dict[str, str] = {}
 _suspect: tuple[str, float] | None = None  # (new hardware address, first seen)
+_told: str | None = None  # reported, and still in place
 _compared = False
 
 
 def _reset() -> None:
-    global _link, _since, _net, _suspect, _compared
-    _link, _since, _net, _suspect, _compared = None, 0.0, None, None, False
+    global _link, _since, _net, _suspect, _told, _compared
+    _link, _since, _net, _suspect, _told, _compared = None, 0.0, None, None, None, False
     _known.clear()
     _others.clear()
 
@@ -144,10 +147,7 @@ def _saved() -> dict[str, list[str]]:
 
 def _remember(net: str, mac: str) -> None:
     data = _saved()
-    kept = data.setdefault(net, [])
-    if _print_of(net, mac) in kept:
-        return
-    data[net] = [*kept, _print_of(net, mac)][-MAX_KEPT:]
+    data[net] = [_print_of(net, mac)]
     try:
         os.makedirs(DATA_DIR, exist_ok=True)
         with open(PATH + ".tmp", "w", encoding="utf-8") as f:
@@ -175,8 +175,8 @@ def _end(mac: str) -> str:
 
 
 def check(ctx: dict[str, Any], now: float | None = None) -> dict[str, Any] | None:
-    """One look. Returns a sign once for every stand-in it finds."""
-    global _last_look, _last_found, _link, _since, _net, _suspect, _compared
+    """One look. Returns a sign each time a stand-in appears."""
+    global _last_look, _last_found, _link, _since, _net, _suspect, _told, _compared
     now = time.time() if now is None else now
     with _lock:
         if 0 <= now - _last_look < CHECK_SEC:
@@ -205,6 +205,7 @@ def check(ctx: dict[str, Any], now: float | None = None) -> dict[str, Any] | Non
         if not _known:
             _known.add(found.mac)
         if found.mac in _known:
+            _told = None
             _others.clear()
             _others.update(found.others)
             if _suspect and now - _suspect[1] > 300:
@@ -213,11 +214,19 @@ def check(ctx: dict[str, Any], now: float | None = None) -> dict[str, Any] | Non
                 return None
             _compared = True
             kept = _saved().get(_net, [])
-            _remember(_net, found.mac)
-            if kept and _print_of(_net, found.mac) not in kept:
+            if not kept:
+                _remember(_net, found.mac)  # the first one seen on a network the user trusts
+            elif _print_of(_net, found.mac) not in kept:
                 return _sign(found.mac, False, f"router address now ends in {_end(found.mac)}, new on this trusted network")
             return None
 
+        if found.mac == _told:
+            return None
+        if _net and ctx.get("trust") == "trusted" and _print_of(_net, found.mac) in _saved().get(_net, []):
+            _known.clear()  # the remembered router is back
+            _known.add(found.mac)
+            _suspect = _told = None
+            return None
         if _suspect is None or _suspect[0] != found.mac:
             _suspect = (found.mac, now)
             return None
@@ -226,10 +235,7 @@ def check(ctx: dict[str, Any], now: float | None = None) -> dict[str, Any] | Non
             return None  # not sure yet that this is still the same network
         before = sorted(_known)[0]
         taken = found.mac in _others
-        _known.add(found.mac)
-        _suspect = None
-        if _net and ctx.get("trust") == "trusted":
-            _remember(_net, found.mac)
+        _told, _suspect = found.mac, None
         detail = f"router address was {_end(before)}, now {_end(found.mac)}"
         if taken:
             detail += f", which was {_others[found.mac]} before"

@@ -708,6 +708,10 @@ def _touch(aid: str, level: str, payload: dict[str, Any], now: float) -> tuple[d
     if payload["signal_id"] == "intel" and LEVELS.index(level) < LEVELS.index(a["level"]):
         # Another port of the same address: keep what the level is based on.
         payload = {**payload, "intel": old.get("intel"), "remote_port": old.get("remote_port")}
+    if payload["signal_id"] == "router_changed":
+        if payload.get("signal_digest") in (old.get("known_digests") or []):
+            return a, False  # the user knows this router; never let it replace what is open
+        payload["known_digests"] = old.get("known_digests") or []
     changed = False
     gap = now - a["last_seen"]
     if gap > APPEAR_GAP_SEC:
@@ -852,6 +856,10 @@ def _decide(aid: str, **change: Any) -> dict[str, Any] | None:
 
 def mark_known(aid: str) -> dict[str, Any] | None:
     """'I know this': expected from now on, for exactly this alert."""
+    with _lock:
+        p = (_alerts.get(aid) or {}).get("payload") or {}
+        if p.get("signal_id") == "router_changed" and p.get("signal_digest"):
+            p["known_digests"] = [*(p.get("known_digests") or []), p["signal_digest"]][-10:]
     return _decide(aid, state="ack", verdict="expected", verdict_by="user", quiet_until=None)
 
 
@@ -874,6 +882,7 @@ def reopen(aid: str) -> dict[str, Any] | None:
             return None
         set_mute(mute_key(a["payload"]), False)
         a["payload"].pop("blocked_ip", None)
+        a["payload"].pop("known_digests", None)
         return _decide(aid, state="active", verdict=VERDICT_FOR[a["level"]], verdict_by="auto", quiet_until=None)
 
 
