@@ -770,7 +770,8 @@ window.TWMap = (() => {
     }
   }
 
-  function upsert(connections) {
+  /** keep(conn) says whether the filters still allow a line that is not in the list any more. */
+  function upsert(connections, keep) {
     const now = Date.now();
     const seenKeys = new Set();
     const seenIps = new Set();
@@ -891,6 +892,11 @@ window.TWMap = (() => {
 
     for (const [key, arc] of [...arcObjs.entries()]) {
       if (seenKeys.has(key)) continue;
+      // Filtered out, not closed: no fading, it goes away now.
+      if (keep && !keep(arc.conn)) {
+        arcObjs.delete(key);
+        continue;
+      }
       if (!arc.closedAt) arc.closedAt = now;
       const age = now - arc.closedAt;
       if (age >= ARC_LINGER_MS) {
@@ -902,15 +908,16 @@ window.TWMap = (() => {
       arc.color = _dimColor(colorFor(arc.direction, arc.highlight, !!arc.intelHit), 0.35);
     }
 
+    const arcIps = new Set([...arcObjs.values()].map((a) => a.ip));
     for (const [ip, pt] of [...pointObjs.entries()]) {
       if (seenIps.has(ip)) continue;
-      if (!pt.closedAt) pt.closedAt = now;
-      const age = now - pt.closedAt;
-      if (age >= ARC_LINGER_MS) {
+      // A dot stays as long as a line to it does.
+      if (!arcIps.has(ip)) {
         pointObjs.delete(ip);
         continue;
       }
       pt.lingering = true;
+      pt.closedAt = pt.closedAt || now;
       pt.highlight = pt.key === selectedKey || (selectedKey && pt.ip && selectedKey.includes(pt.ip));
       pt.color = _dimColor(pt.highlight ? "#ffe016" : colorFor(pt.direction, false, !!pt.intelHit), 0.35);
     }

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.7.1
+
+- Lines that All, Out, In or Listen hide leave the globe at once. Before, they stayed for 8 seconds in a darker blue, so Listen looked as if it had lines of its own. Connections that really close still fade.
+- When In or Listen leaves the globe empty, a short line on it says why.
+- **Established**, **Mapped** and **Hide private** turn gray when they would change nothing on screen, and each says on hover what it does.
+
 ## 1.7.0
 
 ### macOS and Linux
