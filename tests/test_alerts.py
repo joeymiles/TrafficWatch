@@ -60,6 +60,58 @@ LISTED = {"hit": True, "severity": "high", "lists": ["feodo_ip"]}
 SOFT_LISTED = {"hit": True, "severity": "medium", "lists": ["tor_exits"]}
 
 
+# --- Programs that are only named like a browser --------------------------
+
+CHROME = "chrome.exe" if sys.platform == "win32" else "chrome"
+NAMELESS = {"signed": False, "status": "UnknownError", "publisher": "Homemade"}
+UNREADABLE = {"signed": False, "status": "UnknownError", "publisher": None}
+
+
+def _lookups(auth, name=CHROME):
+    import dns_detect
+    import doh_detect
+
+    r = row(name, auth, exe=f"/opt/x/{name}", remote_ip="1.1.1.1")
+    r["dns_queries"] = [f"{i}k3vq9xz7wq2.xyz" for i in range(60)]
+    rows = doh_detect.attach_doh_signals(dns_detect.attach_dns_signals([r]))
+    return rows, {s["id"]: s["severity"] for s in rows[0]["signals"] if s["id"] in ("dns_burst", "doh_unusual")}
+
+
+@pytest.mark.parametrize("auth", [SIGNED, None, {"status": "pending"}, {"status": "timeout"}, UNREADABLE])
+def test_a_browser_keeps_its_exceptions_until_the_answer_is_clear(al, auth):
+    assert _lookups(auth)[1] == {}
+
+
+@pytest.mark.parametrize("auth", [UNSIGNED, NAMELESS, {**NAMELESS, "publisher": ""}, {"status": "skipped"}])
+def test_a_browser_without_a_maker_gets_quiet_entries(al, auth):
+    rows, signs = _lookups(auth)
+    assert signs == {"dns_burst": "low", "doh_unusual": "low"}
+    # New on this computer as well: for any other program, that would be two strong signs.
+    rows[0]["signals"] += row(signals=[("new_binary_network", "medium")])["signals"]
+    al.process(rows, T0)
+    levels = {a["payload"]["signal_id"]: a["level"] for a in al._alerts.values()}
+    assert levels["dns_burst"] == levels["doh_unusual"] == "review" and "multi" not in levels
+    assert not al.told
+
+
+def test_a_changed_browser_counts_in_full(al):
+    rows, signs = _lookups({"signed": False, "status": "HashMismatch", "publisher": "Good Maker"})
+    assert signs == {"dns_burst": "medium", "doh_unusual": "medium"}
+    rows[0]["signals"] += row(signals=[("new_binary_network", "medium")])["signals"]
+    al.process(rows, T0)
+    assert len(al.told) == 1
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="svchost.exe is part of Windows")
+def test_a_fake_part_of_windows_counts_in_full(al):
+    assert _lookups(SIGNED, "svchost.exe")[1].get("doh_unusual") is None
+    assert _lookups(UNSIGNED, "svchost.exe")[1]["doh_unusual"] == "medium"
+
+
+def test_another_program_is_judged_as_before(al):
+    assert _lookups(UNSIGNED, "tool.exe")[1] == {"dns_burst": "medium", "doh_unusual": "medium"}
+
+
 # --- Every simulated attack is caught -------------------------------------
 
 @pytest.mark.parametrize(
