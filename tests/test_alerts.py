@@ -1,11 +1,13 @@
 """Alert levels, verdicts, notifications and the user's answers (Phase 2)."""
 from __future__ import annotations
 
+import base64
 import json
 import os
 import sqlite3
 import subprocess
 import sys
+import time
 import types
 
 import pytest
@@ -204,7 +206,7 @@ def test_undo_brings_it_back(al):
 def test_block_that_ended_reopens_if_it_goes_on(al, monkeypatch):
     monkeypatch.setattr(al.time, "time", lambda: T0)
     aid = al.process([row(intel=LISTED)], T0)["alerts"][0]["id"]
-    al.mark_blocked(aid, 60)
+    al.mark_blocked(aid, "8.8.4.4", 60)
     assert al.process([row(intel=LISTED)], T0 + 1800)["state"] == "clear"
     assert al.process([row(intel=LISTED)], T0 + 3700)["state"] == "act"
 
@@ -331,9 +333,32 @@ def test_block_uses_the_alerts_own_address(client, al, monkeypatch):
     asked = []
     monkeypatch.setattr(firewall, "block_ip", lambda ip, minutes=None: asked.append((ip, minutes)) or {"ok": True})
     aid = al.process([row(intel=LISTED)], al.time.time())["alerts"][0]["id"]
-    r = client.post("/api/alerts/block", json={"id": aid, "ip": "1.1.1.1", "minutes": 60}, headers=HOST)
+    r = client.post("/api/alerts/block", json={"id": aid, "ip": "8.8.4.4", "minutes": 60}, headers=HOST)
     assert r.get_json()["overview"]["state"] == "clear"
     assert asked == [("8.8.4.4", 60)]
+    r = client.post("/api/alerts/block", json={"id": aid, "ip": "1.1.1.1"}, headers=HOST)
+    assert r.status_code == 409 and len(asked) == 1  # not the address the user was shown
+
+
+def test_undo_lifts_the_block_that_was_made(client, al, monkeypatch):
+    import firewall
+
+    monkeypatch.setattr(al.os, "name", "nt")
+    lifted = []
+    monkeypatch.setattr(firewall, "unblock_ip", lambda ip: lifted.append(ip) or {"ok": True})
+    signs = [("beacon", "medium"), ("exfil_ish", "medium")]
+    aid = al.process([row(signals=signs)], al.time.time())["alerts"][0]["id"]
+    al.mark_blocked(aid, "8.8.4.4", 60)
+    al.process([row(signals=signs, remote_ip="9.9.9.9")], al.time.time())
+    client.post("/api/alerts/unblock", json={"id": aid}, headers=HOST)
+    assert lifted == ["8.8.4.4"]
+
+
+def test_muted_alert_opens_again_when_it_gets_worse(al):
+    aid = al.process([row(intel=SOFT_LISTED)], T0)["alerts"][0]["id"]
+    al.mute(aid)
+    assert al.process([row(intel=SOFT_LISTED)], T0 + 2)["state"] == "clear"
+    assert al.process([row(intel=LISTED)], T0 + 4)["state"] == "act"
 
 
 def test_refused_permission_leaves_the_alert_open(client, al, monkeypatch):
@@ -342,7 +367,7 @@ def test_refused_permission_leaves_the_alert_open(client, al, monkeypatch):
     monkeypatch.setattr(al.os, "name", "nt")
     monkeypatch.setattr(firewall, "block_ip", lambda ip, minutes=None: {"ok": False, "cancelled": True, "error": "no"})
     aid = al.process([row(intel=LISTED)], al.time.time())["alerts"][0]["id"]
-    assert client.post("/api/alerts/block", json={"id": aid}, headers=HOST).status_code == 409
+    assert client.post("/api/alerts/block", json={"id": aid, "ip": "8.8.4.4"}, headers=HOST).status_code == 409
     assert al.open_alerts()[0]["id"] == aid
 
 
@@ -374,23 +399,16 @@ def test_only_the_rule_script_asks_for_administrator(tw, monkeypatch):
     monkeypatch.setattr(firewall.subprocess, "run", run)
     done = firewall.block_ip("8.8.4.4", minutes=60)
     assert done["cancelled"] and "nothing was changed" in done["error"]
-    assert "RunAs" in ran[0][-1] and "firewall_rule.ps1" in ran[0][-1] and "'60'" in ran[0][-1]
+    assert "RunAs" in ran[0][-1] and "-EncodedCommand" in ran[0][-1]
+    assert ".ps1" not in ran[0][-1]  # nothing elevated comes from a file someone could change
+    assert len(ran[0][-1]) < 30000  # the longest command line Windows takes is 32767
+    script = base64.b64decode(firewall._rule_command("apply", "8.8.4.4", 60)).decode("utf-16-le")
+    assert "$RemoteAddress = '8.8.4.4'; $Minutes = 60; $OutboundOnly = $False" in script
+    with pytest.raises(ValueError):
+        firewall._rule_command("apply", "8.8.4.4'; calc")
     for bad in ("8.8.4.4'; calc", "8.8.4.4 -Name x", "fe80::1%1", "192.168.1.1", ""):
         assert not firewall.block_ip(bad)["ok"]
     assert len(ran) == 1
-
-
-@pytest.mark.skipif(sys.platform != "win32", reason="Windows firewall")
-@pytest.mark.parametrize("address", ["8.8.4.4;calc", "$(calc)", "fe80::1%1", ""])
-def test_rule_script_checks_the_address_itself(tw, address):
-    import firewall
-
-    done = subprocess.run(
-        ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", firewall._HELPER,
-         "-Action", "clear", "-RemoteAddress", address],
-        capture_output=True, text=True, timeout=60,
-    )
-    assert done.returncode != 0 and "invalid address" in done.stdout + done.stderr
 
 
 @pytest.mark.skipif(
@@ -400,29 +418,26 @@ def test_rule_script_checks_the_address_itself(tw, address):
 def test_windows_really_ends_a_timed_block(tw):
     import firewall
 
-    script = """
-$ErrorActionPreference = 'Stop'
-$rule = $args[0]; $ip = '203.0.113.9'; $task = "TrafficWatch-unblock-$ip"
-function Count-Rules { @(Get-NetFirewallRule -DisplayName "TrafficWatch-block-*-$ip" -ErrorAction SilentlyContinue).Count }
-& $rule -Action apply -RemoteAddress $ip -Minutes 60
-"after block: $(Count-Rules)"
-"addresses: $((Get-NetFirewallRule -DisplayName "TrafficWatch-block-out-$ip" | Get-NetFirewallAddressFilter).RemoteAddress)"
-Start-ScheduledTask -TaskName $task
-$until = (Get-Date).AddSeconds(60)
-while ((Count-Rules) -gt 0 -and (Get-Date) -lt $until) { Start-Sleep -Milliseconds 500 }
-"after timer: $(Count-Rules)"
-& $rule -Action apply -RemoteAddress $ip -Minutes 60
-& $rule -Action clear -RemoteAddress $ip
-"after undo: $(Count-Rules) $(@(Get-ScheduledTask -TaskName $task -ErrorAction SilentlyContinue).Count)"
-"""
-    path = os.path.join(os.path.dirname(firewall._HELPER), "check_block.ps1")
-    # The rule script ends with exit, so run it as its own command each time.
-    with open(path, "w", encoding="utf-8") as f:
-        f.write(script.replace("& $rule", "powershell.exe -NoProfile -ExecutionPolicy Bypass -File $rule"))
-    done = subprocess.run(
-        ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", path, firewall._HELPER],
-        capture_output=True, text=True, timeout=170,
-    )
-    said = done.stdout + done.stderr
-    assert "after block: 2" in said and "addresses: 203.0.113.9" in said, said
-    assert "after timer: 0" in said and "after undo: 0 0" in said, said
+    ip = "203.0.113.9"
+
+    def ps(command):
+        done = subprocess.run(
+            ["powershell.exe", "-NoProfile", "-Command", command], capture_output=True, text=True, timeout=90,
+        )
+        return done.stdout.strip() + done.stderr.strip()
+
+    def rules():
+        return ps(f"@(Get-NetFirewallRule -DisplayName 'TrafficWatch-block-*-{ip}' -ErrorAction SilentlyContinue).Count")
+
+    task = f"TrafficWatch-unblock-{ip}"
+    assert firewall._change("apply", ip, 60) == {"ok": True}
+    assert rules() == "2"
+    assert ip in ps(f"(Get-NetFirewallRule -DisplayName 'TrafficWatch-block-out-{ip}' | Get-NetFirewallAddressFilter).RemoteAddress")
+    ps(f"Start-ScheduledTask -TaskName '{task}'")  # now, instead of in an hour
+    deadline = time.time() + 60
+    while rules() != "0" and time.time() < deadline:
+        time.sleep(1)
+    assert rules() == "0"
+    assert firewall._change("apply", ip, 60)["ok"] and firewall._change("clear", ip)["ok"]
+    assert rules() == "0"
+    assert ps(f"@(Get-ScheduledTask -TaskName '{task}' -ErrorAction SilentlyContinue).Count") == "0"

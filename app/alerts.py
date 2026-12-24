@@ -189,7 +189,7 @@ def signature(auth: dict[str, Any] | None) -> str:
     status = _low(auth.get("status"))
     if auth.get("signed") is True:
         return "signed"
-    if status in ("notsigned", "hashmismatch"):
+    if status in ("notsigned", "hashmismatch", "nottrusted"):
         return "unsigned"
     return "pending" if status in ("pending", "checking") else "unknown"
 
@@ -615,7 +615,7 @@ def _touch(aid: str, level: str, payload: dict[str, Any], now: float) -> tuple[d
         a["count"] += 1
     if a["state"] == "stale":
         a["state"], changed = "active", True
-    elif a["state"] == "ack":
+    elif a["state"] in ("ack", "muted"):
         worse = LEVELS.index(level) > LEVELS.index(a["level"])
         more = set(payload.get("groups") or []) - set(a["payload"].get("groups") or [])
         block_over = a["quiet_until"] is not None and now > a["quiet_until"]
@@ -635,6 +635,8 @@ def _touch(aid: str, level: str, payload: dict[str, Any], now: float) -> tuple[d
             a["level"], changed = level, True
     if a["verdict_by"] == "auto":
         a["verdict"] = VERDICT_FOR[a["level"]]
+    if a["payload"].get("blocked_ip"):
+        payload["blocked_ip"] = a["payload"]["blocked_ip"]  # undo must lift that block
     a["last_seen"], a["payload"] = now, payload
     _dirty.add(aid)
     return a, changed
@@ -753,10 +755,15 @@ def mark_known(aid: str) -> dict[str, Any] | None:
     return _decide(aid, state="ack", verdict="expected", verdict_by="user", quiet_until=None)
 
 
-def mark_blocked(aid: str, minutes: int | None) -> dict[str, Any] | None:
+def mark_blocked(aid: str, ip: str, minutes: int | None) -> dict[str, Any] | None:
     """Handled by a block. If it is still going on after the block ends, it opens again."""
     until = time.time() + minutes * 60 if minutes else None
-    return _decide(aid, state="ack", verdict="suspicious", verdict_by="user", quiet_until=until)
+    with _lock:
+        a = _alerts.get(aid)
+        if a is None:
+            return None
+        a["payload"]["blocked_ip"] = ip
+        return _decide(aid, state="ack", verdict="suspicious", verdict_by="user", quiet_until=until)
 
 
 def reopen(aid: str) -> dict[str, Any] | None:
@@ -766,6 +773,7 @@ def reopen(aid: str) -> dict[str, Any] | None:
         if a is None:
             return None
         set_mute(mute_key(a["payload"]), False)
+        a["payload"].pop("blocked_ip", None)
         return _decide(aid, state="active", verdict=VERDICT_FOR[a["level"]], verdict_by="auto", quiet_until=None)
 
 
