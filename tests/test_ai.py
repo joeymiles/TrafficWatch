@@ -201,6 +201,33 @@ def test_private_things_never_leave(web, ai, seen):
         assert secret.lower() not in text.lower(), secret
 
 
+@pytest.mark.parametrize("ip", ["192.168.77.9", "10.1.2.3", "100.64.0.9", "fd00::9", "fe80::9%3", "2600:1:2:3::9",
+                                "::ffff:192.168.77.9", "junk"])
+def test_devices_at_home_are_never_named_even_in_alerts(ai, monkeypatch, ip):
+    import ipaddress
+
+    import ai_view
+    import alerts
+
+    monkeypatch.setattr(ai_view, "_own_networks", lambda: [ipaddress.ip_network("2600:1:2:3::/64")])
+    alerts.forget_all()
+    # The alert record does not keep private_remote, so it must not be relied on.
+    r = row(remote_ip=ip, private_remote=False, hostname="zaphods-iphone.local", intel=LISTED,
+            signals=[{"id": "suspicious_path"}])
+    alerts.process([r], time.time())
+    found = alerts.list_alerts()
+    assert found
+    text = json.dumps([ai_view.alert(a, full=True) for a in found] + [ai_view.connections({"connections": [r]}, {})])
+    alerts.forget_all()
+    assert ip not in text and "iphone" not in text and "a device on your own network" in text
+
+
+def test_public_addresses_are_shown(ai):
+    import ai_view
+
+    assert ai_view._where(row())["remote"] == "8.8.4.4"
+
+
 def test_outside_words_stay_in_their_box(web, ai, seen):
     data = read(web, "status", allow(ai)).get_json()
     assert data["answer"].startswith("Something needs a look now")

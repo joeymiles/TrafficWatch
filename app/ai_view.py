@@ -10,9 +10,12 @@ an attacker can choose them to mislead an AI.
 from __future__ import annotations
 
 import hashlib
+import ipaddress
 import re
 import time
 from typing import Any
+
+import psutil
 
 import alerts
 import intel
@@ -42,9 +45,42 @@ def _drop_empty(d: dict[str, Any]) -> dict[str, Any]:
     return {k: v for k, v in d.items() if v not in (None, "", [], {})}
 
 
+_nets: tuple[float, list[Any]] = (0.0, [])
+
+
+def _own_networks() -> list[Any]:
+    """The networks this PC is on. IPv6 devices at home have public addresses."""
+    global _nets
+    now = time.monotonic()
+    if not _nets[1] or now - _nets[0] > 60:
+        found = []
+        for addrs in psutil.net_if_addrs().values():
+            for a in addrs:
+                try:
+                    ip = ipaddress.ip_address(str(a.address).split("%")[0])
+                    size = 64 if ip.version == 6 else (a.netmask or 32)
+                    found.append(ipaddress.ip_network(f"{ip}/{size}", strict=False))
+                except ValueError:
+                    continue
+        _nets = (now, found)
+    return _nets[1]
+
+
+def _at_home(r: dict[str, Any]) -> bool:
+    """Worked out from the address itself. What is unclear counts as at home."""
+    if r.get("private_remote"):
+        return True
+    try:
+        ip = ipaddress.ip_address(str(r.get("remote_ip") or "").split("%")[0])
+    except ValueError:
+        return True
+    ip = getattr(ip, "ipv4_mapped", None) or ip
+    return not ip.is_global or any(ip.version == n.version and ip in n for n in _own_networks())
+
+
 def _where(r: dict[str, Any]) -> dict[str, Any]:
     """The other end of a connection. A device at home is only called that."""
-    if r.get("private_remote"):
+    if _at_home(r):
         return {"remote": "a device on your own network", "remote_port": r.get("remote_port")}
     return _drop_empty({
         "remote": r.get("remote_ip"),
@@ -60,7 +96,7 @@ def _signature(r: dict[str, Any]) -> str:
 
 
 def _words(r: dict[str, Any], *, path: bool = False) -> dict[str, Any]:
-    away = not r.get("private_remote")
+    away = not _at_home(r)
     return _drop_empty({
         "program": _outside(r.get("process"), 60),
         "program_file": _outside(r.get("exe"), 200) if path else None,
@@ -77,8 +113,8 @@ def _alert_id(a: dict[str, Any]) -> str:
 
 def alert(a: dict[str, Any], *, full: bool = False) -> dict[str, Any]:
     p = a["payload"]
-    # Our own sentence, without the program's name in it.
-    plain = {**p, "process": "A program", "hostname": None}
+    # Our own sentence, without names or addresses in it.
+    plain = {**p, "process": "A program", "hostname": None, "remote_ip": None}
     plain["authenticode"] = {**(p.get("authenticode") or {}), "publisher": None}
     summary, why = alerts.describe(plain)
     out = {
@@ -96,10 +132,10 @@ def alert(a: dict[str, Any], *, full: bool = False) -> dict[str, Any]:
         "first_seen": _time(a["first_seen"]),
         "last_seen": _time(a["last_seen"]),
         "times_seen": a["count"],
+        **(_where(p) if p.get("remote_ip") else {}),
         "outside_text": _words(p, path=full),
     }
     if full:
-        out.update(_where(p) if p.get("remote_ip") else {})
         out.update({
             "direction": p.get("direction"),
             "signature": _signature(p),
