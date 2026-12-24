@@ -190,6 +190,7 @@ def test_helper_reports_names_directions_and_bytes(ipc):
         for _ in range(20000):
             a.sendall(b"z" * 100)
             b.recv(65536)
+        time.sleep(4)  # Windows hands events over in batches; let the helper work through them
         cost = used() - before
         print(f"\nhelper: {cost:.2f}s of processor time for 20000 sends in {time.time() - start:.1f}s")
         assert cost < 5
