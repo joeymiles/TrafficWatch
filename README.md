@@ -98,7 +98,7 @@ Then use `/trafficwatch:status`, `/trafficwatch:alerts`, `/trafficwatch:open` or
 
 **Settings > Uninstall...** (or run `app\uninstall.ps1`; add `-DryRun` to preview). After one admin prompt it stops TrafficWatch, removes its firewall block rules and their timers, desktop shortcut and `.venv`, turns back off the Windows logging it enabled, and asks before deleting your data in `data/`. Python, Edge and WebView2 are never removed.
 
-### Linux
+### Linux and macOS
 
 ```bash
 cd /path/to/TrafficWatch
@@ -107,3 +107,19 @@ chmod +x start.sh   # once
 ```
 
 Server only: `./start.sh --server` | Force browser: `./start.sh --browser`
+
+The same checks run on all three systems. Where a system does not allow one, the app says so under **See what is connected**.
+
+| | Windows | macOS | Linux |
+|---|---|---|---|
+| Connections of every program | yes | yes | yes, but only a service name for programs of other users |
+| Speed of each connection | with live DNS on | yes | yes |
+| Who made a program | its signature | Apple's code signing | the installed package or snap it belongs to, and whether the file changed since (Debian and Ubuntu; elsewhere only snaps) |
+| Block an address | Windows Firewall | pf, until a restart | nftables, until a restart (needs `nftables` and `pkexec`) |
+| Live address lookups | yes | no | where systemd-resolved does them, without the program's name |
+| Changed DNS, proxy, hosts file or firewall | yes | yes | yes |
+| Another device posing as the router | yes | no, macOS hides the router's hardware address | yes |
+
+Traffic Watch itself never runs as administrator. The system asks for your password for each block, and once for live DNS on Linux.
+
+On macOS 27, the system's connection list answers only programs signed by Apple, so Traffic Watch reads the same facts from Apple's `nettop` tool. A future macOS could change that; the app then falls back to your own programs and says so.

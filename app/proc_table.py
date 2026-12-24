@@ -7,6 +7,7 @@ has the same name, parent and start time, and are read again every PATH_TTL_SEC.
 """
 from __future__ import annotations
 
+import os
 import sys
 import threading
 import time
@@ -140,6 +141,27 @@ def parent_name(pid: int | None) -> str | None:
         return name(psutil.Process(pid).ppid())
     except (psutil.Error, OSError, ValueError, OverflowError):
         return None
+
+
+def replaced(pid: int | None) -> bool:
+    """Linux: the file at the program's path is not the one that is running.
+
+    An update does this, and so does a program that hides behind another one's path.
+    """
+    if not pid or not sys.platform.startswith("linux"):
+        return False
+    path = exe(pid)
+    if not path:
+        return False
+    try:
+        running = os.stat(f"/proc/{pid}/exe")
+    except OSError:
+        return False
+    try:
+        there = os.stat(path)
+    except OSError:
+        return True
+    return (running.st_dev, running.st_ino) != (there.st_dev, there.st_ino)
 
 
 def exe(pid: int | None) -> str | None:
