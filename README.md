@@ -54,6 +54,10 @@ TrafficWatch opens on a simple screen that says whether anything needs you. The 
 
 Each alert can be blocked for 1 hour (Windows, asks for permission), marked "I know this", or opened for details. Blocks and answers can be undone.
 
+Alerts say what they matched and why. **Details** adds the malware name, the known groups linked to it, and the MITRE ATT&CK technique a sign can point to. Remote-control programs (from the LOLRMM catalog) and a router that suddenly is a different device are reported too. The names ship with the app; see [app/catalog/NOTICE.md](app/catalog/NOTICE.md) for where they come from.
+
+If you have installed Microsoft's Sysmon, **Advanced > Settings > Use Sysmon** lets TrafficWatch name programs that closed before it could look. It works while live DNS is on. Connections are only in Sysmon's log if your Sysmon configuration records them.
+
 ## Threat lists
 
 TrafficWatch compares connections with public lists of known bad addresses, on your own computer. Two of them, ThreatFox and URLhaus from abuse.ch, need a free key: create one at [auth.abuse.ch](https://auth.abuse.ch/), then open **Intel** and paste it in. The key stays in `data/` and is only sent to abuse.ch. The other lists work without it, and **Intel** tells you when any list is out of date.

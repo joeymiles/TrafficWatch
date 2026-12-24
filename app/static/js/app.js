@@ -122,6 +122,12 @@
       const tipBits = [h.last_error, h.tcp_error, d.message, h.tcp_source ? ("tcp=" + h.tcp_source) : ""].filter(Boolean);
       chipHelper.title = tipBits.join(" | ") || (live ? "elevated helper connected" : "helper not running");
     }
+    const sysmonStatus = document.getElementById("sysmon-status");
+    if (sysmonStatus) {
+      sysmonStatus.classList.toggle("hidden", !document.getElementById("pref-sysmon")?.checked);
+      sysmonStatus.textContent = !h.connected ? "Sysmon waits until live DNS is on."
+        : h.sysmon ? "Reading Sysmon." : (h.sysmon_error || "Sysmon is not being read.");
+    }
     if (btnEnableDns) {
       btnEnableDns.disabled = !!(live || h.connected);
       btnEnableDns.textContent = (live || h.connected) ? "Live DNS on" : "Enable live DNS (admin)";
@@ -2624,6 +2630,7 @@
         `</div>` +
         `<dl class="inspect-meta">` +
         `<dt>Why</dt><dd>${escapeHtml(alert.summary || "—")}</dd>` +
+        (alert.about || []).map((x) => `<dt>${escapeHtml(x.label)}</dt><dd>${escapeHtml(x.text)}</dd>`).join("") +
         `<dt>Signals</dt><dd>${sigBits}</dd>` +
         `<dt>Intel</dt><dd>${intelBits}</dd>` +
         `<dt>First seen</dt><dd>${escapeHtml(firstIso)}</dd>` +
@@ -3031,7 +3038,7 @@
   loadRules();
 
   // Settings kept by the service.
-  const prefBoxes = { notify: document.getElementById("pref-notify"), close_to_tray: document.getElementById("pref-tray") };
+  const prefBoxes = { notify: document.getElementById("pref-notify"), close_to_tray: document.getElementById("pref-tray"), sysmon: document.getElementById("pref-sysmon") };
   async function prefs(change) {
     try {
       const r = await twFetch("/api/prefs", change && {

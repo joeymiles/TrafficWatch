@@ -129,6 +129,11 @@ def test_helper_reports_names_directions_and_bytes(ipc):
         assert _until(lambda: ipc.status()["dns"] and ipc.status()["tcp"]), ipc.status()
         assert ipc.status()["tcp_error"] is None and ipc.status()["last_error"] is None
 
+        # Sysmon is not on a fresh machine, and asking for it must not disturb the rest.
+        ipc.send_op("sysmon_start")
+        assert _until(lambda: ipc.status()["sysmon_error"]) == "Sysmon is not installed on this PC."
+        assert ipc.status()["dns"] and ipc.status()["tcp"] and not ipc.status()["sysmon"]
+
         # Nobody else may listen in, even as the same user.
         other = subprocess.run(
             [sys.executable, "-c", f"open(r'{ipc._pipe_path}', 'r+b', buffering=0)"],

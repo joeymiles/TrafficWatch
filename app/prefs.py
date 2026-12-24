@@ -10,6 +10,7 @@ PATH = os.path.join(DATA_DIR, "prefs.json")
 DEFAULTS = {
     "notify": True,  # system notifications for alerts that need the user
     "close_to_tray": True,  # keep watching when the window is closed
+    "sysmon": False,  # read Sysmon's log through the live helper, if Sysmon is installed
     "tray_told": False,  # the one-time "still watching" note was shown
 }
 

@@ -40,6 +40,8 @@ import intel
 import signals
 import doh_detect
 import net_context
+import router_check
+import sysmon
 import config_drift
 import allow_memory
 import exe_hash
@@ -507,6 +509,7 @@ def build_snapshot() -> dict[str, Any]:
     # Phase B: local intel match (hostname + dns_queries + IP) + heuristics
     rows = intel.attach_intel(rows)
     rows = signals.attach_signals(rows)
+    rows = sysmon.name_closed(rows)
     # Review 3 Step 4: DNS rare/burst (best-effort; no-op if DNS log limited)
     try:
         rows = dns_detect.attach_dns_signals(rows)
@@ -530,6 +533,10 @@ def build_snapshot() -> dict[str, Any]:
         rows, net_ctx = net_context.attach_context(rows)
     except Exception:
         net_ctx = {}
+    try:
+        rows = router_check.attach(rows, net_ctx)
+    except Exception as exc:
+        print(f"  Router check failed: {type(exc).__name__}: {str(exc)[:160]}", flush=True)
     try:
         rows = config_drift.attach_drift(rows)
     except Exception:
@@ -1467,7 +1474,9 @@ def api_prefs():
 @require_mutate_auth
 def api_prefs_save():
     d = request.get_json(silent=True) or {}
-    change = {k: v for k, v in d.items() if k in ("notify", "close_to_tray")}
+    change = {k: v for k, v in d.items() if k in ("notify", "close_to_tray", "sysmon")}
+    if isinstance(change.get("sysmon"), bool):
+        sysmon.use(change["sysmon"])
     return jsonify({"ok": True, "prefs": prefs.save(**change)})
 
 

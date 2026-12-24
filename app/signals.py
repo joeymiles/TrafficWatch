@@ -30,6 +30,7 @@ from typing import Any
 import psutil
 
 import proc_table
+import remote_tools
 
 try:
     import exe_hash as tw_exe_hash
@@ -983,6 +984,10 @@ def attach_signals(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
                             "detail": f"Parent {parent} → {r.get('process')}",
                         }
                     )
+
+        tool = remote_tools.signal(r)
+        if tool:
+            signals.append(tool)
 
         # unusual ports
         rip = r.get("remote_ip")
