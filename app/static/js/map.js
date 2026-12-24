@@ -42,11 +42,11 @@ window.TWMap = (() => {
   let nightImage = null;
 
   function colorFor(dir, highlight, intelHit) {
-    // Instrument-panel tokens (#357): out cyan, in purple, listen blue, intel red, highlight yellow.
+    // Instrument-panel tokens (#357): out cyan, in purple, listen gray, intel red, highlight yellow.
     if (highlight) return "#ffe016";
     if (intelHit) return "#ff4f55";
     if (dir === "inbound") return "#d248ff";
-    if (dir === "listen") return "#078cff";
+    if (dir === "listen") return "#8c9bab";
     return "#16c5ff";
   }
 
@@ -97,12 +97,41 @@ window.TWMap = (() => {
     if (frame || !globe || !shown || !windowVisible || document.hidden) return;
     frame = requestAnimationFrame(tick);
   }
+  const DASH = 0.4;
+  const GAP = 0.55;
   function moveLines(seconds) {
     // Pausing after every frame also stops the clock that globe.gl moves the dashes with.
     for (const a of lastArcs) {
       const line = a.__threeObj && a.__threeObj.children && a.__threeObj.children[0];
       const dash = line && line.material && line.material.uniforms && line.material.uniforms.dashTranslate;
-      if (dash) dash.value = (dash.value + (line.__dashAnimateStep || 0) * seconds) % 1e6;
+      if (!dash) continue;
+      dash.value = (dash.value + (line.__dashAnimateStep || 0) * seconds) % ((DASH + GAP) * 1e6);
+      moveArrow(a, line, dash.value);
+    }
+  }
+  // An arrowhead at the front of the moving dash, so direction does not depend on color.
+  let arrowShape = null;
+  function moveArrow(arc, line, travelled) {
+    const path = line.geometry && line.geometry.parameters && line.geometry.parameters.path;
+    let arrow = arc.__threeObj.children[1];
+    if (!arrow) {
+      // globe.gl keeps its 3D classes private, so take them from the home dot.
+      const dot = lastPoints[0] && lastPoints[0].__threeObj;
+      if (!path || !dot || !dot.geometry || !dot.material || !dot.material.emissive) return;
+      arrowShape = arrowShape || new dot.geometry.constructor(0, 0.8, 2.6, 8);
+      arrow = new dot.constructor(arrowShape, new dot.material.constructor({ color: 0 }));
+      arc.__threeObj.add(arrow);
+    }
+    arrow.visible = !!path;
+    if (!path) return;
+    const span = DASH + GAP;
+    const at = Math.min(1, Math.max(0, 1 - ((span - (travelled % span)) % span)));
+    const heading = path.getTangentAt(at);
+    arrow.position.copy(path.getPointAt(at));
+    arrow.quaternion.setFromUnitVectors(heading.clone().set(0, 1, 0), heading);
+    if (arrow.twColor !== arc.color) {
+      arrow.twColor = arc.color;
+      arrow.material.emissive.set(arc.color);
     }
   }
   function tick(now) {
@@ -495,8 +524,8 @@ window.TWMap = (() => {
         .arcColor((d) => d.color)
         .arcAltitude((d) => d.alt || 0.12)
         .arcStroke((d) => (d.highlight ? 0.55 : 0.18))
-        .arcDashLength(0.4)
-        .arcDashGap(0.55)
+        .arcDashLength(DASH)
+        .arcDashGap(GAP)
         .arcDashAnimateTime(3200)
         .arcsTransitionDuration(0)
         .pointsTransitionDuration(0)
