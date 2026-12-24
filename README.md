@@ -1,48 +1,78 @@
 # TrafficWatch
 
-Local-only live **3D globe** of where your local PC/Laptop's TCP/UDP traffic is routing (inbound/outbound). Dark UI with globe.gl arcs and a live connection list — not Wireshark/Nmap.
+See which programs on your computer are talking to which addresses, live on a **3D globe**, and get told when something needs a look.
 
-**Bind:** `127.0.0.1` only | **Default port:** `8767` | **Shell:** pywebview desktop  
-No telemetry. No accounts. No packet capture / payload decode / port scanning.
+**Works with your local AI agent.** Ask Claude Code, Codex or another app that supports MCP "what is suspicious on my network right now?" and it answers from what TrafficWatch sees on your computer. This is optional and off until you say yes. [How to connect one](#use-it-with-your-ai-agent).
 
-## Demo
+Runs on Windows, Linux and macOS. No telemetry, no accounts, no packet capture.
 
-![TrafficWatch demo — local 3D globe of your local PC/Laptop's connections](docs/readme/demo.gif)
+![TrafficWatch demo: a 3D globe of this computer's connections](docs/readme/demo.gif)
 
 Still frame: [demo.png](docs/readme/demo.png) · Video: [demo.webm](docs/readme/demo.webm)
 
 ## Why I built this
 
-Local-first, metadata first — paranoid on purpose, pragmatic about it. I wanted a glanceable map of *where* my local PC/Laptop is talking without spinning up a full packet lab or shipping my traffic somewhere else. Connection endpoints, process names, rough geo — enough signal to notice weird outbound paths, not a packet dump. Runs on the box, stays on the box.
+Local-first, metadata first: paranoid on purpose, pragmatic about it. I wanted a glanceable map of *where* my computer is talking without spinning up a full packet lab or shipping my traffic somewhere else.
 
-- Binds `127.0.0.1` only (no LAN expose)
-- No telemetry, no accounts, no cloud sync
-- No packet capture, payload decode, or port scanning — connection metadata and process context only
-- Command lines are redacted by default (tokens / long secrets masked); reveal is authenticated and not persisted
-- Wi‑Fi network name is not written into alert history; it is only shown on your own screen.
-- Secrets and local DB caches live under `data/` (gitignored) — not shipped in the repo
-- UI assets vendored under `app/static/vendor/` (no runtime CDN)
+- Listens on `127.0.0.1` only, so nothing else on your network can reach it
+- Reads connection details and program names, never the contents of your traffic
+- Hides tokens and long secrets in command lines by default
+- Keeps its history, settings and keys in `data/` on your computer
 
-## Requirements
+## Quick start
 
-**Both OS:** Python 3.11+ | network once for `pip install` and the free **DB-IP City Lite** MMDB into `data/` (personal / non-commercial; [DB-IP Free](https://db-ip.com/db/lite.php)). UI JS/textures are vendored under `app/static/vendor/` (no runtime CDN).
+You need Python 3.11 or newer. The first start asks before it downloads Python packages and the free map data ([IP Geolocation by DB-IP](https://db-ip.com)).
 
-### Windows 10/11
+**Windows 10/11**, in the TrafficWatch folder:
 
-- Python on PATH (`py` or `python`)
-- Edge WebView2 (bundled with current Windows / Edge) for the desktop window
-- Launcher: `start.ps1` / `Launch-TrafficWatch.bat`
+```powershell
+.\start.ps1
+```
 
-### Linux
+**Linux and macOS:**
 
-- `python3` 3.11+ and `python3-venv`
-- Launcher: `./start.sh` (creates `.venv`, `pip install -r app/requirements.txt`)
-- **Desktop window** (optional) needs a WebView backend. pip `pywebview` alone is not enough:
-  - Debian/Ubuntu: `sudo apt install python3-gi python3-gi-cairo gir1.2-gtk-3.0 gir1.2-webkit2-4.1`
-  - Fedora: `sudo dnf install python3-gobject gtk3 webkit2gtk4.1`
-  - Or Qt: `pip install qtpy PyQt5` plus system Qt
-- Without those packages, `./start.sh` starts the server and opens the system browser.
-- **Server only:** `./start.sh --server`
+```bash
+chmod +x start.sh   # once
+./start.sh
+```
+
+| | Windows | Linux and macOS |
+|---|---|---|
+| Use the browser instead of a window | `.\start.ps1 -Browser` | `./start.sh --browser` |
+| Server only | `.\start.ps1 -NoBrowser` | `./start.sh --server` |
+| Another port (default 8767) | `.\start.ps1 -Port 8770` | `TRAFFICWATCH_PORT=8770 ./start.sh` |
+
+On Linux, the desktop window needs a system package. Without it, TrafficWatch opens in your browser.
+
+- Debian and Ubuntu: `sudo apt install python3-venv python3-gi python3-gi-cairo gir1.2-gtk-3.0 gir1.2-webkit2-4.1`
+- Fedora: `sudo dnf install python3-gobject gtk3 webkit2gtk4.1`
+
+On Windows, closing the window keeps TrafficWatch watching from its icon near the clock. Quit from that icon. On Linux and macOS, closing the window quits.
+
+To remove it on Windows, use **Settings > Uninstall...**, which also clears its firewall blocks and asks before it deletes your data. On Linux and macOS, quit it, then delete its folder and `~/.trafficwatch`.
+
+## Use it with your AI agent
+
+An AI agent or an open session on your computer can check your connections and alerts, explain them, and suggest what to do.
+
+- **You decide who reads.** Each app asks first, and you say yes or no in the TrafficWatch window. You can stop it at any time.
+- **You decide what happens.** An agent can suggest blocking an address, but only your click does it.
+- **Some things are never shared:** home location, Wi-Fi name, user folder names, command lines, and the names of devices on your network.
+
+What an agent reads may be sent to the company that runs it. That is why access is off by default.
+
+**Claude Code**, from the TrafficWatch folder:
+
+```
+claude plugin marketplace add .
+claude plugin install trafficwatch@trafficwatch
+```
+
+Then ask with `/trafficwatch:status`, or use `/trafficwatch:watch` to have your open session told when something needs a look.
+
+**Codex and other MCP apps:** copy the lines for your app from **Advanced > Settings > AI access**.
+
+More, including the command line and agents without MCP: [Use TrafficWatch with an AI agent](docs/ai-agents.md).
 
 ## Alerts
 
@@ -50,65 +80,16 @@ TrafficWatch opens on a simple screen that says whether anything needs you. The 
 
 - **Needs a look:** a match on a high-confidence threat list, or several independent warning signs from one program. You also get a system notification.
 - **Nothing urgent:** one warning sign. It waits quietly in the list.
-- Everything else is only recorded, under **Advanced > Alerts**.
 
-Each alert can be blocked for 1 hour (Windows, asks for permission), marked "I know this", or opened for details. Blocks and answers can be undone.
+You can block the address for 1 hour (your system asks for permission), mark the alert "I know this", or open the details to see what matched and why. Blocks and answers can be undone.
 
-Alerts say what they matched and why. **Details** adds the malware name, the known groups linked to it, and the MITRE ATT&CK technique a sign can point to. Remote-control programs (from the LOLRMM catalog) and a router that suddenly is a different device are reported too. The names ship with the app; see [app/catalog/NOTICE.md](app/catalog/NOTICE.md) for where they come from.
+Connections are compared with public threat lists on your own computer. Two of them, ThreatFox and URLhaus, need a free key from [auth.abuse.ch](https://auth.abuse.ch/), which you paste in under **Intel**. The names of malware, groups and remote-control programs ship with the app; [their sources](app/catalog/NOTICE.md) are listed.
 
-If you have installed Microsoft's Sysmon, **Advanced > Settings > Use Sysmon** lets TrafficWatch name programs that closed before it could look. It works while live DNS is on. Connections are only in Sysmon's log if your Sysmon configuration records them.
+On Windows, TrafficWatch can also read Microsoft's Sysmon, if you have it, to name programs that closed before it could look: **Advanced > Settings > Use Sysmon**.
 
-## Threat lists
+## What works on each system
 
-TrafficWatch compares connections with public lists of known bad addresses, on your own computer. Two of them, ThreatFox and URLhaus from abuse.ch, need a free key: create one at [auth.abuse.ch](https://auth.abuse.ch/), then open **Intel** and paste it in. The key stays in `data/` and is only sent to abuse.ch. The other lists work without it, and **Intel** tells you when any list is out of date.
-
-## Quick start
-
-### Windows
-
-```powershell
-cd path\to\TrafficWatch
-.\start.ps1
-```
-
-Browser fallback: `.\start.ps1 -Browser` | Server only: `.\start.ps1 -NoBrowser`
-
-Closing the window keeps TrafficWatch watching from its icon near the clock; quit from that icon, or with **Quit** under **Advanced** (frees port 8767). On Linux and macOS there is no such icon yet, so closing the window quits. To use another port: `.\start.ps1 -Port 8770`, or `TRAFFICWATCH_PORT=8770 ./start.sh` on Linux.
-
-On first start TrafficWatch offers a desktop shortcut (own icon, no console window). App log: `data/logs/trafficwatch.log` (capped, tokens and pair codes redacted); launch failures: `data/last-launch-error.txt`.
-
-### Ask an AI app (optional, off by default)
-
-Claude Code, Codex and other apps that support MCP can answer "what is suspicious right now?" from Traffic Watch. They get access only after you say yes to each one in the Traffic Watch window. They can put a suggestion on an alert, such as blocking an address for an hour, but nothing happens unless you choose it. Never shared: home location, Wi-Fi name, user folder names, command lines, and the names of devices on your network.
-
-The lines for your own copy are under **Advanced > Settings > AI access**, with the list of who can read and what they read. For Claude Code, from this folder:
-
-```
-claude plugin marketplace add .
-claude plugin install trafficwatch@trafficwatch
-```
-
-Grok Bot runs its MCP servers on its own cloud computer, which cannot reach this PC. It can run the command line here instead; the AI access page has a message to paste into its chat.
-
-To have an open session told when something needs a look, use `/trafficwatch:watch`. Other AI apps that can run a command in the background can use `app/tw_ai.py watch`, or `watch --once` if they notice only when a command ends. For OpenClaw, set `OPENCLAW_HOOK_TOKEN` to its hooks token and run `app/tw_ai.py watch --name OpenClaw --openclaw`. Your own system notification does not depend on any of this.
-
-Then use `/trafficwatch:status`, `/trafficwatch:alerts`, `/trafficwatch:open` or `/trafficwatch:uninstall`. In a terminal, `app/tw_ai.py status` gives the same answers. The key an app gets stops other apps and web pages from reading. It cannot stop a program that already runs as you.
-
-### Uninstall (Windows)
-
-**Settings > Uninstall...** (or run `app\uninstall.ps1`; add `-DryRun` to preview). After one admin prompt it stops TrafficWatch, removes its firewall block rules and their timers, desktop shortcut and `.venv`, turns back off the Windows logging it enabled, and asks before deleting your data in `data/`. Python, Edge and WebView2 are never removed.
-
-### Linux and macOS
-
-```bash
-cd /path/to/TrafficWatch
-chmod +x start.sh   # once
-./start.sh
-```
-
-Server only: `./start.sh --server` | Force browser: `./start.sh --browser`
-
-The same checks run on all three systems. Where a system does not allow one, the app says so under **See what is connected**.
+Where a system does not allow a check, the app says so under **See what is connected**.
 
 | | Windows | macOS | Linux |
 |---|---|---|---|
