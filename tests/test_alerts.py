@@ -131,16 +131,35 @@ def test_one_sign_is_a_quiet_review(al):
     assert not al.told
 
 
-def drift(detail, sign="config_drift"):
+def drift(detail, sign="config_drift", digest=None):
     r = row(direction="system", process="(system)", exe=None, remote_ip=None)
-    r["signals"] = [{"id": sign, "severity": "medium", "label": "x", "detail": detail}]
+    r["signals"] = [{"id": sign, "severity": "medium", "label": "x", "detail": detail,
+                     "digest": digest or detail}]
     return r
 
 
 def test_new_dns_is_normal_on_a_new_network_only(al):
     moved = [drift("moved", "net_context_change"), drift("dns: a -> b")]
     assert al.process(moved, T0)["state"] == "clear"
-    assert al.process([drift("dns: b -> c")], T0 + 3600)["state"] == "look"
+    assert al.process([drift("dns: b -> c")], T0 + 60)["state"] == "look"  # only the first one
+
+
+def test_long_settings_are_compared_in_full(al):
+    text = "dns: " + "a" * 240 + "..."
+    aid = al.process([drift(text, digest="one")], T0)["alerts"][0]["id"]
+    al.mark_known(aid)
+    assert al.process([drift(text, digest="one")], T0 + 400)["state"] == "clear"
+    assert al.process([drift(text, digest="two")], T0 + 800)["state"] == "look"
+
+
+def test_every_settings_change_is_passed_on(tw, monkeypatch):
+    import config_drift
+
+    before = {k: "a" for k in ("dns", "adapters", "winhttp_proxy", "wininet_proxy", "hosts_hash")}
+    found = [{"id": "config_drift", "label": "x", "severity": "medium", "digest": c["digest"],
+              "detail": c["field"] + ":"} for c in config_drift._diff(before, {k: "b" for k in before})]
+    monkeypatch.setattr(config_drift, "poll_soon", lambda: found)
+    assert len(config_drift.attach_drift([])[0]["signals"]) == 5
 
 
 def test_knowing_one_settings_change_does_not_cover_the_next(al):
