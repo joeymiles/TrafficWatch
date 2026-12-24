@@ -9,7 +9,10 @@
   let connections = [];
   let lastSeen = 0;
   const opened = Date.now();
-  let page = "home"; // home | programs
+  let page = "home"; // home | programs | ai
+  let asking = []; // AI apps that wait for a yes or no
+  let ai = null; // what the AI access page shows
+  let askProblem = "";
   let showReviews = false;
   let lastDrawn = "";
   const openDetails = new Set();
@@ -173,6 +176,7 @@
     }
     const items = (overview && overview.alerts) || [];
     items.filter((a) => a.level === "interrupt").forEach((a) => out.push(card(a)));
+    asking.forEach((r) => out.push(request(r)));
     const quiet = items.filter((a) => a.level !== "interrupt");
     if (quiet.length) {
       const b = button(
@@ -188,6 +192,117 @@
       button("See what is connected", "", () => { page = "programs"; draw(); }),
       button("Advanced", "", () => setView("advanced")));
     out.push(nav);
+    return out;
+  }
+
+  // --- AI apps ---
+  const WHY_OFF = "Access is off unless you say yes, because an AI app sends what it reads to the company that runs it. "
+    + "You can look around Traffic Watch first and check what it shows.";
+  const CAN_SEE = "It can read alerts, program names, and the addresses they connect to. It cannot block, end or change anything.";
+  const NEVER = "It never gets your home location, Wi-Fi name, user folder names, command lines, or the names of devices on your network.";
+
+  async function changeAi(action, id) {
+    askProblem = "";
+    let j;
+    try {
+      const r = await fetch("/api/ai-access/" + action, {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id }),
+      });
+      j = await r.json();
+    } catch (_) {
+      j = { ok: false, error: "Traffic Watch did not answer. Try again." };
+    }
+    if (j.waiting) asking = j.waiting;
+    if (j.apps && ai) ai = Object.assign({}, ai, { apps: j.apps, refused: j.refused, log: j.log });
+    if (!j.ok) askProblem = j.error || "That did not work. Try again.";
+    draw();
+    return j.ok;
+  }
+  function request(r) {
+    const box = el("article", "simple-card");
+    box.append(
+      el("h2", "", "An AI app that calls itself " + r.name + " asks to read Traffic Watch."),
+      el("p", "simple-why", WHY_OFF),
+      el("p", "simple-why", CAN_SEE + " " + NEVER),
+      el("p", "simple-why", "Only say yes if you just asked it to, and it shows the code " + r.code + "."));
+    const row = el("div", "simple-actions");
+    row.append(
+      button("Not now", "primary", async () => {
+        if (await changeAi("refuse", r.id)) {
+          done = { text: r.name + " cannot read, and cannot ask again for a day." };
+          draw();
+        }
+      }),
+      button("Allow reading", "", async () => {
+        if (await changeAi("allow", r.id)) {
+          done = { text: r.name + " may now read. You can stop it under Advanced, Settings, AI access." };
+          draw();
+        }
+      }),
+      button("Look around first", "ghost", () => { page = "programs"; draw(); }));
+    box.append(row);
+    return box;
+  }
+  async function openAi() {
+    page = "ai";
+    ai = null;
+    askProblem = "";
+    setView("simple");
+    try {
+      const r = await fetch("/api/ai-access", { credentials: "include" });
+      ai = await r.json();
+      asking = ai.waiting || [];
+    } catch (_) {
+      askProblem = "Traffic Watch did not answer. Go back and try again.";
+    }
+    draw();
+  }
+  function aiPage() {
+    const head = el("div", "simple-page-head");
+    head.append(button("Back", "", () => { page = "home"; draw(); }), el("h1", "", "AI access"));
+    const out = [head, el("p", "", WHY_OFF), el("p", "muted", CAN_SEE + " " + NEVER)];
+    if (askProblem) out.push(el("p", "simple-problem", askProblem));
+    asking.forEach((r) => out.push(request(r)));
+    if (!ai) return out;
+    out.push(el("h2", "", "Who can read"));
+    if (!ai.apps.length) out.push(el("p", "muted", "Nobody. AI access is off."));
+    ai.apps.forEach((a) => {
+      const row = el("div", "simple-done");
+      row.append(
+        el("span", "", a.name + ", since " + when(a.since) + (a.last ? ". Last read " + when(a.last) : ". Has not read yet")),
+        button("Stop access", "", () => changeAi("remove", a.id)));
+      out.push(row);
+    });
+    (ai.refused || []).forEach((name) => {
+      const row = el("div", "simple-done");
+      row.append(el("span", "", name + " may not read, and cannot ask again for a day."),
+        button("Let it ask again", "", () => changeAi("forgive", name)));
+      out.push(row);
+    });
+    out.push(el("h2", "", "What was read"));
+    const names = { status: "Is anything wrong", alerts: "The alert list", alert: "One alert", connections: "What is connected", lists: "Threat list ages" };
+    if (!ai.log.length) out.push(el("p", "muted", "Nothing yet."));
+    const list = el("ul", "simple-programs");
+    ai.log.forEach((x) => {
+      const li = el("li");
+      li.append(el("strong", "", x.app), el("span", "", names[x.what] || x.what), el("span", "muted", when(x.at)));
+      list.append(li);
+    });
+    if (ai.log.length) out.push(list);
+    out.push(el("h2", "", "Connect an AI app"),
+      el("p", "muted", "Run the lines for your app in a terminal, or paste them into its settings. For Grok Bot, paste the message into its chat. Then ask it: what is suspicious right now? A request appears here."));
+    const q = (s) => '"' + s + '"';
+    const lines = [
+      ["Claude Code", "claude plugin marketplace add " + q(ai.folder) + "\nclaude plugin install trafficwatch@trafficwatch"],
+      ["Codex and ChatGPT desktop", "codex mcp add trafficwatch -- " + q(ai.python) + " " + q(ai.script) + " mcp --name Codex"],
+      ["Grok Bot", "On my local computer, run this command and tell me what is suspicious:"
+        + "\n& " + q(ai.python) + " " + q(ai.script) + " status --name " + q("Grok Bot")],
+      ["Other apps (MCP settings)", JSON.stringify({ mcpServers: { trafficwatch: { command: ai.python, args: [ai.script, "mcp", "--name", "My AI app"] } } }, null, 2)],
+    ];
+    lines.forEach(([name, text]) => out.push(el("h3", "", name), el("pre", "simple-code", text)));
     return out;
   }
 
@@ -224,7 +339,7 @@
   function draw() {
     if (document.body.classList.contains("view-advanced")) return;
     const next = el("div");
-    next.append(...(page === "programs" ? programs() : home()));
+    next.append(...(page === "programs" ? programs() : page === "ai" ? aiPage() : home()));
     // Redraw only on a real change, so buttons do not move or lose focus.
     if (next.innerHTML === lastDrawn && main.childNodes.length) return;
     lastDrawn = next.innerHTML;
@@ -243,12 +358,19 @@
     draw();
   }
   document.getElementById("btn-simple")?.addEventListener("click", () => setView("simple"));
+  document.getElementById("btn-ai")?.addEventListener("click", openAi);
   setInterval(draw, 5000); // notices when checks stop arriving
 
   window.TWSimple = {
     act,
     setView,
+    openAi,
+    asking(list) {
+      asking = list || [];
+      draw();
+    },
     update(snap) {
+      if (snap && snap.ai_waiting) asking = snap.ai_waiting;
       connections = (snap && snap.connections) || [];
       if (snap && snap.overview) {
         overview = snap.overview;

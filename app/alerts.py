@@ -22,6 +22,7 @@ from typing import Any, Callable
 
 import firewall
 import history
+import own_network
 
 LEVELS = ("record", "review", "interrupt")
 VERDICT_FOR = {"record": "expected", "review": "unsure", "interrupt": "suspicious"}
@@ -489,6 +490,9 @@ _KEEP = (
 def _payload(row: dict[str, Any], sign: str, extra: dict[str, Any] | None = None) -> dict[str, Any]:
     p = {k: row.get(k) for k in _KEEP}
     p["private_remote"] = bool(row.get("private_remote"))
+    if row.get("remote_ip"):
+        # Decided now, because this PC can be on another network when it is read.
+        p["at_home"] = own_network.has(row["remote_ip"])
     p["signal_id"] = sign
     p.update(extra or {})
     return p
@@ -498,6 +502,7 @@ def process(rows: list[dict[str, Any]], now: float | None = None) -> dict[str, A
     """Update alerts from one check. Returns what the first screen needs."""
     global _moved_at
     init()
+    own_network.current()  # at every check, so no network this PC was on is missed
     now = time.time() if now is None else now
     if any(s.get("id") == "net_context_change" for r in rows for s in r.get("signals") or []):
         _moved_at = now
@@ -641,6 +646,9 @@ def _touch(aid: str, level: str, payload: dict[str, Any], now: float) -> tuple[d
         a["verdict"] = VERDICT_FOR[a["level"]]
     if a["payload"].get("blocked_ip"):
         payload["blocked_ip"] = a["payload"]["blocked_ip"]  # undo must lift that block
+    old = a["payload"]
+    if old.get("remote_ip") == payload.get("remote_ip") and old.get("at_home", ":" in str(old.get("remote_ip") or "")):
+        payload["at_home"] = True  # it was a device at home, or may have been: older records do not say
     a["last_seen"], a["payload"] = now, payload
     _dirty.add(aid)
     return a, changed
