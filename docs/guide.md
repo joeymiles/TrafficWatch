@@ -1,6 +1,6 @@
 # Traffic Watch user guide
 
-Traffic Watch shows which programs on your computer talk to which addresses, and tells you when something needs a look. Everything it learns stays on your computer, unless you let an AI app read it.
+Traffic Watch shows which programs on your computer talk to which addresses, and tells you when something needs a look. Everything it learns stays on your computer, unless you let an AI app read it. It is free, and made by Joey Miles.
 
 - [Install](#install)
 - [Every day](#every-day)
