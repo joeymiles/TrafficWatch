@@ -13,6 +13,8 @@ import time
 
 import psutil
 
+import sysmon
+
 PATH_TTL_SEC = 60.0
 
 _lock = threading.RLock()
@@ -131,8 +133,9 @@ def parent_name(pid: int | None) -> str | None:
         return None
     row = _table.get(pid)
     if row:
-        parent = _table.get(row[0])  # a parent that has exited has no name to find
-        return parent[1] if parent and row[0] else None
+        parent = _table.get(row[0]) if row[0] else None
+        # A parent that has exited has no name here, but Sysmon may have noted it.
+        return parent[1] if parent else sysmon.parent_of(pid, row[1])
     try:
         return name(psutil.Process(pid).ppid())
     except (psutil.Error, OSError, ValueError, OverflowError):

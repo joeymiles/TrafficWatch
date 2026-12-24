@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.6.0
+
+### Alerts that explain themselves
+- A threat-list alert names the malware when the list does, says how sure the list is, and shows under **Details** which known groups are linked to that malware. A linked group is background, not blame, and never changes how serious an alert is.
+- Details name the attacker technique a sign can point to, with its MITRE ATT&CK number.
+- ThreatFox lists an address with the port malware used. Another port of it still interrupts when anything else looks wrong: no known maker, an unusual port or folder, regular calls, a second list, several reported ports, or a Windows tool that attackers borrow. Otherwise it is a quiet entry, because an innocent site can share the address.
+
+### New checks
+- Remote-control programs such as AnyDesk and TeamViewer get a quiet entry the first time they talk to the internet: did you install this? They never interrupt on their own.
+- TrafficWatch notices when the router on your network is suddenly a different device. It interrupts only if the new device was already on the network as something else, which is how a stand-in looks. Changing networks, sleep and VPNs do not count.
+- Optional: if you use Microsoft's Sysmon, TrafficWatch can read its log to name programs that closed before it could look. Off by default, under **Advanced > Settings**. It needs live DNS to be on, and never reads command lines.
+
 ## 1.5.0
 
 ### An AI app can be told, and can suggest

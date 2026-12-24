@@ -54,7 +54,8 @@ def _save() -> None:
 def _about(alert: dict[str, Any]) -> list[Any]:
     """What the suggestion was about. If the alert moves on, the suggestion no longer fits."""
     p = alert["payload"]
-    return [p.get("remote_ip"), p.get("exe"), p.get("pid")]
+    # A router card says in "shown" which router it is about.
+    return [p.get("remote_ip"), p.get("exe"), p.get("pid"), *([alert["shown"]] if alert.get("shown") else [])]
 
 
 def add(app: dict[str, Any], alert_id: Any, action: Any, reason: Any) -> None:
