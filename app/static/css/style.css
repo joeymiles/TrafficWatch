@@ -209,6 +209,7 @@ body::before {
   user-select: none;
 }
 
+.check.off { opacity: 0.4; }
 .globe-mode {
   display: inline-flex;
   align-items: stretch;
@@ -310,6 +311,8 @@ body::before {
 .map-pane { display: flex; flex-direction: column; height: 100%; }
 #globe { flex: 1 1 auto; height: 100%; width: 100%; min-height: 160px; position: relative; z-index: 0; overflow: hidden; }
 #globe canvas { display: block; max-width: 100%; }
+.globe-note { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); z-index: 5; max-width: 90%; margin: 0; padding: 0.5rem 0.75rem; background: rgba(7, 11, 15, 0.88); border: 1px solid var(--border); border-radius: var(--radius); font-size: 0.85rem; text-align: center; pointer-events: none; }
+.globe-note.hidden { display: none; }
 .globe-fallback {
   padding: 2rem;
   color: var(--warn);
