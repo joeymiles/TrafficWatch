@@ -75,7 +75,7 @@ def _words(r: dict[str, Any], *, path: bool = False) -> dict[str, Any]:
     })
 
 
-def _alert_id(a: dict[str, Any]) -> str:
+def alert_id(a: dict[str, Any]) -> str:
     """The app's own id holds the program's folder, so share a stand-in."""
     return hashlib.sha256(str(a["id"]).encode("utf-8")).hexdigest()[:16]
 
@@ -90,7 +90,7 @@ def alert(a: dict[str, Any], *, full: bool = False) -> dict[str, Any]:
     plain["authenticode"] = {**(p.get("authenticode") or {}), "publisher": None}
     summary, why = alerts.describe(plain)
     out = {
-        "id": _alert_id(a),
+        "id": alert_id(a),
         "level": {"interrupt": "needs a look now", "review": "worth a look", "record": "routine, only recorded"}.get(
             a["level"], a["level"]
         ),
@@ -114,6 +114,7 @@ def alert(a: dict[str, Any], *, full: bool = False) -> dict[str, Any]:
             "file_sha256": p.get("exe_sha256"),
             "threat_lists": [x for x in (p.get("intel") or {}).get("lists") or [] if x in alerts.LIST_NAMES],
             "user_can_block_it": a.get("can_block"),
+            "user_can_end_the_program": alerts.can_end(p),
         })
     return _drop_empty(out)
 
@@ -150,6 +151,12 @@ def status(snap: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def news(a: dict[str, Any]) -> dict[str, Any]:
+    """What a waiting app is told unasked: our own sentence, and no outside text at all."""
+    told = alert(a)
+    return {k: told[k] for k in ("id", "level", "what_happened", "first_seen") if k in told}
+
+
 def alert_list(args: dict[str, Any]) -> dict[str, Any]:
     every = str(args.get("include_handled") or "").lower() in ("1", "true", "yes")
     rows = alerts.list_alerts() if every else alerts.open_alerts()
@@ -159,7 +166,7 @@ def alert_list(args: dict[str, Any]) -> dict[str, Any]:
 
 def one_alert(args: dict[str, Any]) -> dict[str, Any] | None:
     want = str(args.get("id") or "")
-    a = next((x for x in alerts.list_alerts() if _alert_id(x) == want), None)
+    a = next((x for x in alerts.list_alerts() if alert_id(x) == want), None)
     return {"note": NOTE, "alert": alert(a, full=True)} if a else None
 
 

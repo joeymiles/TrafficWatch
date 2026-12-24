@@ -1,4 +1,4 @@
-"""Which AI apps may read Traffic Watch, and what each one has read.
+"""Which AI apps may read Traffic Watch, and what each one has read or suggested.
 
 Nothing can read until the user says yes in the window, once per AI app:
   1. the AI app asks, and gets a request id, a secret and a short code
@@ -63,7 +63,7 @@ def _load() -> dict[str, dict[str, Any]]:
         rows = saved.get("apps") if isinstance(saved, dict) else None
         _apps = {
             k: {"name": app_name(v.get("name")), "key": str(v.get("key") or ""), "since": v.get("since"),
-                "last": v.get("last")}
+                "last": v.get("last"), "suggest": v.get("suggest") is True}
             for k, v in (rows if isinstance(rows, dict) else {}).items()
             if isinstance(v, dict) and re.fullmatch(r"[0-9a-f]{64}", str(v.get("key") or ""))
         }
@@ -129,7 +129,8 @@ def claim(rid: Any, secret: Any) -> dict[str, Any]:
             return {"state": "refused"}
         key = secrets.token_urlsafe(32)
         apps = _load()
-        apps[secrets.token_hex(6)] = {"name": w["name"], "key": _hash(key), "since": now, "last": None}
+        apps[secrets.token_hex(6)] = {"name": w["name"], "key": _hash(key), "since": now, "last": None,
+                                         "suggest": True}  # the request card says so
         _save()
     return {"state": "allowed", "key": key}
 
@@ -175,6 +176,16 @@ def remove(app_id: Any) -> bool:
         return True
 
 
+def set_suggest(app_id: Any, on: bool) -> bool:
+    with _lock:
+        a = _load().get(str(app_id))
+        if a is None:
+            return False
+        a["suggest"] = on
+        _save()
+        return True
+
+
 def check(key: str | None) -> dict[str, Any] | None:
     """The app this key belongs to, or None."""
     if not key or len(key) > 200:
@@ -183,7 +194,7 @@ def check(key: str | None) -> dict[str, Any] | None:
     with _lock:
         for app_id, a in _load().items():
             if hmac.compare_digest(a["key"], want):
-                return {"id": app_id, "name": a["name"]}
+                return {"id": app_id, "name": a["name"], "suggest": a["suggest"]}
     return None
 
 
@@ -202,10 +213,10 @@ def apps() -> list[dict[str, Any]]:
     with _lock:
         _tidy(time.time())
         return [
-            {"id": k, "name": a["name"], "since": a["since"], "last": a["last"]}
+            {"id": k, "name": a["name"], "since": a["since"], "last": a["last"], "suggest": a["suggest"]}
             for k, a in sorted(_load().items(), key=lambda kv: kv[1]["since"] or 0)
         ] + [
-            {"id": rid, "name": w["name"], "since": w["at"], "last": None}
+            {"id": rid, "name": w["name"], "since": w["at"], "last": None, "suggest": True}
             for rid, w in _waiting.items() if w["state"] == "allowed"
         ]
 
