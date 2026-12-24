@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.7.0
+
+### macOS and Linux
+- Every connection is listed on both, with its program and its speed. On macOS the list was empty before.
+- Who made a program is checked with Apple's code signing on macOS, and with the package or snap it came from on Linux.
+- Blocking an address works on both. The system asks for your password, ends a timed block by itself, and forgets blocks at a restart. No other firewall rule is touched.
+- Changes to DNS servers, proxy, hosts file and firewall are noticed on both, and networks are recognized.
+- Live address lookups on Linux, where systemd-resolved does them.
+- The folders, program names and system tools that alerts look at now include those of macOS and Linux.
+- **See what is connected** lists what the system does not let Traffic Watch see or do.
+- `start.sh` also starts Traffic Watch on macOS. The data folder can only be opened by you.
+
 ## 1.6.2
 
 - Quitting TrafficWatch takes its icon near the clock away. Before, Windows often kept it until the mouse passed over it, so several could pile up. If TrafficWatch is ended abruptly, the next start removes the old icon.

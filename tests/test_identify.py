@@ -64,7 +64,7 @@ def test_the_listed_port_still_interrupts_and_keeps_its_reason(al, intel):  # no
     [
         ({"auth": UNSIGNED}, "not signed by a known maker"),
         ({"remote_port": 4444}, "not an ordinary web or mail port"),
-        ({"name": "powershell.exe"}, "a Windows tool that attackers borrow"),
+        ({"name": "powershell.exe"}, "a system tool that attackers borrow"),
         ({"signals": [("beacon", "medium")]}, "calls out at regular intervals"),
         ({"signals": [("suspicious_path", "low")]}, "runs from an unusual folder"),
         ({"signals": [("odd_lineage", "medium")]}, "the program shows other warning signs"),

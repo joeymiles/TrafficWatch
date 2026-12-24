@@ -24,6 +24,9 @@ from typing import Any
 
 import psutil
 
+import unix_settings
+import unix_sockets
+
 ROOT = os.path.dirname(os.path.abspath(__file__))
 DATA_DIR = os.path.normpath(os.path.join(ROOT, "..", "data"))
 TRUST_PATH = os.path.join(DATA_DIR, "net_trust.json")
@@ -162,9 +165,6 @@ $o | ConvertTo-Json -Compress -Depth 5
         "vpn_ifaces": [],
         "error": None,
     }
-    if os.name != "nt":
-        out["error"] = "Windows only"
-        return out
     try:
         completed = subprocess.run(
             [
@@ -209,6 +209,10 @@ $o | ConvertTo-Json -Compress -Depth 5
     return out
 
 
+def _read() -> dict[str, Any]:
+    return _poll_windows() if unix_sockets.WINDOWS else unix_settings.network()
+
+
 def _fingerprint(ctx: dict[str, Any]) -> str:
     parts = [
         str(ctx.get("wifi_ssid") or ""),
@@ -232,7 +236,7 @@ def _ui_view(raw: dict[str, Any]) -> dict[str, Any]:
         name = p.get("name") or ""
         nh = _hash_name(name)
         profiles_ui.append({
-            "name": name,
+            "name": p.get("shown") or name,
             "name_hash": nh,
             "iface": p.get("iface"),
             "category": p.get("category"),
@@ -252,7 +256,8 @@ def _ui_view(raw: dict[str, Any]) -> dict[str, Any]:
                 "name": i.get("name"),
                 "type": i.get("type"),
                 "media": i.get("media"),
-                "vpn_like": _is_vpn_name((i.get("name") or "") + " " + (i.get("type") or "")),
+                "vpn_like": _is_vpn_name((i.get("name") or "") + " " + (i.get("type") or ""))
+                if unix_sockets.WINDOWS else i.get("name") in (raw.get("vpn_ifaces") or []),
             }
             for i in (raw.get("interfaces") or [])
             if isinstance(i, dict)
@@ -274,8 +279,8 @@ def poll(*, force: bool = False) -> tuple[dict[str, Any], bool]:
     with _lock:
         if not force and _last and (now - _last_poll) < _POLL_MIN:
             return dict(_last), False
-    raw = _poll_windows()
-    if os.name == "nt" and not raw.get("ok"):
+    raw = _read()
+    if not raw.get("ok"):
         # A slow or failed look is not a network change; keep the last good one.
         with _lock:
             _last_poll = now

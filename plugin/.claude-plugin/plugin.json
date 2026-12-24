@@ -1,5 +1,5 @@
 {
   "name": "trafficwatch",
-  "version": "1.6.2",
+  "version": "1.7.0",
   "description": "Ask Traffic Watch what is suspicious on this computer's network. Only after you allow it in the Traffic Watch window, and it can suggest but never act."
 }

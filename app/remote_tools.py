@@ -14,6 +14,7 @@ import re
 from typing import Any
 
 import threat_names
+import unix_sockets
 
 
 @functools.lru_cache(maxsize=1)
@@ -35,6 +36,8 @@ def tool_for(file_name: str) -> str | None:
     """The tool a program file belongs to, from its file name alone."""
     exact, patterns = _files()
     name = file_name.lower()
+    if not unix_sockets.WINDOWS and not name.endswith(".exe"):
+        name += ".exe"  # the catalog has the Windows names, and most tools use the same ones elsewhere
     return exact.get(name) or next((v for k, v in patterns if fnmatch.fnmatchcase(name, k)), None)
 
 

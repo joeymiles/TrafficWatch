@@ -31,6 +31,7 @@ from collections import deque
 from typing import Any
 
 import elevate
+import unix_dns
 import prefs
 import sysmon
 
@@ -93,6 +94,7 @@ def _set_error(msg: str | None) -> None:
 
 
 def status() -> dict[str, Any]:
+    own = {} if os.name == "nt" else unix_dns.status()
     with _lock:
         return {
             "connected": bool(_state["connected"]),
@@ -104,18 +106,21 @@ def status() -> dict[str, Any]:
             "pipe": PIPE_NAME,
             "limited": (not _state["connected"]) or (not _state["dns"]),
             "tcp": bool(_state["tcp"]),
-            "tcp_limited": bool(_state["tcp_limited"]) or (not _state["tcp"]),
+            "tcp_limited": os.name == "nt" and (bool(_state["tcp_limited"]) or not _state["tcp"]),
             "tcp_events_count": int(_state["tcp_events_count"] or 0),
             "tcp_error": _state["tcp_error"],
             "tcp_source": _state.get("tcp_source") or "none",
             "storm_trips": int(_state.get("storm_trips") or 0),
             "sysmon": bool(_state["connected"] and _state["sysmon"]),
             "sysmon_error": _state["sysmon_error"],
+            **own,
         }
 
 
 def drain_events() -> list[dict[str, Any]]:
     """Pop currently buffered DNS helper events (caller owns them)."""
+    if os.name != "nt":
+        return unix_dns.drain()
     out: list[dict[str, Any]] = []
     with _lock:
         while _events:
@@ -556,7 +561,7 @@ def try_connect(timeout: float = 1.5) -> bool:
 def start_with_consent() -> dict[str, Any]:
     """MessageBox then UAC-launch the helper. No = stay on 20s poll."""
     if os.name != "nt":
-        return {"ok": False, "error": "Windows only"}
+        return unix_dns.start()
     if try_connect(timeout=0.6):
         return {"ok": True, "already": True, "connected": True, "pipe": PIPE_NAME}
     if not os.path.isfile(HELPER_SRC):

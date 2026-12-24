@@ -11,6 +11,7 @@ Rates (documented for UI/NOTES):
 - Per-row share: process network rate divided by live connection count when known.
 - Helper TCP (elevated): per-connection bytes_in/out + duration when Status -> Enable live DNS
   has started the helper; direction_basis becomes confirmed (connect/accept).
+- macOS and Linux count the bytes of each connection themselves (see unix_sockets.py).
 - EMA smoothing (~0.35) so the UI does not jump wildly between polls.
 """
 from __future__ import annotations
@@ -23,13 +24,18 @@ from typing import Any
 import psutil
 
 import proc_table
+import unix_sockets
 
-# Windows ephemeral range (IANA dynamic) + common high ports
+# Ports a system hands out by itself: here, and on most other computers
+_LOCAL_EPHEMERAL_MIN = unix_sockets.ephemeral_min()
 _EPHEMERAL_MIN = 49152
 _WELL_KNOWN_MAX = 1023
 
 # EMA alpha for rate smoothing (higher = more responsive, lower = smoother)
 _EMA_ALPHA = 0.35
+
+# Speeds of one connection, to add up. Others are already per program.
+PER_CONNECTION = ("helper_tcp", "system_count")
 
 _prev_proc_io: dict[int, tuple[float, int, int]] = {}
 _ema_proc: dict[int, tuple[float, float]] = {}  # pid -> (in_rate, out_rate)
@@ -129,7 +135,7 @@ def _infer_direction(
             return "inbound", "guess"
 
     # Local ephemeral + remote set -> classic client outbound
-    if lport is not None and lport >= _EPHEMERAL_MIN and rip:
+    if lport is not None and lport >= _LOCAL_EPHEMERAL_MIN and rip:
         return "outbound", "guess"
 
     # Local high port (1024-49151) with remote well-known -> likely outbound client
@@ -154,18 +160,21 @@ def collect_connections(include_udp: bool = True) -> tuple[list[dict[str, Any]],
     admin_limited = False
     proc_table.refresh()
 
-    try:
-        conns = list(psutil.net_connections(kind="inet"))
-    except (psutil.AccessDenied, PermissionError):
-        admin_limited = True
-        conns = []
-        for proc in psutil.process_iter(["pid", "name"]):
-            try:
-                meth = getattr(proc, "net_connections", None) or proc.connections
-                for c in meth(kind="inet"):
-                    conns.append(c)
-            except (psutil.AccessDenied, psutil.NoSuchProcess, PermissionError):
-                continue
+    conns = unix_sockets.mac_sockets() if unix_sockets.MAC else None
+    if conns is None:
+        try:
+            conns = list(psutil.net_connections(kind="inet"))
+        except (psutil.AccessDenied, PermissionError):
+            admin_limited = True
+            conns = []
+            for proc in psutil.process_iter(["pid", "name"]):
+                try:
+                    for c in proc.net_connections(kind="inet"):
+                        # These do not say whose they are.
+                        conns.append(unix_sockets.Socket(c.family, c.type, c.laddr, c.raddr, c.status, proc.pid))
+                except (psutil.AccessDenied, psutil.NoSuchProcess, PermissionError):
+                    continue
+    extra = unix_sockets.linux_extra() if unix_sockets.LINUX else {}
 
     listening = _collect_listening_ports(conns)
     # Per-snapshot PID name cache (avoid psutil.Process() per row when pid repeats)
@@ -199,6 +208,17 @@ def collect_connections(include_udp: bool = True) -> tuple[list[dict[str, Any]],
                     status = "UDP"
 
             pid = c.pid
+            name = _safe_proc_name(pid, name_by_pid)
+            received, sent = getattr(c, "received", None), getattr(c, "sent", None)
+            listed = getattr(c, "name", None)
+            if listed and not unix_sockets.same_program(None if name == "?" else name, listed):
+                pid, name = None, listed  # it has closed, and only its name is left
+            service = False
+            more = extra.get(unix_sockets.key(proto.lower(), (lip, lport), (rip, rport) if rip else None))
+            if more:
+                received, sent = more["received"], more["sent"]
+                if pid is None and more["service"]:
+                    name, service = more["service"], True
             key = (proto, lip, lport, rip, rport, pid, status)
             if key in seen:
                 continue
@@ -236,10 +256,13 @@ def collect_connections(include_udp: bool = True) -> tuple[list[dict[str, Any]],
                     "remote_ip": rip,
                     "remote_port": rport,
                     "pid": pid,
-                    "process": _safe_proc_name(pid, name_by_pid),
+                    "process": name,
+                    "system_service": service,
                     "direction": direction,
                     "direction_basis": direction_basis,
                     "private_remote": _is_private_or_local(rip or ""),
+                    "conn_bytes_in": received if rip else None,
+                    "conn_bytes_out": sent if rip else None,
                 }
             )
         except Exception:
@@ -288,6 +311,44 @@ def _helper_tcp_match(row: dict[str, Any], flows: dict[str, dict[str, Any]]) -> 
     return None
 
 
+_prev_counted: dict[tuple, tuple[float, int, int]] = {}
+_ema_counted: dict[tuple, tuple[float, float]] = {}
+
+
+def _attach_counted(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Speeds from the byte counts that macOS and Linux keep for each connection."""
+    global _prev_counted, _ema_counted
+    now = time.time()
+    seen: dict[tuple, tuple[float, int, int]] = {}
+    speeds: dict[tuple, tuple[float, float]] = {}
+    for r in rows:
+        r.setdefault("duration_ms", None)
+        r["helper_tcp"] = False
+        bi, bo = r.get("conn_bytes_in"), r.get("conn_bytes_out")
+        if bi is None or bo is None:
+            continue
+        key = (r["proto"], r["local_ip"], r["local_port"], r["remote_ip"], r["remote_port"])
+        old, speed = _prev_counted.get(key), _ema_counted.get(key)
+        if old and now - old[0] <= 0.2:
+            seen[key] = old
+        else:
+            seen[key] = (now, bi, bo)
+            if old:
+                gap, before = now - old[0], speed or (0.0, 0.0)
+                speed = (
+                    _ema(before[0], max(0.0, (bi - old[1]) / gap)),
+                    _ema(before[1], max(0.0, (bo - old[2]) / gap)),
+                )
+        if speed is None:
+            continue
+        speeds[key] = speed
+        r["bytes_in_rate"], r["bytes_out_rate"] = speed
+        r["bytes_in_rate_share"], r["bytes_out_rate_share"] = speed
+        r["rate_source"], r["network_out_ok"] = "system_count", True
+    _prev_counted, _ema_counted = seen, speeds
+    return rows
+
+
 def attach_helper_tcp(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Merge elevated-helper TCP flows into connection rows.
 
@@ -296,6 +357,8 @@ def attach_helper_tcp(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
     Never raises; helper missing => unchanged (direction stays guess).
     """
     global _prev_helper_flow, _ema_helper_flow, _ema_helper_proc
+    if not unix_sockets.WINDOWS:
+        return _attach_counted(rows)
     try:
         import helper_ipc
 
@@ -443,7 +506,7 @@ def attach_rates(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
     for r in rows:
         pid = r.get("pid")
         # Preserve helper_tcp rates if already attached
-        if r.get("rate_source") == "helper_tcp" and (
+        if r.get("rate_source") in PER_CONNECTION and (
             r.get("bytes_out_rate") is not None or r.get("bytes_in_rate") is not None
         ):
             continue
@@ -526,11 +589,11 @@ def top_talkers(rows: list[dict[str, Any]], n: int = 5) -> list[dict[str, Any]]:
                 "rate_source": src,
             }
         by_pid[pid]["connections"] += 1
-        if src == "helper_tcp":
-            by_pid[pid]["rate_source"] = "helper_tcp"
+        if src in PER_CONNECTION:
+            by_pid[pid]["rate_source"] = src
             by_pid[pid]["bytes_in_rate"] += float(bi or 0.0)
             by_pid[pid]["bytes_out_rate"] += float(bo or 0.0)
-        elif by_pid[pid].get("rate_source") != "helper_tcp":
+        elif by_pid[pid].get("rate_source") not in PER_CONNECTION:
             # process_net_ema is already per-PID; keep latest
             by_pid[pid]["bytes_in_rate"] = float(bi or 0.0)
             by_pid[pid]["bytes_out_rate"] = float(bo or 0.0)
@@ -560,13 +623,13 @@ def rates_status(rows: list[dict[str, Any]]) -> dict[str, Any]:
     return {
         "per_conn_available": any_rate,
         "helper_tcp": helper,
-        "helper_needed": (not any_rate),
+        "helper_needed": not any_rate and unix_sockets.WINDOWS,
     }
 
 
 # --- Process inspect / kill (desktop UI) ---------------------------------
 
-_CRITICAL_PIDS = {0, 4}
+_CRITICAL_PIDS = {0, 4} if unix_sockets.WINDOWS else {0, 1}
 _CRITICAL_NAMES = {
     "system",
     "registry",
@@ -581,6 +644,8 @@ _CRITICAL_NAMES = {
     "fontdrvhost.exe",
     "dwm.exe",
     "memory compression",
+    # macOS and Linux
+    "kernel_task", "launchd", "windowserver", "loginwindow", "systemd", "systemd-logind", "dbus-daemon",
 }
 
 
@@ -688,7 +753,7 @@ def process_cmdline_raw(pid: int) -> dict:
 def _windows_version_info(exe: str | None) -> dict[str, str | None]:
     """Best-effort CompanyName / FileDescription via Win32 version resources."""
     out: dict[str, str | None] = {"company": None, "description": None, "product": None}
-    if not exe:
+    if not exe or not unix_sockets.WINDOWS:
         return out
     try:
         import ctypes

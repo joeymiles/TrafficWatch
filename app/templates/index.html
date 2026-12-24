@@ -87,7 +87,7 @@
             </div>
             <div class="settings-section">
               <div class="settings-label">Live DNS</div>
-              <button type="button" class="btn" id="btn-enable-dns" title="Start elevated helper (UAC once)">Enable live DNS (admin)</button>
+              <button type="button" class="btn" id="btn-enable-dns" title="Your system asks for permission once">Enable live DNS (admin)</button>
             </div>
             <div class="settings-section">
               <div class="settings-label">AI access</div>
@@ -181,7 +181,7 @@
               <section class="status-section">
                 <h3 class="status-h">Intel &amp; history</h3>
                 <span class="chip status-chip" id="chip-intel" title="Threat-intel hits (local lists)">intel: —</span>
-                <span class="chip status-chip" id="chip-dns" title="Windows DNS-Client log visibility">DNS log: …</span>
+                <span class="chip status-chip" id="chip-dns" title="Which address lookups TrafficWatch can see">DNS log: …</span>
                 <span class="chip status-chip" id="chip-history" title="Persisted first-seen history">hist: —</span>
                 <span class="chip status-chip" id="chip-netctx" title="Network context">net: —</span>
                 <span class="chip status-chip" id="chip-ipinfo" title="IPinfo Lite ASN">ASN: —</span>
@@ -223,7 +223,7 @@
         <footer class="modal-foot">
           <button type="button" class="btn danger" id="inspect-kill">Kill process…</button>
           <button type="button" class="btn danger" id="inspect-kill-force">Force kill…</button>
-          <button type="button" class="btn warn" id="inspect-fw-block" title="Block a remote IP via Windows Firewall">Block IP…</button>
+          <button type="button" class="btn warn" id="inspect-fw-block" title="Block a remote IP with this computer's firewall">Block IP…</button>
         </footer>
       </div>
     </div>
@@ -267,11 +267,11 @@
         </header>
         <div class="modal-body">
           <p id="fw-warn" class="kill-warn">
-            This creates a <strong>local Windows Firewall</strong> outbound (and inbound) block rule
+            This creates a <strong>local firewall</strong> outbound (and inbound) block rule
             named <code>TrafficWatch-block-out-&lt;ip&gt;</code> / <code>TrafficWatch-block-in-&lt;ip&gt;</code>.
             It does <strong>not</strong> enable a default-deny policy — only this explicit IP.
           </p>
-          <p>Windows will ask for your permission. To undo it, use Unblock here.</p>
+          <p>Your system will ask for your permission. To undo it, use Unblock here.</p>
           <p class="kill-target">IP: <strong id="fw-ip" class="copy-value"></strong> <button type="button" class="btn btn-xs" id="fw-ip-copy" title="Copy IP">Copy</button></p>
           <p id="fw-proc-wrap" class="kill-target hidden">Process: <strong id="fw-proc"></strong></p>
           <p id="fw-confirm-hint">IP is prefilled — click Create block rule, or edit then confirm:</p>

@@ -107,6 +107,9 @@
     const d = (snap && snap.dns_log) || {};
     const h = d.helper || {};
     const live = !!d.live || (!!h.connected && !!h.dns);
+    const system = (snap && snap.system) || { name: "Windows", live_dns: true };
+    document.getElementById("btn-uninstall")?.classList.toggle("hidden", system.name !== "Windows");
+    document.getElementById("pref-sysmon")?.closest("label")?.classList.toggle("hidden", system.name !== "Windows");
     if (chipHelper) {
       const tcpOn = !!(h.tcp);
       const tcpLim = !!(h.tcp_limited);
@@ -130,6 +133,7 @@
     }
     if (btnEnableDns) {
       btnEnableDns.disabled = !!(live || h.connected);
+      btnEnableDns.classList.toggle("hidden", !system.live_dns);
       btnEnableDns.textContent = (live || h.connected) ? "Live DNS on" : "Enable live DNS (admin)";
     }
     const rows = Array.isArray(d.queries) ? d.queries.slice(-80) : [];
@@ -182,10 +186,10 @@
     const empty = rows.length === 0;
     if (dnsEmpty) dnsEmpty.classList.toggle("hidden", !empty);
     if (dnsTable) dnsTable.classList.toggle("hidden", empty);
-    if (!live && d.limited) {
+    if (!live && d.limited && system.live_dns) {
       showToast(
         "DNS limited",
-        "Live DNS helper is not running. Settings: Enable live DNS (admin), or stay on the 20s poll.",
+        "Live DNS is not running. Settings: Enable live DNS (admin).",
         { key: "dns-limited-session", sev: "info", ttl: 9000 }
       );
     }
@@ -203,7 +207,7 @@
         { key: "tcp-limited-session", sev: "info", ttl: 9000 }
       );
     }
-    if (!h.connected) {
+    if (!h.connected && (snap.rates || {}).helper_needed) {
       showToast(
         "TCP helper off",
         "No live TCP direction/bytes until Settings -> Enable live DNS (admin).",
@@ -216,7 +220,7 @@
     if (dnsEnableBusy) return;
     dnsEnableBusy = true;
     if (btnEnableDns) btnEnableDns.disabled = true;
-    showToast("Live DNS", "Waiting for admin consent (UAC)...", {
+    showToast("Live DNS", "Waiting for your permission...", {
       sev: "info",
       key: "dns-enable-wait|" + Date.now(),
       ttl: 6000,
@@ -230,7 +234,7 @@
           key: "dns-enable-no|" + Date.now(),
         });
       } else if (j && j.cancelled) {
-        showToast("Live DNS", "UAC cancelled.", {
+        showToast("Live DNS", "You said no to the permission request.", {
           sev: "info",
           key: "dns-enable-uac|" + Date.now(),
         });
@@ -1398,7 +1402,7 @@
     if (st === "timeout" || st === "error") {
       return `<span class="pub-hint unverified">unverified</span>`;
     }
-    if (st === "notsigned") {
+    if (st === "notsigned" || (st === "nottrusted" && auth.kind)) {
       return `<span class="pub-hint unsigned">unsigned</span>`;
     }
     if (st === "unknown" || st === "missing" || st === "unsupported" || st === "skipped" || st === "system") {
@@ -3230,14 +3234,14 @@
     }
     if (fwWarn) {
       if (fwMode === "unblock") {
-        fwWarn.textContent = "This removes TrafficWatch-created Windows Firewall rules for this IP only.";
+        fwWarn.textContent = "This removes the firewall rules that TrafficWatch made for this IP only.";
       } else if (fwMode === "timed") {
         fwWarn.textContent =
-          "Creates a temporary Windows Firewall block. Windows ends it after 10 minutes, " +
+          "Creates a temporary firewall block. The system ends it after 10 minutes, " +
           "even if TrafficWatch is closed.";
       } else {
         fwWarn.innerHTML =
-          "This creates a <strong>local Windows Firewall</strong> outbound (and inbound) block rule " +
+          "This creates a <strong>local firewall</strong> outbound (and inbound) block rule " +
           "for this IP only. It does <strong>not</strong> enable a default-deny policy.";
       }
     }

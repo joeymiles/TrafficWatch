@@ -114,7 +114,7 @@ def test_failed_look_is_not_reported_as_a_change(tw, monkeypatch, tmp_path):
     import config_drift
     import net_context
 
-    monkeypatch.setattr(config_drift.os, "name", "nt")
+    monkeypatch.setattr(config_drift.unix_sockets, "WINDOWS", True)
     good = {"dns": [{"alias": "Wi-Fi", "servers": ["9.9.9.9"]}]}
     monkeypatch.setattr(config_drift, "_prev", config_drift._canon(good))
     monkeypatch.setattr(config_drift, "_snapshot_windows", lambda: {"ok": False, "dns": []})

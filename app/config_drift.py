@@ -22,10 +22,13 @@ import threading
 import time
 from typing import Any
 
+import unix_settings
+import unix_sockets
+
 ROOT = os.path.dirname(os.path.abspath(__file__))
 DATA_DIR = os.path.normpath(os.path.join(ROOT, "..", "data"))
 STATE_PATH = os.path.join(DATA_DIR, "config_drift_state.json")
-HOSTS_PATH = r"C:\Windows\System32\drivers\etc\hosts"
+HOSTS_PATH = r"C:\Windows\System32\drivers\etc\hosts" if unix_sockets.WINDOWS else unix_settings.HOSTS_PATH
 
 _lock = threading.RLock()
 _prev: dict[str, Any] | None = None
@@ -115,9 +118,6 @@ $o | ConvertTo-Json -Compress -Depth 5
         "ok": False,
         "error": None,
     }
-    if os.name != "nt":
-        out["error"] = "Windows only"
-        return out
     try:
         completed = subprocess.run(
             [
@@ -147,9 +147,15 @@ $o | ConvertTo-Json -Compress -Depth 5
     return out
 
 
+def _snapshot() -> dict[str, Any]:
+    if unix_sockets.WINDOWS:
+        return _snapshot_windows()
+    return {**unix_settings.snapshot(), "hosts_hash": _hosts_hash()}
+
+
 def _canon(snap: dict[str, Any]) -> dict[str, Any]:
-    """Comparable subset (no secrets)."""
-    dns = []
+    """Comparable subset (no secrets). None stays None: that part could not be read."""
+    dns: list[dict[str, Any]] | None = []
     for d in snap.get("dns") or []:
         if isinstance(d, dict):
             dns.append({
@@ -161,7 +167,9 @@ def _canon(snap: dict[str, Any]) -> dict[str, Any]:
         for a in (snap.get("adapters") or [])
         if isinstance(a, dict)
     )
-    fw = sorted(
+    if snap.get("dns", ()) is None:
+        dns = None
+    fw = None if snap.get("fw_profiles", ()) is None else sorted(
         (p.get("name") or "") + ":" + str(bool(p.get("enabled")))
         for p in (snap.get("fw_profiles") or [])
         if isinstance(p, dict)
@@ -226,9 +234,9 @@ def poll(*, force: bool = False) -> list[dict[str, Any]]:
             _pending_alerts.clear()
             return out
         _last_poll = now
-    snap = _snapshot_windows()
+    snap = _snapshot()
     canon = _canon(snap)
-    failed = os.name == "nt" and not snap.get("ok")
+    failed = not snap.get("ok")
     with _lock:
         if failed:
             _fails += 1
@@ -240,7 +248,7 @@ def poll(*, force: bool = False) -> list[dict[str, Any]]:
         if failed and base is None:
             return []
         # What could not be read is not a change. The hosts file is read
-        # directly, so it is still compared when PowerShell gives no answer.
+        # directly, so it is still compared when the system gives no answer.
         for key in canon:
             unread = canon[key] is None or (failed and key != "hosts_hash")
             if unread and base and key in base:
