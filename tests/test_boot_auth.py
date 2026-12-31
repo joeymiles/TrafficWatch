@@ -90,3 +90,38 @@ def test_expired_ticket_is_refused(tw):
 @pytest.mark.parametrize("name", ["app.py", "desktop.py", "static/js/boot.js", "static/js/app.js"])
 def test_nothing_calls_the_old_boot_script(name):
     assert "boot-ready" not in (REPO / "app" / name).read_text(encoding="utf-8")
+
+
+OURS = "http://127.0.0.1:8767"
+OTHER_PORT = "http://127.0.0.1:3000"  # to a browser the same site, so it sends our cookie
+
+
+@pytest.fixture
+def signed_in(tw):
+    window = tw.app.test_client()
+    window.get("/?boot=" + tw.create_boot_ticket(), headers=HOST)
+    return window
+
+
+@pytest.mark.parametrize("sent", [
+    {"Origin": OTHER_PORT},
+    {"Origin": "null"},
+    {"Origin": OTHER_PORT, "Sec-Fetch-Site": "same-site"},
+    {"Origin": OURS, "Sec-Fetch-Site": "cross-site"},
+])
+def test_no_other_page_can_make_the_app_act(tw, signed_in, sent):
+    seen = 0
+    for rule in tw.app.url_map.iter_rules():
+        if "POST" not in rule.methods or rule.rule in PUBLIC or rule.rule.startswith("/api/ai/"):
+            continue  # /api/ai/ takes no web page at all (test_ai.py)
+        r = signed_in.post(_concrete(rule.rule), headers={**HOST, **sent})
+        assert (r.status_code, r.get_json()["error"]) == (403, "only from the Traffic Watch window"), rule.rule
+        seen += 1
+    assert seen > 20
+
+
+@pytest.mark.parametrize("sent", [
+    {}, {"Origin": OURS}, {"Origin": "http://localhost:8767"}, {"Origin": OURS, "Sec-Fetch-Site": "same-origin"},
+])
+def test_our_own_page_can_act(signed_in, sent):
+    assert signed_in.post("/api/home/reset", headers={**HOST, **sent}).status_code == 200

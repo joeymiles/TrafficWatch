@@ -13,6 +13,7 @@ import threading
 import time
 import urllib.error
 import urllib.request
+from pathlib import Path
 
 import pytest
 
@@ -43,6 +44,7 @@ FAKE_WINDOW = textwrap.dedent(
 
     def start(**kw):
         import desktop, time
+        print("ICON", kw["icon"], flush=True)
         close = window.events.closing[0]
         print("CLOSE WITHOUT TRAY", close(), flush=True)
         desktop._runtime["tray"] = True
@@ -135,6 +137,10 @@ def test_desktop_window_logs_in_by_itself():
     done = _run_desktop(_free_port())
     assert "WINDOW 200 True" in done.stdout, done.stdout + done.stderr
     assert done.returncode == 0
+    icon = Path(re.search(r"^ICON (.+)$", done.stdout, re.M)[1])
+    # A Linux window with an icon that gdk-pixbuf cannot read does not open.
+    start = b"\x89PNG" if sys.platform.startswith("linux") else b"\0\0\1\0"
+    assert icon.read_bytes()[:4] == start, icon
     # Closing keeps watching only when there is a tray icon to come back from.
     assert "CLOSE WITHOUT TRAY True" in done.stdout
     assert "CLOSE WITH TRAY False" in done.stdout and "HIDDEN" in done.stdout

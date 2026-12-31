@@ -337,9 +337,29 @@ def require_localhost(fn: Callable):
     return wrapper
 
 
+def _from_our_page() -> bool:
+    """False for a request that a browser sends for some other page.
+
+    The session cookie alone does not tell: to a browser, a page from another port
+    of this computer is the same site. Programs send neither header.
+    """
+    site = request.headers.get("Sec-Fetch-Site")
+    if site is not None:
+        return site in ("same-origin", "none")
+    origin = request.headers.get("Origin")
+    return origin is None or origin in ALLOWED_ORIGINS
+
+
 def require_mutate_auth(fn: Callable):
-    """Same as require_localhost (cookie session on mutate routes)."""
-    return require_localhost(fn)
+    """Session cookie, and only from Traffic Watch's own page. For everything that acts."""
+
+    @functools.wraps(fn)
+    def wrapper(*args, **kwargs):
+        if not _from_our_page():
+            return jsonify({"ok": False, "error": "only from the Traffic Watch window"}), 403
+        return fn(*args, **kwargs)
+
+    return require_localhost(wrapper)
 
 
 def _socket_host_ok() -> bool:
@@ -901,20 +921,16 @@ def api_snapshot():
     return jsonify(snap)
 
 
-@app.route("/api/home", methods=["GET", "POST"])
+@app.route("/api/home")
+@require_localhost
 def api_home():
-    """Get or override home lat/lon (server-side; UI also persists in localStorage)."""
-    if request.method == "GET":
-        if not _host_allowed(request.headers.get("Host")):
-            return jsonify({"ok": False, "error": "forbidden host"}), 403
-        if not _session_ok():
-            return jsonify({"ok": False, "error": "unauthorized"}), 401
-        return jsonify(effective_home())
-    # POST mutate
-    if not _host_allowed(request.headers.get("Host")):
-        return jsonify({"ok": False, "error": "forbidden host"}), 403
-    if not _session_ok():
-        return jsonify({"ok": False, "error": "unauthorized"}), 401
+    """Home lat/lon (server-side; UI also persists in localStorage)."""
+    return jsonify(effective_home())
+
+
+@app.route("/api/home", methods=["POST"])
+@require_mutate_auth
+def api_home_set():
     data = request.get_json(silent=True) or {}
     try:
         lat = float(data["lat"])

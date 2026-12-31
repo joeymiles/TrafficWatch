@@ -220,6 +220,14 @@ def hard_exit(code: int = 0) -> None:
     os._exit(code)
 
 
+def _icon_path(platform: str) -> str:
+    """The app's icon in a format this system reads. On Linux, a window whose icon
+    cannot be read does not open, and older ones cannot read the .ico: Windows
+    wants its pictures packed as PNG, which gdk-pixbuf skips."""
+    name = "trafficwatch-icon.png" if platform.startswith("linux") else "trafficwatch.ico"
+    return os.path.join(os.path.dirname(os.path.abspath(__file__)), "static", name)
+
+
 def _load_tray_image(icon_path: str):
     try:
         from PIL import Image
@@ -607,7 +615,7 @@ def main() -> None:
     # html= splash cannot navigate to http://127.0.0.1 (WebView2 data-origin +
     # load_url from a background thread). Start Flask first, then open the
     # window ON the live boot URL so there is no splash to get stuck on.
-    icon_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static", "trafficwatch.ico")
+    icon_path = _icon_path(sys.platform)
     try:
         os.makedirs(os.path.dirname(_BOOT_TRACE), exist_ok=True)
         with open(_BOOT_TRACE, "w", encoding="ascii", newline="\n") as f:

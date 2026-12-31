@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.8.1
+
+- The window opens on Ubuntu 24.04 and other Linux systems that cannot read the kind of icon file Windows uses. There, no window appeared before.
+- A web page that another program on this computer serves can no longer use an open Traffic Watch browser tab to quit it, clear its history or open the uninstaller. The Traffic Watch window keeps its sign-in to itself, so this was only possible in a browser.
+
 ## 1.8.0
 
 - A setup file for Windows. It needs no Python and no administrator password, and installs for the person who runs it. Remove Traffic Watch from Windows Settings or with **Settings > Uninstall...**: that also clears its firewall blocks and their timers, and asks before it deletes the history.
