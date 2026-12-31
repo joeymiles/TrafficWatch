@@ -423,7 +423,9 @@ def _show_main_window() -> bool:
     if w is None:
         return False
     steps = ["show"]
-    if _minimized:
+    if sys.platform.startswith("linux"):
+        steps.append("restore")  # GTK: from the taskbar or from behind, at the size it had
+    elif _minimized:
         steps.append("maximize" if _was_max else "restore")
     _minimized = False
     for step in steps:
@@ -449,7 +451,8 @@ def _hide_main_window() -> None:
 def _tell_page(visible: bool) -> None:
     """The globe stops drawing while nobody can see it."""
     try:
-        _main_window.evaluate_js(f"window.twWindowVisible && window.twWindowVisible({str(visible).lower()})")
+        # Not evaluate_js: that uses eval, which the page's own security policy refuses.
+        _main_window.run_js(f"window.twWindowVisible && window.twWindowVisible({str(visible).lower()})")
     except Exception as exc:
         print(f"  Window: page not told: {type(exc).__name__}", flush=True)
 

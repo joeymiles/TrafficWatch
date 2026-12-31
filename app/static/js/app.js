@@ -108,7 +108,7 @@
     const h = d.helper || {};
     const live = !!d.live || (!!h.connected && !!h.dns);
     const system = (snap && snap.system) || { name: "Windows", live_dns: true, uninstall: true };
-    document.getElementById("btn-uninstall")?.classList.toggle("hidden", !system.uninstall);
+    document.getElementById("btn-uninstall")?.closest(".settings-section")?.classList.toggle("hidden", !system.uninstall);
     document.getElementById("pref-sysmon")?.closest("label")?.classList.toggle("hidden", system.name !== "Windows");
     if (chipHelper) {
       const tcpOn = !!(h.tcp);
@@ -133,7 +133,7 @@
     }
     if (btnEnableDns) {
       btnEnableDns.disabled = !!(live || h.connected);
-      btnEnableDns.classList.toggle("hidden", !system.live_dns);
+      btnEnableDns.closest(".settings-section")?.classList.toggle("hidden", !system.live_dns);
       btnEnableDns.textContent = (live || h.connected) ? "Live DNS on" : "Enable live DNS (admin)";
     }
     const rows = Array.isArray(d.queries) ? d.queries.slice(-80) : [];

@@ -38,8 +38,9 @@ FAKE_WINDOW = textwrap.dedent(
         return window
 
     window = types.SimpleNamespace(
-        hide=lambda: print("HIDDEN", flush=True), evaluate_js=lambda js: None,
-        show=lambda: None, destroy=lambda: None,
+        hide=lambda: print("HIDDEN", flush=True), run_js=lambda js: print("TOLD", js, flush=True),
+        show=lambda: print("SHOWN", flush=True), restore=lambda: print("RESTORED", flush=True),
+        maximize=lambda: print("MAXIMIZED", flush=True), destroy=lambda: None,
     )
 
     def start(**kw):
@@ -55,6 +56,9 @@ FAKE_WINDOW = textwrap.dedent(
         desktop.prefs.save(close_to_tray=True)
         desktop._quitting = True
         print("CLOSE ON QUIT", close(), flush=True)
+        desktop._runtime["tray"] = False
+        window.events.minimized[0]()
+        print("SECOND START", desktop._show_main_window(), flush=True)
 
     fake = types.ModuleType("webview")
     fake.create_window, fake.start, fake.windows = create_window, start, []
@@ -146,6 +150,11 @@ def test_desktop_window_logs_in_by_itself():
     assert "CLOSE WITH TRAY False" in done.stdout and "HIDDEN" in done.stdout
     assert "CLOSE TURNED OFF True" in done.stdout
     assert "CLOSE ON QUIT True" in done.stdout
+    # Opening it again brings a minimized window back, and the page hears about both.
+    back = done.stdout.split("CLOSE ON QUIT True")[1]
+    assert "SECOND START True" in back
+    assert ("RESTORED" if sys.platform.startswith("linux") else "MAXIMIZED") in back
+    assert "twWindowVisible(false)" in back and "twWindowVisible(true)" in back
 
 
 def test_desktop_says_when_another_program_has_the_port():

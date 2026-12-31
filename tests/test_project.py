@@ -91,3 +91,9 @@ def test_windows_scripts_parse(script):
 @pytest.mark.skipif(sys.platform == "win32", reason="needs sh")
 def test_shell_launcher_parses():
     assert subprocess.run(["sh", "-n", str(REPO / "start.sh")], timeout=30).returncode == 0
+
+
+def test_what_a_script_hides_is_hidden():
+    """The class only works for every element with a rule of its own that no other rule beats."""
+    css = (REPO / "app/static/css/style.css").read_text(encoding="utf-8")
+    assert re.search(r"^\.hidden \{ display: none !important; \}", css, re.M)
