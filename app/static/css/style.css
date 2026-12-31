@@ -29,6 +29,9 @@
   font-display: swap;
 }
 
+/* Scripts hide things with this class, whatever else styles them. */
+.hidden { display: none !important; }
+
 /* Instrument-panel tokens. Ground is near-black blue-gray, never pure black.
    One accent per subsystem: out=cyan, in=purple, listen=blue, ok=green,
    highlight=yellow, warn=orange, danger/intel=red. */
@@ -315,6 +318,7 @@ body::before {
 .globe-note.hidden { display: none; }
 .globe-map-data { top: 52px; pointer-events: auto; }
 .globe-credit { position: absolute; top: 12px; right: 12px; z-index: 5; color: var(--muted); font-size: 0.72rem; }
+.layout.sidebar-collapsed .globe-credit { right: 60px; } /* the closed panel is 48px wide and lies on the globe */
 .globe-fallback {
   padding: 2rem;
   color: var(--warn);
@@ -658,22 +662,8 @@ tbody tr.active {
   .topbar { grid-template-columns: 1fr; }
   .topbar .stats { order: 2; }
   .topbar .filters { order: 3; }
-  .layout { grid-template-columns: 1fr; grid-template-rows: minmax(42vh, 1fr) minmax(220px, 38vh); }
-  .layout.sidebar-collapsed { grid-template-columns: 1fr; grid-template-rows: 1fr 48px; }
+  .layout:not(.sidebar-collapsed) { grid-template-columns: 1fr; grid-template-rows: minmax(42vh, 1fr) minmax(220px, 38vh); }
   .map-pane { border-right: none; border-bottom: 1px solid var(--border); }
-  .layout.sidebar-collapsed .accordion-toggle {
-    writing-mode: horizontal-tb;
-    flex-direction: row;
-    width: 100%;
-    min-width: 0;
-    max-width: none;
-    height: 44px;
-    justify-content: flex-start;
-    padding: 0.5rem 0.75rem;
-  }
-  .layout.sidebar-collapsed .accordion-toggle h2 {
-    writing-mode: horizontal-tb;
-  }
 }
 
 /* Tooltip */
@@ -1434,6 +1424,7 @@ tbody tr .proc-wrap { display: flex; align-items: flex-start; justify-content: s
   /* Globe-first at short height keeps map dominant */
   .layout.layout-globe:not(.sidebar-collapsed) {
     grid-template-columns: minmax(0, 1fr) var(--sidebar-w, 440px);
+    grid-template-rows: minmax(0, 1fr); /* a narrow window sets two rows, for one above the other */
   }
 }
 .btn-layout-disabled {
